@@ -1,0 +1,6 @@
+# Hold the hub until max_steps; deliveries repair it (+2 hp).
+name = "defense"
+n_drones = 3
+
+[constraints]
+max_steps = 120

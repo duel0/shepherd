@@ -1,0 +1,17 @@
+# Hard mode: low fuel, heavy jamming, more enemy drones.
+name = "supply_run"
+width = 28
+height = 18
+n_uav = 2
+n_ugv = 3
+n_drones = 5
+n_artillery = 3
+n_ambush = 6
+n_ew_zones = 2
+
+[constraints]
+uav_fuel = 45
+ugv_fuel = 80
+fog_of_war = true
+jamming = 0.2
+max_steps = 160

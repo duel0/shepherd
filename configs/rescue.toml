@@ -1,0 +1,6 @@
+# Reach the stranded casualty (marked as hub) and bring them back to the start zone.
+name = "rescue"
+n_ugv = 2
+
+[constraints]
+max_steps = 220
