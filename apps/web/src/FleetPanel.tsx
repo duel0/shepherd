@@ -1,6 +1,7 @@
 import type { VehicleState } from "@shepherd/shared";
 import { useStore } from "./store";
 import { ago } from "./time";
+import { readiness } from "./military";
 
 const GROUPS: { title: string; match: (v: VehicleState) => boolean }[] = [
   { title: "UGV · resupply", match: (v) => v.type === "ugv.tracked" },
@@ -21,7 +22,7 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
     return (
       <button className={`row offline ${selected ? "selected" : ""}`} onClick={onClick}>
         <div className="row-top">
-          <span className="callsign">{v.id}</span>
+          <span className="callsign">{v.id} <span className="rdy NMC">NMC</span></span>
           <span className="mono tag crit">NO CONTACT</span>
         </div>
         <div className="row-order muted">{v.status === "stranded" ? "battery depleted" : v.status === "down" ? "forced landing" : "signal lost"} · LKP {ago(t - v.lastContact)} ago</div>
@@ -31,7 +32,7 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
   return (
     <button className={`row ${selected ? "selected" : ""}`} onClick={onClick}>
       <div className="row-top">
-        <span className="callsign">{v.id}</span>
+        <span className="callsign">{v.id} <span className={`rdy ${readiness(v)}`}>{readiness(v)}</span></span>
         <span className="mono muted">{v.spd.toFixed(0)} km/h</span>
       </div>
       <div className="row-order muted">{v.order}</div>

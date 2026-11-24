@@ -249,7 +249,7 @@ b.ok, span.ok { color: var(--ok); } b.warn, span.warn { color: var(--warn); } b.
 .eventlog-rows { overflow-y: auto; padding: 0 8px 6px; }
 .eventlog .empty { padding: 6px 4px; font-size: 11px; }
 .ev {
-  display: grid; grid-template-columns: 14px 74px 76px 1fr; gap: 8px; align-items: baseline; width: 100%; text-align: left;
+  display: grid; grid-template-columns: 96px 74px 76px 1fr; gap: 8px; align-items: baseline; width: 100%; text-align: left;
   background: none; border: none; border-left: 2px solid transparent; padding: 3px 6px; font-size: 12px; cursor: pointer; border-radius: 2px;
 }
 .ev:hover { background: var(--surface-2); }
@@ -289,3 +289,26 @@ b.ok, span.ok { color: var(--ok); } b.warn, span.warn { color: var(--warn); } b.
 .nosignal-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .nosignal-text b { font: 700 22px var(--font-mono); letter-spacing: 6px; color: #fff; background: #000c; padding: 2px 12px; }
 .nosignal-text span { font-size: 10.5px; color: #ddd; background: #000a; padding: 1px 8px; }
+
+
+/* SITREP strip */
+.sitrep { display: flex; align-items: center; gap: 10px; font-size: 11px; }
+.sitrep .lbl { color: var(--muted); letter-spacing: 1.5px; }
+.sitrep .fmc { color: var(--ok); } .sitrep .pmc { color: var(--warn); } .sitrep .nmc { color: var(--crit); }
+.sitrep .div { width: 1px; height: 14px; background: var(--line); }
+
+/* Readiness tags */
+.rdy { font: 600 9px var(--font-mono); letter-spacing: 1px; padding: 0 4px; border-radius: 2px; vertical-align: 1px; text-decoration: none; display: inline-block; }
+.rdy.FMC { color: var(--ok); border: 1px solid #50d47766; }
+.rdy.PMC { color: var(--warn); border: 1px solid #f09d2466; }
+.rdy.NMC { color: var(--crit); border: 1px solid #c12d3066; }
+
+/* Message precedence */
+.prec { font: 700 10px var(--font-mono); letter-spacing: 1px; }
+.prec.FLASH { color: #fff; background: var(--crit); padding: 0 4px; border-radius: 2px; }
+.prec.IMMEDIATE { color: var(--crit); }
+.prec.PRIORITY { color: var(--warn); }
+.prec.ROUTINE { color: var(--muted); }
+
+/* Red-light night mode: everything rendered in red on black (canvases included) */
+html.redlight body { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6) brightness(0.75) contrast(1.15); }

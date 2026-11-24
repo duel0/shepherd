@@ -42,6 +42,14 @@ export const VehicleSpecSchema = z.object({
 });
 export type VehicleSpec = z.infer<typeof VehicleSpecSchema>;
 
+export const GraphicsSchema = z.object({
+  /** named routes computed on the road network: main / alternate supply routes */
+  routes: z.array(z.object({ name: z.string(), kind: z.enum(["MSR", "ASR"]), from: z.string(), to: z.string() })).default([]),
+  phaseLines: z.array(z.object({ name: z.string(), path: z.array(lonLat) })).default([]),
+  /** checkpoint spacing along each MSR, km */
+  checkpointEveryKm: z.number().default(6),
+});
+
 export const ScenarioSchema = z.object({
   schema: z.literal("shepherd.scenario/v1"),
   id: z.string(),
@@ -51,6 +59,7 @@ export const ScenarioSchema = z.object({
   seed: z.number(),
   sites: z.array(SiteSchema),
   vehicles: z.array(VehicleSpecSchema),
+  graphics: GraphicsSchema.optional(),
 });
 export type Scenario = z.infer<typeof ScenarioSchema>;
 
@@ -122,6 +131,15 @@ export interface SimEvent {
   text: string;
 }
 
+/** APP-6 control measures sent to the client. */
+export interface TacticalGraphics {
+  border: LonLat[];
+  flot: LonLat[];
+  routes: { name: string; kind: "MSR" | "ASR"; path: LonLat[] }[];
+  phaseLines: { name: string; path: LonLat[] }[];
+  checkpoints: { name: string; pos: LonLat }[];
+}
+
 // ---------------------------------------------------------------- wire protocol
 export type RoutePath = [number, number, number][];
 export type ServerMessage =
@@ -135,6 +153,7 @@ export type ServerMessage =
       waterways: Record<string, LonLat[]>;
       /** recent events, oldest first */
       events: SimEvent[];
+      graphics: TacticalGraphics;
     }
   | { type: "tick"; t: number; speed: number; vehicles: VehicleState[] }
   | { type: "events"; events: SimEvent[] }

@@ -41,5 +41,17 @@
       "order": { "kind": "river", "waterway": "merkys", "fromKm": 21, "toKm": 33 } },
     { "id": "SKIFF-2", "type": "usv.surface", "capabilities": ["recon.radar", "relay"], "pos": [25.297, 54.435], "energy": 0.71,
       "order": { "kind": "river", "waterway": "merkys", "fromKm": 42, "toKm": 56 } }
-  ]
+  ],
+  "graphics": {
+    "routes": [
+      { "name": "MSR TIGER", "kind": "MSR", "from": "FSP", "to": "COY2" },
+      { "name": "ASR LYNX", "kind": "ASR", "from": "FSP", "to": "COY1" },
+      { "name": "ASR WOLF", "kind": "ASR", "from": "FSP", "to": "COY3" }
+    ],
+    "phaseLines": [
+      { "name": "PL AMBER", "path": [[25.24, 54.50], [25.24, 54.10]] },
+      { "name": "PL BRONZE", "path": [[24.90, 54.27], [25.56, 54.27]] }
+    ],
+    "checkpointEveryKm": 6
+  }
 }

@@ -1,6 +1,7 @@
 import { useStore } from "./store";
 import { send } from "./ws";
 import { dtg, localHms, simDate, zuluHms } from "./time";
+import { readiness } from "./military";
 
 const SPEEDS = [0, 1, 10, 30, 60];
 
@@ -10,11 +11,26 @@ export function TopBar() {
   const speed = useStore((s) => s.speed);
   const connected = useStore((s) => s.connected);
   const d = scenario ? simDate(scenario.start, t) : null;
+  const vehicles = useStore((s) => s.vehicles);
+  const r = { FMC: 0, PMC: 0, NMC: 0 };
+  for (const v of vehicles) r[readiness(v)]++;
+  const linked = vehicles.filter((v) => v.contact).length;
+  const logpacs = vehicles.filter((v) => v.type === "ugv.tracked" && v.payload);
+  const delivered = logpacs.filter((v) => v.contact && v.status === "arrived").length;
   return (
     <header className="topbar">
       <div className="brand">
         <span className="logo">SHEPHERD</span>
         <span className="muted">{scenario?.name ?? "connecting…"}</span>
+      </div>
+      <div className="sitrep mono" title="Equipment readiness · units in contact · resupply delivered">
+        <span className="lbl">SITREP</span>
+        <span className="fmc">FMC {r.FMC}</span>
+        <span className="pmc">PMC {r.PMC}</span>
+        <span className="nmc">NMC {r.NMC}</span>
+        <span className="div" />
+        <span>COMMS {linked}/{vehicles.length}</span>
+        <span>LOGPAC {delivered}/{logpacs.length}</span>
       </div>
       {d && (
         <div className="clock mono">
@@ -31,6 +47,7 @@ export function TopBar() {
           </button>
         ))}
         <button className="chip" onClick={() => send({ type: "reset" })} title="Restart scenario">↺</button>
+        <button className="chip" onClick={() => document.documentElement.classList.toggle("redlight")} title="Red-light night mode (N)">☾</button>
         <span className={`status-dot ${connected ? "ok" : "crit"}`} title={connected ? "Server connected" : "Disconnected"} />
       </div>
     </header>

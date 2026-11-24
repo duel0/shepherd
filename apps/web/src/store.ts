@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { LonLat, RoutePath, ServerMessage, SimEvent, Site, VehicleState } from "@shepherd/shared";
+import type { LonLat, RoutePath, ServerMessage, SimEvent, Site, TacticalGraphics, VehicleState } from "@shepherd/shared";
 
 export interface Sample { t: number; energy: number; spd: number; link: number; alt: number; altMsl: number; ground: number; pos: LonLat }
 
@@ -20,6 +20,9 @@ interface State {
   waterways: Record<string, LonLat[]>;
   /** event log, oldest first */
   events: SimEvent[];
+  graphics: TacticalGraphics | null;
+  /** map zoom, for zoom-dependent layers */
+  zoom: number;
   /** 3D terrain view on the main map */
   terrain3d: boolean;
   /** sensor feed (camera) window */
@@ -44,6 +47,8 @@ export const useStore = create<State>((set) => ({
   routes: {},
   waterways: {},
   events: [],
+  graphics: null,
+  zoom: 9.7,
   vehicles: [],
   t: 0,
   speed: 1,
@@ -59,7 +64,7 @@ export const useStore = create<State>((set) => ({
   apply: (m) => {
     if (m.type === "init") {
       history.clear();
-      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events });
+      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events, graphics: m.graphics });
     } else if (m.type === "routes") set({ routes: m.routes });
     else if (m.type === "events") set((s) => ({ events: [...s.events, ...m.events].slice(-200) }));
     else if (m.type === "tick") {

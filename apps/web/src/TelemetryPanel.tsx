@@ -6,6 +6,7 @@ import { Attitude, Bars, Compass, Ring, Sparkline } from "./widgets";
 import { ago, zuluHms, simDate } from "./time";
 import { RadarScope, TerrainProfile, TiltDial, routeLengthM, trackSpeeds } from "./instruments";
 import type { Sample } from "./store";
+import { readiness } from "./military";
 import { VehicleTwin } from "./twin/Twin";
 
 const COLOR = { ok: "var(--ok)", warn: "var(--warn)", crit: "var(--crit)" } as const;
@@ -27,7 +28,7 @@ export function TelemetryPanel() {
       <header className="tele-head">
         <div>
           <div className="tele-callsign">{v.id}</div>
-          <div className="muted">{TYPE_LABEL[v.type]}</div>
+          <div className="muted">{TYPE_LABEL[v.type]} · <span className={`rdy ${readiness(v)}`}>{readiness(v)}</span></div>
         </div>
         <span className={`pill ${v.contact ? v.status : "lost"}`}>{v.contact ? v.status.toUpperCase() : "OFFLINE"}</span>
         <button className="close" onClick={() => select(null)} title="Close">✕</button>

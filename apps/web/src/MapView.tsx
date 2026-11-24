@@ -9,6 +9,7 @@ import { iconPx, siteIcon, symbolFontReady, vehicleIcon } from "./symbols";
 import { HoverCard } from "./TelemetryPanel";
 import { SensorFeed } from "./SensorFeed";
 import { mgrs } from "./format";
+import { tacticalLayers } from "./tactical";
 import { simDate, zuluHm } from "./time";
 
 import { DEM_SOURCE, EXAGGERATION } from "./tiles";
@@ -65,6 +66,7 @@ export function MapView() {
     m.on("mousemove", (e) => setCursor([e.lngLat.lng, e.lngLat.lat]));
     m.on("mouseout", () => setCursor(null));
     m.on("zoom", () => setZoom(m.getZoom()));
+    m.on("zoomend", () => useStore.setState({ zoom: m.getZoom() }));
     const o = new MapboxOverlay({ interleaved: false, layers: [] });
     m.addControl(o);
     map.current = m;
@@ -92,7 +94,7 @@ export function MapView() {
   // Rebuild deck layers on every store change (10 Hz ticks).
   useEffect(() => {
     const render = () => {
-      const { vehicles, sites, routes, selectedId, select, setHover, t, terrain3d, scenario } = useStore.getState();
+      const { vehicles, sites, routes, selectedId, select, setHover, t, terrain3d, scenario, graphics, zoom } = useStore.getState();
       const lkp = (v: VehicleState) => (scenario ? `LKP ${zuluHm(simDate(scenario.start, v.lastContact))}` : "LKP");
       const offline = vehicles.filter((v) => !v.contact);
       const z = (m: number) => (terrain3d ? m * EXAGGERATION : 0);
@@ -112,6 +114,8 @@ export function MapView() {
       const routeData = Object.entries(routes).map(([id, path]) => ({ id, path, boat: byId.get(id)?.type === "usv.surface" }));
       overlay.current?.setProps({
         layers: [
+          // Tactical graphics sit under everything (2D only: they are not draped on terrain).
+          ...tacticalLayers(graphics, sites.find((s) => s.kind === "forward_support_point")?.pos, zoom, !terrain3d),
           new PathLayer<{ id: string; path: RoutePath; boat: boolean }>({
             id: "routes",
             data: routeData,

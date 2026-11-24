@@ -9,6 +9,7 @@ import { ScenarioSchema, type ClientMessage, type ServerMessage } from "@shepher
 import { Roads } from "./roads";
 import { Simulation } from "./sim";
 import { Dem } from "./dem";
+import { buildGraphics } from "./graphics";
 
 const PORT = Number(process.env.PORT ?? 8787);
 const TICK_HZ = 10;
@@ -23,6 +24,7 @@ const waterways = new Map<string, [number, number][]>(
 );
 const scenario = ScenarioSchema.parse(JSON.parse(readFileSync(`${dataDir}${scenarioFile}`, "utf8")));
 let sim = new Simulation(scenario, roads, dem, waterways);
+const graphics = buildGraphics(scenario, roads, `${dataDir}graphics/frontier.json`);
 
 const clients = new Set<WebSocket>();
 const send = (ws: WebSocket, msg: ServerMessage) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
@@ -37,6 +39,7 @@ const initMessage = (): ServerMessage => ({
   routes: sim.routes(),
   waterways: Object.fromEntries(waterways),
   events: sim.events.slice(-50),
+  graphics,
 });
 
 const app = Fastify({ logger: { level: "warn" } });

@@ -39,6 +39,11 @@ function App() {
   );
 }
 
+// N toggles red-light (night) mode, like a blackout-compatible console.
+window.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() === "n" && !(e.target instanceof HTMLInputElement)) document.documentElement.classList.toggle("redlight");
+});
+
 const gallery = new URLSearchParams(location.search).has("twins");
 
 createRoot(document.getElementById("root")!).render(
