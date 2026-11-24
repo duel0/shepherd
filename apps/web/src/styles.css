@@ -38,8 +38,38 @@ button { font: inherit; color: inherit; }
   height: 52px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--surface-2);
 }
 .brand { display: flex; align-items: baseline; gap: 14px; }
-.logo { font-family: var(--font-display); font-size: 26px; letter-spacing: 3px; color: var(--text); }
+.brand { align-items: center; }
+.brand-mark { display: flex; flex-direction: column; line-height: 1; }
+.logo { font-family: var(--font-display); font-size: 24px; letter-spacing: 1px; color: var(--text); white-space: nowrap; }
+.logo i { font-style: normal; color: var(--accent); margin-right: 1px; }
 .logo::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 10px 4px 0; background: var(--accent); transform: rotate(45deg); }
+.acronym { font: 500 8px/1.25 var(--font-mono); color: var(--muted); letter-spacing: 0.3px; margin: 3px 0 0 18px; white-space: normal; max-width: 250px; }
+.scenario-name { font-size: 10.5px; color: var(--accent); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+.topbar > * { flex-shrink: 0; }
+.topbar { gap: 16px; }
+.sitrep, .clock, .brand, .controls { white-space: nowrap; }
+.brand .brand-mark { white-space: normal; }
+.clock { gap: 8px; }
+.clock .big { font-size: 18px; }
+.controls { gap: 4px; }
+.chip { padding: 4px 8px; }
+.sitrep { gap: 8px; }
+.team { position: relative; }
+.team-btn {
+  display: flex; align-items: center; gap: 7px; background: var(--surface-2); border: 1px solid transparent; border-radius: 4px;
+  padding: 3px 9px 3px 4px; font: 600 11px var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.team-btn:hover, .team-btn.on { border-color: var(--accent); }
+.team-mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 3px; background: var(--accent); color: #000; font: 700 9px var(--font-mono); }
+.team-card {
+  position: absolute; top: 34px; left: 0; z-index: 20; min-width: 240px; background: var(--panel); border: 1px solid var(--line);
+  border-top: 2px solid var(--accent); border-radius: 4px; padding: 10px 12px; box-shadow: 0 12px 30px #000a;
+}
+.team-title { font: 700 11px var(--font-mono); letter-spacing: 1.5px; color: var(--accent); margin-bottom: 6px; }
+.team-card ul { margin: 0; padding: 0; list-style: none; }
+.team-card li { font-size: 13px; padding: 3px 0; border-bottom: 1px solid var(--surface-2); }
+.team-card li:last-child { border-bottom: none; }
+.team-foot { font-size: 10.5px; margin-top: 6px; }
 .clock { display: flex; align-items: baseline; gap: 12px; }
 .clock .big { font-size: 20px; font-weight: 600; }
 .controls { display: flex; align-items: center; gap: 6px; }

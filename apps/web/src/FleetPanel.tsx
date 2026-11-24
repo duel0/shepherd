@@ -53,8 +53,10 @@ export function FleetPanel() {
   const vehicles = useStore((s) => s.vehicles);
   const selectedId = useStore((s) => s.selectedId);
   const select = useStore((s) => s.select);
+  const scenario = useStore((s) => s.scenario);
   return (
     <aside className="panel fleet">
+      <div className="scenario-name mono">{scenario?.name ?? "connecting…"}</div>
       <h2>Fleet <span className="muted">{vehicles.length}</span></h2>
       {GROUPS.map((g) => (
         <section key={g.title}>

@@ -1,9 +1,34 @@
+import { useState } from "react";
 import { useStore } from "./store";
 import { send } from "./ws";
 import { dtg, localHms, simDate, zuluHms } from "./time";
 import { readiness } from "./military";
 
 const SPEEDS = [0, 1, 10, 30, 60];
+
+const TEAM = ["Cemre Dikali", "Vincenzo Junior Di Rosa", "Francesco Balassone"];
+
+/** Team badge; click to see the members. */
+function Team() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="team">
+      <button className={`team-btn ${open ? "on" : ""}`} onClick={() => setOpen(!open)}>
+        <span className="team-mark">AC</span>
+        AeroCyber Defense Team
+      </button>
+      {open && (
+        <div className="team-card">
+          <div className="team-title">AeroCyber Defense Team</div>
+          <ul>
+            {TEAM.map((n) => <li key={n}>{n}</li>)}
+          </ul>
+          <div className="muted team-foot">EDTH Berlin hackathon</div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function TopBar() {
   const scenario = useStore((s) => s.scenario);
@@ -20,8 +45,15 @@ export function TopBar() {
   return (
     <header className="topbar">
       <div className="brand">
-        <span className="logo">SHEPHERD</span>
-        <span className="muted">{scenario?.name ?? "connecting…"}</span>
+        <div className="brand-mark">
+          <span className="logo" aria-label="SHEPHERD">
+            {"SHEPHERD".split("").map((c, i) => (
+              <span key={i}>{c}<i>.</i></span>
+            ))}
+          </span>
+          <span className="acronym">Supervised Human-Enabled Planning for Heterogeneous Expeditionary Robotic Deployments</span>
+        </div>
+        <Team />
       </div>
       <div className="sitrep mono" title="Equipment readiness · units in contact · resupply delivered">
         <span className="lbl">SITREP</span>
