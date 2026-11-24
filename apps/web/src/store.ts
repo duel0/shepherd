@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { LonLat, RoutePath, ServerMessage, Site, VehicleState } from "@shepherd/shared";
+import type { LonLat, RoutePath, ServerMessage, SimEvent, Site, VehicleState } from "@shepherd/shared";
 
 export interface Sample { t: number; energy: number; spd: number; link: number; alt: number; altMsl: number; ground: number; pos: LonLat }
 
@@ -18,8 +18,13 @@ interface State {
   sites: Site[];
   routes: Record<string, RoutePath>;
   waterways: Record<string, LonLat[]>;
+  /** event log, oldest first */
+  events: SimEvent[];
   /** 3D terrain view on the main map */
   terrain3d: boolean;
+  /** sensor feed (camera) window */
+  cameraOn: boolean;
+  setCameraOn: (on: boolean) => void;
   setTerrain3d: (on: boolean) => void;
   vehicles: VehicleState[];
   t: number;
@@ -38,12 +43,15 @@ export const useStore = create<State>((set) => ({
   sites: [],
   routes: {},
   waterways: {},
+  events: [],
   vehicles: [],
   t: 0,
   speed: 1,
   selectedId: null,
   hover: null,
   terrain3d: false,
+  cameraOn: false,
+  setCameraOn: (cameraOn) => set({ cameraOn }),
   setTerrain3d: (terrain3d) => set({ terrain3d }),
   setConnected: (connected) => set({ connected }),
   select: (selectedId) => set({ selectedId }),
@@ -51,8 +59,9 @@ export const useStore = create<State>((set) => ({
   apply: (m) => {
     if (m.type === "init") {
       history.clear();
-      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways });
+      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events });
     } else if (m.type === "routes") set({ routes: m.routes });
+    else if (m.type === "events") set((s) => ({ events: [...s.events, ...m.events].slice(-200) }));
     else if (m.type === "tick") {
       if (tickCount++ % SAMPLE_EVERY === 0) {
         for (const v of m.vehicles) {

@@ -5,6 +5,7 @@ import { MapView } from "./MapView";
 import { FleetPanel } from "./FleetPanel";
 import { TopBar } from "./TopBar";
 import { TelemetryPanel } from "./TelemetryPanel";
+import { EventLog } from "./AlertFeed";
 import { connect } from "./ws";
 import { useStore } from "./store";
 import { TwinGallery } from "./twin/Twin";
@@ -28,7 +29,10 @@ function App() {
       <TopBar />
       <div className="main">
         <FleetPanel />
-        <MapView />
+        <div className="center">
+          <MapView />
+          <EventLog />
+        </div>
         <TelemetryPanel />
       </div>
     </div>

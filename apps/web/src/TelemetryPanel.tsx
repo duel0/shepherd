@@ -3,7 +3,7 @@ import type { VehicleState } from "@shepherd/shared";
 import { history, useStore } from "./store";
 import { cardinal, duration, hdg3, km, latLon, level, mgrs, TYPE_LABEL } from "./format";
 import { Attitude, Bars, Compass, Ring, Sparkline } from "./widgets";
-import { zuluHms, simDate } from "./time";
+import { ago, zuluHms, simDate } from "./time";
 import { RadarScope, TerrainProfile, TiltDial, routeLengthM, trackSpeeds } from "./instruments";
 import type { Sample } from "./store";
 import { VehicleTwin } from "./twin/Twin";
@@ -23,16 +23,17 @@ export function TelemetryPanel() {
   const air = v.type.startsWith("uav");
 
   return (
-    <aside className="panel telemetry">
+    <aside className={`panel telemetry ${v.contact ? "" : "is-offline"}`}>
       <header className="tele-head">
         <div>
           <div className="tele-callsign">{v.id}</div>
           <div className="muted">{TYPE_LABEL[v.type]}</div>
         </div>
-        <span className={`pill ${v.status}`}>{v.status.toUpperCase()}</span>
+        <span className={`pill ${v.contact ? v.status : "lost"}`}>{v.contact ? v.status.toUpperCase() : "OFFLINE"}</span>
         <button className="close" onClick={() => select(null)} title="Close">✕</button>
       </header>
 
+      {!v.contact && <OfflineBanner v={v} />}
       <VehicleTwin v={v} />
 
       <div className="tele-order">
@@ -80,6 +81,27 @@ export function TelemetryPanel() {
 }
 
 type Lvl = "ok" | "warn" | "crit";
+
+const OFFLINE_REASON: Partial<Record<VehicleState["status"], string>> = {
+  stranded: "Battery depleted · stranded",
+  down: "Forced landing",
+  "lost-link": "Lost link · holding position",
+  rtb: "Lost link · returning to base",
+};
+
+function OfflineBanner({ v }: { v: VehicleState }) {
+  const t = useStore((s) => s.t);
+  const start = useStore((s) => s.scenario?.start);
+  return (
+    <div className="offline-banner">
+      <div className="ob-title">OFFLINE · NO CONTACT</div>
+      <div className="mono">{OFFLINE_REASON[v.status] ?? "Signal lost"}</div>
+      <div className="mono muted">
+        last data {start ? zuluHms(simDate(start, v.lastContact)) : ""} · {ago(t - v.lastContact)} ago · values below are frozen
+      </div>
+    </div>
+  );
+}
 
 function EnergyCompass({ v, e, children }: { v: VehicleState; e: Lvl; children?: React.ReactNode }) {
   return (

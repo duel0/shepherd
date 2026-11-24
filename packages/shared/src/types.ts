@@ -55,7 +55,14 @@ export const ScenarioSchema = z.object({
 export type Scenario = z.infer<typeof ScenarioSchema>;
 
 // ---------------------------------------------------------------- runtime state
-export type VehicleStatus = "moving" | "holding" | "orbiting" | "arrived" | "lost";
+export type VehicleStatus =
+  | "moving" | "holding" | "orbiting" | "arrived"
+  | "rtb" // returning to base (failsafe or order)
+  | "landed" // aircraft on the ground at base
+  | "lost-link" // lost-link behaviour: holding position until the link returns
+  | "stranded" // surface vehicle with a depleted battery
+  | "down" // aircraft forced landing / crashed
+  | "lost";
 
 /** Inertial measurement unit: attitude in degrees, rates in deg/s, acceleration in g. */
 export interface Imu { roll: number; pitch: number; yawRate: number; ax: number; ay: number; az: number }
@@ -98,6 +105,21 @@ export interface VehicleState {
   /** human-readable current order, e.g. "→ COY2" */
   order: string;
   payload?: { kind: string; kg: number };
+  /** false when the FSP is no longer receiving telemetry: all other fields are the last report */
+  contact: boolean;
+  /** sim time (s) of the last telemetry received */
+  lastContact: number;
+}
+
+export type Severity = "info" | "warn" | "crit";
+export interface SimEvent {
+  id: number;
+  /** sim time, seconds since scenario start */
+  t: number;
+  vehicle: string;
+  severity: Severity;
+  code: "battery-low" | "battery-critical" | "failsafe-rtb" | "battery-depleted" | "forced-landing" | "link-lost" | "link-restored" | "landed" | "arrived";
+  text: string;
 }
 
 // ---------------------------------------------------------------- wire protocol
@@ -111,8 +133,11 @@ export type ServerMessage =
       routes: Record<string, RoutePath>;
       /** waterway centrelines (rivers) for drawing water */
       waterways: Record<string, LonLat[]>;
+      /** recent events, oldest first */
+      events: SimEvent[];
     }
   | { type: "tick"; t: number; speed: number; vehicles: VehicleState[] }
+  | { type: "events"; events: SimEvent[] }
   | { type: "routes"; routes: Record<string, RoutePath> };
 
 export type ClientMessage = { type: "setSpeed"; speed: number } | { type: "reset" };

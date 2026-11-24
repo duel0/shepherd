@@ -24,7 +24,9 @@ const C = {
 };
 
 type Theme = { fill: string; frame: string; icon: string; glow: string; tag: string };
-const THEMES: Record<"normal" | "selected" | "critical" | "site", Theme> = {
+const THEMES: Record<"normal" | "selected" | "critical" | "site" | "offline" | "offlineSelected", Theme> = {
+  offline: { fill: "#8a9296", frame: "#C9D2D6", icon: C.grey, glow: "", tag: "#8a9296" },
+  offlineSelected: { fill: "#8a9296", frame: C.accent, icon: C.grey, glow: "", tag: C.accent },
   normal: { fill: C.accent, frame: C.grey, icon: C.grey, glow: "", tag: C.line },
   selected: { fill: C.grey, frame: C.accent, icon: C.accent, glow: "", tag: C.accent },
   critical: { fill: C.crit, frame: C.grey, icon: C.grey, glow: "", tag: C.crit },
@@ -81,7 +83,14 @@ function render(key: string, sidc: string, theme: Theme, opts: Record<string, un
   return icon;
 }
 
-export function vehicleIcon(v: VehicleState, selected: boolean): Icon {
+/** `lkp`: label suffix for vehicles out of contact, e.g. "LKP 01:31Z". */
+export function vehicleIcon(v: VehicleState, selected: boolean, lkp?: string): Icon {
+  if (!v.contact) {
+    const state = selected ? "offlineSelected" : "offline";
+    // LKP time is drawn by a separate text layer: wider icons broke deck's runtime icon atlas.
+    void lkp;
+    return render(`${v.id}|${state}`, SIDC[v.type], THEMES[state], { uniqueDesignation: v.id });
+  }
   const critical = v.energy < 0.2 || v.link < 0.2 || v.status === "lost";
   const state = selected ? "selected" : critical ? "critical" : "normal";
   return render(`${v.id}|${state}`, SIDC[v.type], THEMES[state], { uniqueDesignation: v.id });

@@ -21,7 +21,8 @@ const wrap180 = (d: number) => ((d + 540) % 360) - 180;
 export function updateSensors(s: VehicleState, prev: Prev, dt: number, t: number, dem: Dem): void {
   const k = hash(s.id);
   const ground = elevationOr(dem, s.pos, prev.altMsl);
-  const air = isAir(s.type);
+  const grounded = s.status === "down" || s.status === "landed";
+  const air = isAir(s.type) && !grounded;
   const moving = s.spd > 0.1;
   const v = s.spd / 3.6; // m/s
 

@@ -36,6 +36,7 @@ const initMessage = (): ServerMessage => ({
   sites: scenario.sites,
   routes: sim.routes(),
   waterways: Object.fromEntries(waterways),
+  events: sim.events.slice(-50),
 });
 
 const app = Fastify({ logger: { level: "warn" } });
@@ -56,6 +57,7 @@ app.register(async (f) => {
         const speed = sim.speed;
         sim = new Simulation(scenario, roads, dem, waterways);
         sim.speed = speed;
+        sentEvents = 0;
         broadcast(initMessage());
       }
     });
@@ -64,11 +66,16 @@ app.register(async (f) => {
 });
 
 let last = performance.now();
+let sentEvents = 0;
 setInterval(() => {
   const now = performance.now();
   sim.step((now - last) / 1000);
   last = now;
   broadcast({ type: "tick", t: sim.t, speed: sim.speed, vehicles: sim.snapshot() });
+  if (sim.events.length > sentEvents) {
+    broadcast({ type: "events", events: sim.events.slice(sentEvents) });
+    sentEvents = sim.events.length;
+  }
 }, 1000 / TICK_HZ);
 
 await app.listen({ port: PORT, host: "0.0.0.0" });

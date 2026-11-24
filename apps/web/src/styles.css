@@ -240,3 +240,51 @@ b.ok, span.ok { color: var(--ok); } b.warn, span.warn { color: var(--warn); } b.
 .progress { margin-top: 8px; }
 .bar.big { height: 6px; margin-top: 4px; }
 .own-hull { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* Event log strip under the map */
+.center { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.eventlog { height: 150px; flex: 0 0 150px; background: var(--surface); border-top: 1px solid var(--surface-2); display: flex; flex-direction: column; }
+.eventlog header { display: flex; justify-content: space-between; padding: 6px 12px 4px; font-size: 10.5px; letter-spacing: 1.5px; }
+.eventlog-rows { overflow-y: auto; padding: 0 8px 6px; }
+.eventlog .empty { padding: 6px 4px; font-size: 11px; }
+.ev {
+  display: grid; grid-template-columns: 14px 74px 76px 1fr; gap: 8px; align-items: baseline; width: 100%; text-align: left;
+  background: none; border: none; border-left: 2px solid transparent; padding: 3px 6px; font-size: 12px; cursor: pointer; border-radius: 2px;
+}
+.ev:hover { background: var(--surface-2); }
+.ev.info .ev-icon { color: var(--info); }
+.ev.warn .ev-icon { color: var(--warn); } .ev.warn { border-left-color: #f09d2466; }
+.ev.crit .ev-icon { color: var(--crit); } .ev.crit { border-left-color: var(--crit); }
+.ev.fresh.crit { animation: flash 1s ease-out 3; }
+@keyframes flash { 0% { background: #c12d3055; } 100% { background: transparent; } }
+.ev-veh { font-weight: 600; }
+.twin-toggle .sep { width: 1px; background: var(--line); margin: 2px 3px; }
+.twin-toggle button.cam.on { background: var(--info); color: #fff; }
+
+/* Offline / no contact */
+.offline-banner { margin: 12px 0 0; padding: 8px 10px; border: 1px solid var(--crit); border-left-width: 3px; background: #c12d301a; border-radius: 4px; font-size: 12px; }
+.ob-title { font: 700 12px var(--font-mono); letter-spacing: 2px; color: var(--crit); margin-bottom: 2px; }
+.telemetry.is-offline .gauges, .telemetry.is-offline .flight, .telemetry.is-offline .tilt-row, .telemetry.is-offline .sea-row,
+.telemetry.is-offline .readouts, .telemetry.is-offline .trend, .telemetry.is-offline .feed, .telemetry.is-offline .profile,
+.telemetry.is-offline .progress, .telemetry.is-offline .subsystems, .telemetry.is-offline .tele-order, .telemetry.is-offline .domain-tag {
+  filter: grayscale(1); opacity: 0.4;
+}
+.twin.offline canvas { filter: grayscale(1) brightness(0.55) contrast(0.9); }
+.twin-offline {
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  pointer-events: none; background: repeating-linear-gradient(-45deg, #0d121540 0 8px, transparent 8px 16px);
+}
+.twin-offline span { font: 700 26px var(--font-mono); letter-spacing: 8px; color: var(--text); text-shadow: 0 0 12px #000; }
+.twin-offline small { font: 600 10px var(--font-mono); letter-spacing: 2px; color: var(--crit); margin-top: 2px; }
+.row.offline { opacity: 0.75; }
+.row.offline .callsign { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--crit); }
+.sfeed-view.nosignal { background: #111; }
+.static {
+  position: absolute; inset: -50%;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.55'/></svg>");
+  animation: static 0.25s steps(4) infinite; opacity: 0.6;
+}
+@keyframes static { 0% { transform: translate(0, 0); } 25% { transform: translate(-6%, 4%); } 50% { transform: translate(5%, -3%); } 75% { transform: translate(-3%, -6%); } 100% { transform: translate(4%, 5%); } }
+.nosignal-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.nosignal-text b { font: 700 22px var(--font-mono); letter-spacing: 6px; color: #fff; background: #000c; padding: 2px 12px; }
+.nosignal-text span { font-size: 10.5px; color: #ddd; background: #000a; padding: 1px 8px; }

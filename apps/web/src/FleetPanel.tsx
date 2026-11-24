@@ -1,5 +1,6 @@
 import type { VehicleState } from "@shepherd/shared";
 import { useStore } from "./store";
+import { ago } from "./time";
 
 const GROUPS: { title: string; match: (v: VehicleState) => boolean }[] = [
   { title: "UGV · resupply", match: (v) => v.type === "ugv.tracked" },
@@ -15,6 +16,18 @@ function level(x: number, warn: number, crit: number) {
 function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onClick: () => void }) {
   const e = level(v.energy, 0.3, 0.2);
   const l = level(v.link, 0.4, 0.2);
+  const t = useStore((s) => s.t);
+  if (!v.contact) {
+    return (
+      <button className={`row offline ${selected ? "selected" : ""}`} onClick={onClick}>
+        <div className="row-top">
+          <span className="callsign">{v.id}</span>
+          <span className="mono tag crit">NO CONTACT</span>
+        </div>
+        <div className="row-order muted">{v.status === "stranded" ? "battery depleted" : v.status === "down" ? "forced landing" : "signal lost"} · LKP {ago(t - v.lastContact)} ago</div>
+      </button>
+    );
+  }
   return (
     <button className={`row ${selected ? "selected" : ""}`} onClick={onClick}>
       <div className="row-top">

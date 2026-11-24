@@ -3,6 +3,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { ContactShadows, Environment, Grid, Html, Lightformer, Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { isAir } from "@shepherd/shared";
+import { useStore } from "../store";
 import type { VehicleState } from "@shepherd/shared";
 import { Ctx, type Health, type Mode, type Subsystem } from "./parts";
 import { RelayQuad, TrackedUGV, USV, VTOL } from "./models";
@@ -20,7 +21,9 @@ export function healthOf(v: VehicleState): Record<Subsystem, Health> {
 }
 
 function Model({ v }: { v: VehicleState }) {
-  const moving = v.status !== "holding" && v.status !== "lost";
+  // Nothing animates on an offline twin: we no longer know what the vehicle is doing.
+  const moving = v.contact && !["holding", "lost", "landed", "down", "stranded", "lost-link"].includes(v.status);
+  if (!v.contact) v = { ...v, spd: 0 };
   switch (v.type) {
     case "ugv.tracked": return <TrackedUGV speedKmh={v.spd} cargo={!!v.payload} />;
     case "uav.vtol": return <VTOL flying={moving} />;
@@ -95,7 +98,13 @@ function AltitudeStalk({ v, mode }: { v: VehicleState; mode: Mode }) {
 export function TwinCanvas({ v, mode, height = 210 }: { v: VehicleState; mode: Mode; height?: number }) {
   const health = healthOf(v);
   return (
-    <div className={`twin ${mode}`} style={{ height }}>
+    <div className={`twin ${mode} ${v.contact ? "" : "offline"}`} style={{ height }}>
+      {!v.contact && (
+        <div className="twin-offline">
+          <span>OFFLINE</span>
+          <small>{v.status === "stranded" ? "BATTERY DEPLETED" : v.status === "down" ? "FORCED LANDING" : "NO SIGNAL"}</small>
+        </div>
+      )}
       <Canvas shadows dpr={[1, 2]} camera={{ position: [3.3, 2.1, 3.6], fov: 34 }} gl={{ antialias: true, preserveDrawingBuffer: true }}>
         <Ctx.Provider value={{ mode, health }}>
           <ambientLight intensity={0.9} />
@@ -134,8 +143,10 @@ const SUB_LABEL: Record<Subsystem, string> = { battery: "POWER", radio: "COMMS",
 /** Twin with REAL / X-RAY toggle and a subsystem health list. Switches to X-ray when a subsystem goes critical. */
 export function VehicleTwin({ v }: { v: VehicleState }) {
   const [mode, setMode] = useState<Mode>("real");
+  const cameraOn = useStore((s) => s.cameraOn);
+  const setCameraOn = useStore((s) => s.setCameraOn);
   const health = healthOf(v);
-  const critical = Object.values(health).includes("crit");
+  const critical = Object.values(health).includes("crit") && v.contact;
   useEffect(() => { if (critical) setMode("xray"); }, [critical]);
   const detail: Record<Subsystem, string> = {
     battery: `${Math.round(v.energy * 100)}%`,
@@ -150,6 +161,8 @@ export function VehicleTwin({ v }: { v: VehicleState }) {
         {(["real", "xray"] as Mode[]).map((m) => (
           <button key={m} className={m === mode ? "on" : ""} onClick={() => setMode(m)}>{m === "real" ? "REAL" : "X-RAY"}</button>
         ))}
+        <span className="sep" />
+        <button className={cameraOn ? "on cam" : "cam"} onClick={() => setCameraOn(!cameraOn)} title="Toggle the onboard camera feed">◉ CAM</button>
       </div>
       <ul className="subsystems">
         {(Object.keys(SUB_LABEL) as Subsystem[]).map((s) => (
@@ -168,7 +181,7 @@ export function VehicleTwin({ v }: { v: VehicleState }) {
 export function TwinGallery() {
   const base = {
     pos: [0, 0] as [number, number], alt: 0, altMsl: 150, ground: 150, vs: 0, hdg: 0, energy: 0.8, link: 0.9,
-    linkVia: "FSP", linkTo: null, order: "", rssi: -55,
+    linkVia: "FSP", linkTo: null, order: "", rssi: -55, contact: true, lastContact: 0,
     imu: { roll: 0, pitch: 0, yawRate: 0, ax: 0, ay: 0, az: 1 },
     gnss: { fix: "3D" as const, sats: 14, hdop: 0.8 },
     power: { voltage: 48, current: 30, tempC: 30 },

@@ -36,20 +36,17 @@ const metresPerPx = (zoom: number, lat: number) => (40075016.686 * Math.cos((lat
 
 export function SensorFeed() {
   const v = useStore((s) => s.vehicles.find((x) => x.id === s.selectedId));
-  const [open, setOpen] = useState(true);
+  const open = useStore((s) => s.cameraOn);
+  const setOpen = useStore((s) => s.setCameraOn);
   const [mode, setMode] = useState<SensorMode>("ir");
   const [big, setBig] = useState(false);
   const selectedId = useStore((s) => s.selectedId);
   // Default sensor per platform: thermal from the air, daylight EO on the ground and water.
   useEffect(() => {
-    setOpen(true);
     const t = useStore.getState().vehicles.find((x) => x.id === selectedId)?.type;
     setMode(t?.startsWith("uav") ? "ir" : "eo");
   }, [selectedId]);
-  if (!v) return null;
-  if (!open) {
-    return <button className="sfeed-reopen" onClick={() => setOpen(true)}>▶ SENSOR FEED</button>;
-  }
+  if (!v || !open) return null;
   return (
     <div className={`sfeed ${big ? "big" : ""}`}>
       <div className="sfeed-bar">
@@ -62,7 +59,7 @@ export function SensorFeed() {
           <button onClick={() => setOpen(false)} title="Close">✕</button>
         </span>
       </div>
-      <FeedView key={v.id} id={v.id} mode={mode} />
+      {v.contact ? <FeedView key={v.id} id={v.id} mode={mode} /> : <NoSignal v={v} />}
     </div>
   );
 }
@@ -186,6 +183,20 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
       {cam.eye && <OwnHull type={v.type} roll={v.imu.roll} />}
       <div className="sfeed-fx" />
       <FeedHud v={v} mode={mode} target={target} range={range} time={start ? zuluHms(simDate(start, t)) : ""} />
+    </div>
+  );
+}
+
+/** Camera off: video static and the time of the last frame. */
+function NoSignal({ v }: { v: VehicleState }) {
+  const start = useStore((s) => s.scenario?.start);
+  return (
+    <div className="sfeed-view nosignal">
+      <div className="static" />
+      <div className="nosignal-text">
+        <b>NO SIGNAL</b>
+        <span className="mono">{v.id} · last frame {start ? zuluHms(simDate(start, v.lastContact)) : ""}</span>
+      </div>
     </div>
   );
 }
