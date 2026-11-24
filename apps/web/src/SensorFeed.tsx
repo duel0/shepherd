@@ -1,5 +1,6 @@
 // Simulated onboard camera: a second MapLibre camera rides with the selected vehicle over
-// real satellite imagery and terrain, rendered as EO (colour), IR white-hot or NV green,
+// real satellite imagery (and terrain, for aircraft), rendered as EO, IR white-hot or NV green,
+// from a gimbal (UAVs) or a mast a few metres up looking at the horizon (UGVs, USVs),
 // with a targeting HUD. Other vehicles show up as hot spots.
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
@@ -12,16 +13,26 @@ import { simDate, zuluHms } from "./time";
 type SensorMode = "eo" | "ir" | "nv";
 
 /** Water: dark in daylight EO; in white-hot IR at night water holds heat and reads bright. */
-const RIVER_COLOR: Record<SensorMode, string> = { eo: "#1e3a48", ir: "#d8dde0", nv: "#b8c4c0" };
+const RIVER_COLOR: Record<SensorMode, string> = { eo: "#4d7f93", ir: "#d8dde0", nv: "#c4d2cc" };
 
-/** Camera geometry per platform: pitch (deg from nadir), zoom, look-ahead distance (m). */
-const CAMERA: Record<VehicleType, { pitch: number; zoom: number; ahead: number; name: string }> = {
+/** Camera geometry per platform: pitch (deg from nadir), zoom, look-ahead distance (m).
+ *  `eye` cameras sit a few metres above the vehicle looking at the horizon: the map centre is
+ *  placed so that MapLibre's camera position lands on the vehicle itself (see follow loop). */
+const CAMERA: Record<VehicleType, { pitch: number; zoom: number; ahead: number; name: string; eye?: boolean }> = {
   "uav.vtol": { pitch: 58, zoom: 15.6, ahead: 420, name: "EO/IR GIMBAL" },
   "uav.multirotor": { pitch: 48, zoom: 16, ahead: 180, name: "EO/IR GIMBAL" },
-  // Ground cameras sit on a mast; MapLibre needs the eye above the terrain mesh, so keep pitch ≤ ~75°.
-  "ugv.tracked": { pitch: 76, zoom: 17.6, ahead: 90, name: "MAST DRIVE CAM" },
-  "usv.surface": { pitch: 74, zoom: 17.2, ahead: 120, name: "MAST EO CAM" },
+  "ugv.tracked": { pitch: 84, zoom: 19.3, ahead: 250, name: "MAST DRIVE CAM", eye: true },
+  "usv.surface": { pitch: 85, zoom: 19.5, ahead: 400, name: "MAST EO CAM", eye: true },
 };
+
+/** Night sky with horizon haze for eye-level cameras. */
+const SKY = {
+  "sky-color": "#16232d", "horizon-color": "#56666e", "fog-color": "#3e4b52",
+  "sky-horizon-blend": 0.55, "horizon-fog-blend": 0.75, "fog-ground-blend": 0.3, "atmosphere-blend": 0,
+};
+
+/** Metres per screen pixel at a zoom level (MapLibre uses 512 px tiles). */
+const metresPerPx = (zoom: number, lat: number) => (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
 
 export function SensorFeed() {
   const v = useStore((s) => s.vehicles.find((x) => x.id === s.selectedId));
@@ -65,7 +76,8 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
     const m = map.current;
     if (m && m.isStyleLoaded() && m.getLayer("river")) m.setPaintProperty("river", "line-color", RIVER_COLOR[mode]);
   }, [mode]);
-  const camTarget = useRef<{ center: [number, number]; bearing: number; pitch: number; zoom: number } | null>(null);
+  const camTarget = useRef<{ pos: [number, number]; bearing: number; cam: (typeof CAMERA)[VehicleType] } | null>(null);
+  const smooth = useRef<{ pos: [number, number]; bearing: number } | null>(null);
   const v = useStore((s) => s.vehicles.find((x) => x.id === id));
   const start = useStore((s) => s.scenario?.start);
   const t = useStore((s) => s.t);
@@ -85,7 +97,7 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
         ],
         // Terrain only for aircraft: close to the ground the DEM mesh produces spikes, and
         // the corridor is flat enough that imagery alone reads correctly at eye level.
-        ...(first.type.startsWith("uav") ? { terrain: { source: "dem", exaggeration: 1 } } : {}),
+        ...(first.type.startsWith("uav") ? { terrain: { source: "dem", exaggeration: 1 } } : { sky: SKY }),
       },
       center: destination(first.pos, first.hdg, cam.ahead),
       zoom: cam.zoom,
@@ -126,15 +138,19 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
     const follow = () => {
       const tgt = camTarget.current;
       if (tgt) {
-        const c = m.getCenter();
-        const k = 0.18;
-        const db = ((tgt.bearing - m.getBearing() + 540) % 360) - 180;
-        m.jumpTo({
-          center: [c.lng + (tgt.center[0] - c.lng) * k, c.lat + (tgt.center[1] - c.lat) * k],
-          bearing: m.getBearing() + db * k,
-          pitch: tgt.pitch,
-          zoom: tgt.zoom,
-        });
+        // Smooth the vehicle pose, then derive where the map centre must be.
+        const k = 0.2;
+        const sm = smooth.current ?? { pos: tgt.pos, bearing: tgt.bearing };
+        sm.pos = [sm.pos[0] + (tgt.pos[0] - sm.pos[0]) * k, sm.pos[1] + (tgt.pos[1] - sm.pos[1]) * k];
+        sm.bearing += ((((tgt.bearing - sm.bearing + 540) % 360) - 180) * k);
+        smooth.current = sm;
+        const cam = tgt.cam;
+        // Eye cameras: centre = vehicle + horizontal distance from MapLibre's camera to its centre,
+        // which puts the camera directly above the vehicle at (distance × cos pitch) metres.
+        const ahead = cam.eye
+          ? m.transform.cameraToCenterDistance * metresPerPx(cam.zoom, sm.pos[1]) * Math.sin((cam.pitch * Math.PI) / 180)
+          : cam.ahead;
+        m.jumpTo({ center: destination(sm.pos, sm.bearing, ahead), bearing: sm.bearing, pitch: cam.pitch, zoom: cam.zoom });
       }
       raf = requestAnimationFrame(follow);
     };
@@ -149,7 +165,7 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
     const m = map.current;
     if (!m || !v) return;
     const cam = CAMERA[v.type];
-    camTarget.current = { center: destination(v.pos, v.hdg, cam.ahead), bearing: v.hdg, pitch: cam.pitch, zoom: cam.zoom };
+    camTarget.current = { pos: v.pos, bearing: v.hdg, cam };
     const src = m.getSource("others") as maplibregl.GeoJSONSource | undefined;
     if (src) {
       const others = useStore.getState().vehicles.filter((o) => o.id !== v.id && haversineM(o.pos, v.pos) < 3000);
@@ -167,9 +183,34 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
   return (
     <div className={`sfeed-view ${mode}`}>
       <div ref={el} className="sfeed-map" />
+      {cam.eye && <OwnHull type={v.type} roll={v.imu.roll} />}
       <div className="sfeed-fx" />
       <FeedHud v={v} mode={mode} target={target} range={range} time={start ? zuluHms(simDate(start, t)) : ""} />
     </div>
+  );
+}
+
+/** The vehicle's own bow / front deck in the bottom of a mast camera's frame. Rolls with the IMU. */
+function OwnHull({ type, roll }: { type: VehicleType; roll: number }) {
+  return (
+    <svg className="own-hull" viewBox="0 0 160 90" preserveAspectRatio="xMidYMax slice">
+      <g transform={`rotate(${roll * 0.6} 80 120)`}>
+        {type === "usv.surface" ? (
+          <>
+            <path d="M18 92 L72 70 Q80 66 88 70 L142 92 Z" fill="#20262a" />
+            <path d="M30 92 L74 73 Q80 70 86 73 L130 92" fill="none" stroke="#3a4248" strokeWidth="0.8" />
+            <path d="M80 67 V92" stroke="#2c3338" strokeWidth="0.6" />
+            <rect x="76" y="80" width="8" height="4" fill="#3a4248" />
+          </>
+        ) : (
+          <>
+            <path d="M0 92 L0 82 L40 78 L120 78 L160 82 L160 92 Z" fill="#262c25" />
+            <path d="M40 78 L120 78" stroke="#4a5240" strokeWidth="0.8" />
+            <rect x="54" y="80" width="10" height="3" fill="#3b4236" /><rect x="96" y="80" width="10" height="3" fill="#3b4236" />
+          </>
+        )}
+      </g>
+    </svg>
   );
 }
 

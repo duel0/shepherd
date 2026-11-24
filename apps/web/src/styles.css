@@ -239,3 +239,4 @@ b.ok, span.ok { color: var(--ok); } b.warn, span.warn { color: var(--warn); } b.
 .profile { width: 100%; height: 64px; display: block; margin-top: 4px; }
 .progress { margin-top: 8px; }
 .bar.big { height: 6px; margin-top: 4px; }
+.own-hull { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
