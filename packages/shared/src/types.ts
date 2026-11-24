@@ -109,6 +109,8 @@ export type ServerMessage =
       sites: Site[];
       /** planned route per vehicle: [lon, lat, elevation m MSL] */
       routes: Record<string, RoutePath>;
+      /** waterway centrelines (rivers) for drawing water */
+      waterways: Record<string, LonLat[]>;
     }
   | { type: "tick"; t: number; speed: number; vehicles: VehicleState[] }
   | { type: "routes"; routes: Record<string, RoutePath> };

@@ -17,7 +17,9 @@ export const SATELLITE_SOURCE: RasterSourceSpecification = {
   type: "raster",
   tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
   tileSize: 256,
-  maxzoom: 19,
+  // Esri returns "Map data not yet available" placeholders beyond z17 in this area;
+  // capping the source makes MapLibre overzoom real z17 imagery instead.
+  maxzoom: 17,
   attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
 };
 

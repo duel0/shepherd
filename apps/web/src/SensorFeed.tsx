@@ -11,6 +11,9 @@ import { simDate, zuluHms } from "./time";
 
 type SensorMode = "eo" | "ir" | "nv";
 
+/** Water: dark in daylight EO; in white-hot IR at night water holds heat and reads bright. */
+const RIVER_COLOR: Record<SensorMode, string> = { eo: "#1e3a48", ir: "#d8dde0", nv: "#b8c4c0" };
+
 /** Camera geometry per platform: pitch (deg from nadir), zoom, look-ahead distance (m). */
 const CAMERA: Record<VehicleType, { pitch: number; zoom: number; ahead: number; name: string }> = {
   "uav.vtol": { pitch: 58, zoom: 15.6, ahead: 420, name: "EO/IR GIMBAL" },
@@ -56,6 +59,12 @@ export function SensorFeed() {
 function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  useEffect(() => {
+    const m = map.current;
+    if (m && m.isStyleLoaded() && m.getLayer("river")) m.setPaintProperty("river", "line-color", RIVER_COLOR[mode]);
+  }, [mode]);
   const camTarget = useRef<{ center: [number, number]; bearing: number; pitch: number; zoom: number } | null>(null);
   const v = useStore((s) => s.vehicles.find((x) => x.id === id));
   const start = useStore((s) => s.scenario?.start);
@@ -88,6 +97,25 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
       fadeDuration: 0,
     });
     m.on("load", () => {
+      // River channel: imagery barely shows a 25 m river, so draw it (width in metres, ≈0.7 m/px at z17).
+      const rivers = useStore.getState().waterways;
+      m.addSource("rivers", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: Object.entries(rivers).map(([name, path]) => ({ type: "Feature", properties: { name }, geometry: { type: "LineString", coordinates: path } })),
+        },
+      });
+      m.addLayer({
+        id: "river", type: "line", source: "rivers",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": RIVER_COLOR[modeRef.current],
+          "line-width": ["interpolate", ["exponential", 2], ["zoom"], 10, 0.3, 17, 36, 20, 288],
+          "line-blur": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 17, 6],
+          "line-opacity": 0.92,
+        },
+      });
       // Other vehicles as hot spots (they are warm engines in IR).
       m.addSource("others", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       m.addLayer({ id: "others-glow", type: "circle", source: "others", paint: { "circle-radius": 9, "circle-color": "#ffffff", "circle-blur": 1, "circle-opacity": 0.8 } });
@@ -113,7 +141,7 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
     raf = requestAnimationFrame(follow);
     map.current = m;
     if (import.meta.env.DEV) (window as unknown as { __feed: maplibregl.Map }).__feed = m;
-    return () => { cancelAnimationFrame(raf); m.remove(); };
+    return () => { cancelAnimationFrame(raf); map.current = null; m.remove(); };
   }, [id]);
 
   // Follow the vehicle: camera looks along its heading, a fixed distance ahead.

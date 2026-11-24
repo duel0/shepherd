@@ -35,6 +35,7 @@ const initMessage = (): ServerMessage => ({
   scenario: { id: scenario.id, name: scenario.name, start: scenario.start },
   sites: scenario.sites,
   routes: sim.routes(),
+  waterways: Object.fromEntries(waterways),
 });
 
 const app = Fastify({ logger: { level: "warn" } });

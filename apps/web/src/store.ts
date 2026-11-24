@@ -17,6 +17,7 @@ interface State {
   scenario: { id: string; name: string; start: string } | null;
   sites: Site[];
   routes: Record<string, RoutePath>;
+  waterways: Record<string, LonLat[]>;
   /** 3D terrain view on the main map */
   terrain3d: boolean;
   setTerrain3d: (on: boolean) => void;
@@ -36,6 +37,7 @@ export const useStore = create<State>((set) => ({
   scenario: null,
   sites: [],
   routes: {},
+  waterways: {},
   vehicles: [],
   t: 0,
   speed: 1,
@@ -49,7 +51,7 @@ export const useStore = create<State>((set) => ({
   apply: (m) => {
     if (m.type === "init") {
       history.clear();
-      set({ scenario: m.scenario, sites: m.sites, routes: m.routes });
+      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways });
     } else if (m.type === "routes") set({ routes: m.routes });
     else if (m.type === "tick") {
       if (tickCount++ % SAMPLE_EVERY === 0) {

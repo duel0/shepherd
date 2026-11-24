@@ -49,6 +49,35 @@ function AttitudeRig({ v, children }: { v: VehicleState; children: ReactNode }) 
   return <group ref={g}>{children}</group>;
 }
 
+/** Animated water surface for surface vessels (gentle river chop). */
+function Water({ mode }: { mode: Mode }) {
+  const geo = useRef<THREE.PlaneGeometry>(null);
+  const base = useRef<Float32Array | null>(null);
+  useFrame(({ clock }) => {
+    const g = geo.current;
+    if (!g) return;
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    if (!base.current) base.current = Float32Array.from(pos.array as Float32Array);
+    const t = clock.elapsedTime;
+    for (let i = 0; i < pos.count; i++) {
+      const x = base.current[i * 3], y = base.current[i * 3 + 1];
+      pos.setZ(i, 0.035 * Math.sin(x * 2.1 + t * 1.6) + 0.025 * Math.sin(y * 3.3 - t * 1.2) + 0.015 * Math.sin((x + y) * 5 + t * 2.4));
+    }
+    pos.needsUpdate = true;
+    g.computeVertexNormals();
+  });
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.1, 0]} receiveShadow>
+      <planeGeometry ref={geo} args={[14, 14, 70, 70]} />
+      {mode === "xray" ? (
+        <meshBasicMaterial color="#DFB844" wireframe transparent opacity={0.18} />
+      ) : (
+        <meshStandardMaterial color="#1c4252" roughness={0.38} metalness={0.25} transparent opacity={0.92} />
+      )}
+    </mesh>
+  );
+}
+
 /** Dashed drop line from the aircraft to the ground with an AGL label. */
 function AltitudeStalk({ v, mode }: { v: VehicleState; mode: Mode }) {
   if (!isAir(v.type)) return null;
@@ -86,12 +115,13 @@ export function TwinCanvas({ v, mode, height = 210 }: { v: VehicleState; mode: M
             </AttitudeRig>
           </group>
           <AltitudeStalk v={v} mode={mode} />
-          <Grid
+          {v.type === "usv.surface" && <Water mode={mode} />}
+          <Grid visible={v.type !== "usv.surface"}
             position={[0, 0, 0]} args={[12, 12]} cellSize={0.25} sectionSize={1}
             cellColor={mode === "xray" ? "#3a3420" : "#22282b"} sectionColor={mode === "xray" ? "#8a7430" : "#3a4246"}
             fadeDistance={9} fadeStrength={1.5} infiniteGrid
           />
-          {mode === "real" && <ContactShadows position={[0, 0.001, 0]} opacity={0.6} scale={6} blur={2.2} far={2} />}
+          {mode === "real" && v.type !== "usv.surface" && <ContactShadows position={[0, 0.001, 0]} opacity={0.6} scale={6} blur={2.2} far={2} />}
           <OrbitControls autoRotate autoRotateSpeed={1.1} enablePan={false} minDistance={2.5} maxDistance={9} target={[0, 0.5 + liftFor(v) / 2, 0]} maxPolarAngle={1.45} />
         </Ctx.Provider>
       </Canvas>
