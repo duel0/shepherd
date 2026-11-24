@@ -1,0 +1,19 @@
+{
+  "name": "shepherd",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c yellow,cyan \"npm run dev -w @shepherd/server\" \"npm run dev -w @shepherd/web\"",
+    "build:roads": "tsx scripts/build-roads.ts",
+    "fetch:roads": "tsx scripts/fetch-roads.ts",
+    "typecheck": "tsc -p packages/shared && tsc -p apps/server && tsc -p apps/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "@types/node": "^22.10.0"
+  }
+}

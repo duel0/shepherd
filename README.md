@@ -28,3 +28,14 @@ The system proposes a new plan: the low-battery UGV returns, a spare UGV takes o
 ## Evaluation Focus
 
 Mission completion, replanning speed, resource efficiency, human-control design, explainability, integration feasibility, scalability to larger fleets, operational demand, and clarity of the demonstration.
+
+## Getting started (SHEPHERD)
+
+Requires Node 22+. See [SPEC.md](SPEC.md) for the full specification.
+
+```bash
+npm install
+npm run dev          # server on :8787, web app on http://localhost:5173
+```
+
+Road data for the Rūdninkai–Šalčininkai–Eišiškės corridor is pre-built in `data/roads.json` from OpenStreetMap (© OpenStreetMap contributors, ODbL). To rebuild it: `npm run fetch:roads && npm run build:roads`.

@@ -1,0 +1,84 @@
+/* Palette from the events.eurodefense.tech dark theme (see SPEC.md). */
+:root {
+  --bg: #0d1215;
+  --surface: #181e21;
+  --surface-2: #242a2d;
+  --line: #50565a;
+  --text: #ebf3f7;
+  --muted: #929a9d;
+  --accent: #dfb844;
+  --accent-hover: #f3cc5a;
+  --accent-surface: #dfb84426;
+  --warn: #f09d24;
+  --crit: #c12d30;
+  --ok: #50d477;
+  --info: #3284d0;
+  --font-ui: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-display: "Jockey One", "IBM Plex Sans", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 13px/1.4 var(--font-ui); }
+button { font: inherit; color: inherit; }
+.mono { font-family: var(--font-mono); }
+.muted { color: var(--muted); }
+.accent { color: var(--accent); }
+
+.app { display: flex; flex-direction: column; height: 100%; }
+.main { flex: 1; display: flex; min-height: 0; }
+.map { flex: 1; position: relative; }
+
+/* Top bar */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  height: 52px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--surface-2);
+}
+.brand { display: flex; align-items: baseline; gap: 14px; }
+.logo { font-family: var(--font-display); font-size: 26px; letter-spacing: 2px; color: var(--accent); }
+.clock { display: flex; align-items: baseline; gap: 12px; }
+.clock .big { font-size: 20px; font-weight: 600; }
+.controls { display: flex; align-items: center; gap: 6px; }
+.chip {
+  background: var(--surface-2); border: 1px solid transparent; border-radius: 6px;
+  padding: 4px 10px; cursor: pointer; font-family: var(--font-mono);
+}
+.chip:hover { border-color: var(--line); }
+.chip.on { background: var(--accent); color: #000; }
+.status-dot { width: 10px; height: 10px; border-radius: 50%; margin-left: 8px; }
+.status-dot.ok { background: var(--ok); }
+.status-dot.crit { background: var(--crit); }
+
+/* Panels */
+.panel { background: var(--surface); overflow-y: auto; }
+.fleet { width: 300px; border-right: 1px solid var(--surface-2); padding: 12px; }
+.panel h2 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: 1.5px; }
+.panel h3 { margin: 14px 0 6px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px; font-weight: 500; }
+
+.row {
+  display: block; width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
+  border-radius: 6px; padding: 7px 8px; cursor: pointer;
+}
+.row:hover { background: var(--surface-2); }
+.row.selected { border-color: var(--accent); background: var(--accent-surface); }
+.row-top { display: flex; justify-content: space-between; }
+.callsign { font-family: var(--font-mono); font-weight: 600; }
+.row-order { font-size: 12px; margin: 1px 0 5px; }
+.row-bars { display: flex; align-items: center; gap: 8px; }
+.bar { flex: 1; height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.fill { height: 100%; }
+.fill.ok { background: var(--ok); }
+.fill.warn { background: var(--warn); }
+.fill.crit { background: var(--crit); }
+.tag { font-size: 11px; min-width: 34px; text-align: right; }
+.tag.ok { color: var(--muted); }
+.tag.warn { color: var(--warn); }
+.tag.crit { color: var(--crit); }
+
+/* MapLibre controls on dark */
+.maplibregl-ctrl-group { background: var(--surface) !important; }
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
+.maplibregl-ctrl-scale { background: #0d1215cc !important; color: var(--muted) !important; border-color: var(--line) !important; }
+.maplibregl-ctrl-attrib { background: #0d1215aa !important; }
+.maplibregl-ctrl-attrib a { color: var(--muted) !important; }

@@ -234,7 +234,7 @@ Proposals travel up to the operator's screens; only approved decisions reach the
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Repo | pnpm workspaces; shared schema package (zod) used by server and client | One set of types front to back; the JSON scenario is validated by the same schema |
+| Repo | npm workspaces; shared schema package (zod) used by server and client | One set of types front to back; the JSON scenario is validated by the same schema |
 | Frontend | React + Vite, Zustand, Tailwind with the palette as tokens | Fast to build, fast hot reload |
 | Map | MapLibre GL + deck.gl, terrain from an elevation tile set, milsymbol for APP-6 | GPU rendering that handles thousands of objects; real 2D ↔ 3D toggle |
 | 3D twin | react-three-fiber + drei, glTF models, custom hologram and X-ray shader | Realistic and hologram modes from the same model |
@@ -244,7 +244,7 @@ Proposals travel up to the operator's screens; only approved decisions reach the
 | Routing | Road graph from an OpenStreetMap extract of Lithuania, A* with risk-weighted edges | Real roads; risk is part of the route cost |
 | LLM (optional) | Claude Agent SDK (API key) for proposal summaries and for parsing typed orders; only SHEPHERD's read-only tools | Advisory only: it never makes a decision; templated fallback; cached for the scripted beats |
 | Integration | MAVLink (node-mavlink), embedded MQTT broker (Aedes), CoT over UDP, rosbridge client | Standard protocols the jury recognizes |
-| Run | `pnpm demo` starts everything on one laptop; local Wi-Fi hotspot for the instructor phone and the ATAK phone | No internet needed |
+| Run | `npm run dev` starts everything on one laptop; local Wi-Fi hotspot for the instructor phone and the ATAK phone | No internet needed |
 
 **Data flow:** adapters → telemetry bus → world state → event detector → planner → proposal → operator → decision → command dispatcher → adapters. Each arrow writes to the event log.
 

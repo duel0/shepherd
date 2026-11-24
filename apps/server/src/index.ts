@@ -1,0 +1,68 @@
+// SHEPHERD server: runs the simulation and streams state to browsers over WebSocket.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import Fastify from "fastify";
+import cors from "@fastify/cors";
+import websocket from "@fastify/websocket";
+import type { WebSocket } from "ws";
+import { ScenarioSchema, type ClientMessage, type ServerMessage } from "@shepherd/shared";
+import { Roads } from "./roads";
+import { Simulation } from "./sim";
+
+const PORT = Number(process.env.PORT ?? 8787);
+const TICK_HZ = 10;
+const dataDir = fileURLToPath(new URL("../../../data/", import.meta.url));
+const scenarioFile = process.env.SCENARIO ?? "scenarios/lt-brigade45-0310.json";
+
+const roads = new Roads(`${dataDir}roads.json`);
+const scenario = ScenarioSchema.parse(JSON.parse(readFileSync(`${dataDir}${scenarioFile}`, "utf8")));
+let sim = new Simulation(scenario, roads);
+
+const clients = new Set<WebSocket>();
+const send = (ws: WebSocket, msg: ServerMessage) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
+const broadcast = (msg: ServerMessage) => {
+  const data = JSON.stringify(msg);
+  for (const ws of clients) if (ws.readyState === ws.OPEN) ws.send(data);
+};
+const initMessage = (): ServerMessage => ({
+  type: "init",
+  scenario: { id: scenario.id, name: scenario.name, start: scenario.start },
+  sites: scenario.sites,
+  routes: sim.routes(),
+});
+
+const app = Fastify({ logger: { level: "warn" } });
+await app.register(cors, { origin: true });
+await app.register(websocket);
+
+app.get("/api/health", async () => ({ ok: true, t: sim.t, vehicles: sim.snapshot().length }));
+
+app.register(async (f) => {
+  f.get("/ws", { websocket: true }, (socket) => {
+    clients.add(socket);
+    send(socket, initMessage());
+    socket.on("message", (raw) => {
+      let msg: ClientMessage;
+      try { msg = JSON.parse(String(raw)); } catch { return; }
+      if (msg.type === "setSpeed") sim.speed = Math.max(0, Math.min(120, msg.speed));
+      if (msg.type === "reset") {
+        const speed = sim.speed;
+        sim = new Simulation(scenario, roads);
+        sim.speed = speed;
+        broadcast(initMessage());
+      }
+    });
+    socket.on("close", () => clients.delete(socket));
+  });
+});
+
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  sim.step((now - last) / 1000);
+  last = now;
+  broadcast({ type: "tick", t: sim.t, speed: sim.speed, vehicles: sim.snapshot() });
+}, 1000 / TICK_HZ);
+
+await app.listen({ port: PORT, host: "0.0.0.0" });
+console.log(`SHEPHERD server on http://localhost:${PORT}  (ws: /ws)  scenario: ${scenario.name}`);

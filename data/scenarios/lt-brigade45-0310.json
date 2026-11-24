@@ -1,0 +1,41 @@
+{
+  "schema": "shepherd.scenario/v1",
+  "id": "lt-brigade45-0310",
+  "name": "Night resupply, 03:10 crisis",
+  "start": "2026-11-24T02:50:00+02:00",
+  "seed": 45,
+  "sites": [
+    { "id": "FSP", "name": "FSP Rūdninkai", "kind": "forward_support_point", "pos": [25.150, 54.433] },
+    { "id": "COY1", "name": "1st Coy", "kind": "company_position", "pos": [25.318, 54.428] },
+    { "id": "COY2", "name": "2nd Coy", "kind": "company_position", "pos": [25.382, 54.312] },
+    { "id": "COY3", "name": "3rd Coy", "kind": "company_position", "pos": [25.005, 54.172] },
+    { "id": "PLT2-1", "name": "1st Plt / 2nd Coy", "kind": "platoon_position", "pos": [25.465, 54.292] },
+    { "id": "PLT3-2", "name": "2nd Plt / 3rd Coy", "kind": "platoon_position", "pos": [25.115, 54.200] }
+  ],
+  "vehicles": [
+    { "id": "ROVER-1", "type": "ugv.tracked", "capabilities": ["cargo"], "pos": [25.150, 54.433], "energy": 0.86,
+      "payload": { "kind": "ammo", "kg": 700 }, "order": { "kind": "drive", "to": "COY1" , "startKm": 4 } },
+    { "id": "ROVER-2", "type": "ugv.tracked", "capabilities": ["cargo"], "pos": [25.150, 54.433], "energy": 0.92,
+      "payload": { "kind": "water", "kg": 750 }, "order": { "kind": "drive", "to": "COY3" , "startKm": 12 } },
+    { "id": "ROVER-3", "type": "ugv.tracked", "capabilities": ["cargo"], "pos": [25.150, 54.433], "energy": 0.62,
+      "payload": { "kind": "ammo", "kg": 600 }, "order": { "kind": "drive", "to": "COY2" , "startKm": 9 } },
+    { "id": "ROVER-4", "type": "ugv.tracked", "capabilities": ["cargo"], "pos": [25.150, 54.433], "energy": 0.88,
+      "payload": { "kind": "batteries", "kg": 400 }, "order": { "kind": "drive", "to": "COY2" , "startKm": 19 } },
+    { "id": "ROVER-5", "type": "ugv.tracked", "capabilities": ["cargo"], "pos": [25.150, 54.433], "energy": 0.9,
+      "payload": { "kind": "water", "kg": 700 }, "order": { "kind": "drive", "to": "PLT2-1" , "startKm": 24 } },
+    { "id": "ROVER-6", "type": "ugv.tracked", "capabilities": ["cargo"], "pos": [25.151, 54.432], "energy": 1.0,
+      "order": { "kind": "hold" } },
+    { "id": "HAWK-1", "type": "uav.vtol", "capabilities": ["recon.eo_ir", "relay"], "pos": [25.150, 54.433], "energy": 0.8,
+      "order": { "kind": "patrol", "between": ["FSP", "COY1"] } },
+    { "id": "HAWK-2", "type": "uav.vtol", "capabilities": ["recon.eo_ir", "relay"], "pos": [25.150, 54.433], "energy": 0.77,
+      "order": { "kind": "patrol", "between": ["FSP", "COY2"] } },
+    { "id": "HAWK-3", "type": "uav.vtol", "capabilities": ["recon.eo_ir", "relay"], "pos": [25.150, 54.433], "energy": 0.84,
+      "order": { "kind": "patrol", "between": ["FSP", "COY3"] } },
+    { "id": "HAWK-4", "type": "uav.vtol", "capabilities": ["recon.eo_ir", "relay"], "pos": [25.382, 54.312], "energy": 0.7,
+      "order": { "kind": "patrol", "between": ["COY2", "PLT2-1"] } },
+    { "id": "RELAY-1", "type": "uav.multirotor", "capabilities": ["relay"], "pos": [25.080, 54.300], "energy": 0.74,
+      "order": { "kind": "orbit", "at": [25.080, 54.300], "radiusM": 600 } },
+    { "id": "RELAY-2", "type": "uav.multirotor", "capabilities": ["relay"], "pos": [25.330, 54.350], "energy": 0.69,
+      "order": { "kind": "orbit", "at": [25.330, 54.350], "radiusM": 600 } }
+  ]
+}
