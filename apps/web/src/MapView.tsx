@@ -5,7 +5,7 @@ import { MapboxOverlay } from "@deck.gl/mapbox";
 import { IconLayer, LineLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import type { LonLat, RoutePath, Site, VehicleState } from "@shepherd/shared";
 import { history, useStore } from "./store";
-import { siteIcon, vehicleIcon } from "./symbols";
+import { iconPx, siteIcon, vehicleIcon } from "./symbols";
 import { HoverCard } from "./TelemetryPanel";
 import { SensorFeed } from "./SensorFeed";
 import { mgrs } from "./format";
@@ -162,7 +162,7 @@ export function MapView() {
             data: sites,
             getPosition: (s) => [s.pos[0], s.pos[1], 0],
             getIcon: (s) => siteIcon(s),
-            getSize: (s) => siteIcon(s).height / 2,
+            getSize: (s) => iconPx(siteIcon(s)),
             sizeUnits: "pixels",
             visible: !terrain3d, // site elevations are not sent yet; avoid floating symbols in 3D
           }),
@@ -186,11 +186,11 @@ export function MapView() {
             pickable: true,
             getPosition: pos,
             getIcon: (v) => vehicleIcon(v, v.id === selectedId),
-            getSize: (v) => vehicleIcon(v, v.id === selectedId).height / 2,
+            getSize: (v) => iconPx(vehicleIcon(v, v.id === selectedId)),
             sizeUnits: "pixels",
             onClick: (info) => select(info.object ? info.object.id : null),
             onHover: (info) => setHover(info.object ? { id: info.object.id, x: info.x, y: info.y } : null),
-            updateTriggers: { getIcon: selectedId, getSize: selectedId },
+            updateTriggers: { getIcon: [selectedId, t], getSize: [selectedId, t] },
           }),
         ],
         getCursor: ({ isHovering }) => (isHovering ? "pointer" : "crosshair"),

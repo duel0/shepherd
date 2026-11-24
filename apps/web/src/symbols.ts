@@ -1,4 +1,6 @@
-// NATO APP-6 / MIL-STD-2525C symbols rendered by milsymbol, cached as data URLs for deck.gl.
+// NATO APP-6 / MIL-STD-2525C symbols (milsymbol), restyled in the EDTH palette:
+// dark fill, yellow frame and icon, soft glow, heading arrow, tagged callsign.
+// Rendered once per (vehicle, state, 10° heading bucket) and cached as data URLs for deck.gl.
 import ms from "milsymbol";
 import type { Site, VehicleState, VehicleType } from "@shepherd/shared";
 
@@ -14,40 +16,82 @@ const SITE_SIDC: Record<Site["kind"], string> = {
   platoon_position: "SFGPUCA----D", // armour, platoon
 };
 
+const C = {
+  bg: "#0D1215", fill: "#16190f", accent: "#DFB844", accentHot: "#F3CC5A",
+  crit: "#C12D30", critFill: "#2a0d0e", text: "#EBF3F7", site: "#C9D2D6",
+};
+
+type Theme = { fill: string; frame: string; icon: string; glow: string; tag: string };
+const THEMES: Record<"normal" | "selected" | "critical" | "site", Theme> = {
+  normal: { fill: C.fill, frame: C.accent, icon: C.accent, glow: "#DFB84499", tag: C.accent },
+  selected: { fill: C.accent, frame: C.accentHot, icon: C.bg, glow: "#F3CC5AEE", tag: C.accentHot },
+  critical: { fill: C.critFill, frame: C.crit, icon: "#ff6b6b", glow: "#C12D30CC", tag: C.crit },
+  site: { fill: "#12171a", frame: C.site, icon: C.site, glow: "#C9D2D633", tag: C.site },
+};
+
+const all = (c: string) => ms.ColorMode(c, c, c, c, c);
+
 export interface Icon { url: string; width: number; height: number; anchorX: number; anchorY: number; id: string }
 const cache = new Map<string, Icon>();
+const SCALE = 2; // render at 2× for crisp icons on HiDPI screens
+const GLOW = 10;
 
-function render(key: string, sidc: string, opts: Record<string, unknown>): Icon {
+function render(key: string, sidc: string, theme: Theme, opts: Record<string, unknown>): Icon {
   const hit = cache.get(key);
   if (hit) return hit;
   const sym = new ms.Symbol(sidc, {
     size: 22,
-    infoColor: "#EBF3F7",
-    infoSize: 46,
-    outlineWidth: 3,
-    outlineColor: "#0D1215",
+    colorMode: all(theme.fill), // fill colour for every affiliation
+    frameColor: all(theme.frame),
+    iconColor: all(theme.icon),
+    infoColor: C.text,
+    infoSize: 42,
+    infoBackground: "#0D1215D9",
+    infoBackgroundFrame: theme.tag,
+    outlineWidth: 2,
+    outlineColor: C.bg,
+    strokeWidth: 3.2,
     ...opts,
   });
-  const canvas = sym.asCanvas(2);
+  const src = sym.asCanvas(SCALE);
   const a = sym.getAnchor();
+
+  // Composite onto a padded canvas with a coloured glow.
+  const pad = GLOW * SCALE;
+  const out = document.createElement("canvas");
+  out.width = src.width + pad * 2;
+  out.height = src.height + pad * 2;
+  const ctx = out.getContext("2d")!;
+  ctx.shadowColor = theme.glow;
+  ctx.shadowBlur = GLOW * SCALE;
+  ctx.drawImage(src, pad, pad);
+  ctx.shadowBlur = 0;
+  ctx.drawImage(src, pad, pad); // crisp pass on top of the glow
+
   const icon = {
-    id: key, url: canvas.toDataURL(), width: canvas.width, height: canvas.height,
-    anchorX: a.x * 2, anchorY: a.y * 2,
+    id: key, url: out.toDataURL(), width: out.width, height: out.height,
+    anchorX: a.x * SCALE + pad, anchorY: a.y * SCALE + pad,
   };
   cache.set(key, icon);
   return icon;
 }
 
 export function vehicleIcon(v: VehicleState, selected: boolean): Icon {
-  const critical = v.energy < 0.2 || v.link < 0.2;
-  const key = `${v.id}|${selected}|${critical}`;
-  return render(key, SIDC[v.type], {
+  const critical = v.energy < 0.2 || v.link < 0.2 || v.status === "lost";
+  const state = selected ? "selected" : critical ? "critical" : "normal";
+  const moving = v.spd > 0.5;
+  // Heading arrow (APP-6 direction of movement), quantised to 10° to keep the cache small.
+  const dir = moving ? Math.round(v.hdg / 10) * 10 % 360 : null;
+  const key = `${v.id}|${state}|${dir}`;
+  return render(key, SIDC[v.type], THEMES[state], {
     uniqueDesignation: v.id,
-    ...(critical ? { fillColor: "#C12D30" } : {}),
-    ...(selected ? { outlineColor: "#DFB844", outlineWidth: 6 } : {}),
+    ...(dir !== null ? { direction: dir } : {}),
   });
 }
 
 export function siteIcon(s: Site): Icon {
-  return render(`site|${s.id}`, SITE_SIDC[s.kind], { uniqueDesignation: s.id });
+  return render(`site|${s.id}`, SITE_SIDC[s.kind], THEMES.site, { uniqueDesignation: s.id, size: 20 });
 }
+
+/** Icon height in CSS pixels (deck sizes icons by height). */
+export const iconPx = (i: Icon) => i.height / SCALE;
