@@ -312,3 +312,15 @@ b.ok, span.ok { color: var(--ok); } b.warn, span.warn { color: var(--warn); } b.
 
 /* Red-light night mode: everything rendered in red on black (canvases included) */
 html.redlight body { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6) brightness(0.75) contrast(1.15); }
+
+/* Layer menu */
+.layer-menu { position: absolute; top: 12px; right: 100px; pointer-events: auto; }
+.layer-menu .hud-btn { position: static; }
+.layers-btn .muted { font-weight: 400; }
+.hud-btn.layers-btn.on { background: var(--surface-2); color: var(--text); border-color: var(--line); }
+.layer-list {
+  position: absolute; right: 0; top: 32px; z-index: 6; min-width: 190px; display: flex; flex-direction: column; gap: 2px;
+  background: #111517f2; border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px;
+}
+.layer-list label { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 3px 2px; cursor: pointer; }
+.layer-list input { accent-color: var(--accent); }

@@ -12,6 +12,17 @@ let tickCount = 0;
 
 interface Hover { id: string; x: number; y: number }
 
+export const LAYERS = {
+  frontier: "Border · FLOT",
+  routes: "Supply routes",
+  control: "Phase lines · CPs",
+  grid: "MGRS grid",
+  rings: "Range rings",
+  trails: "Trails",
+  links: "All comms links",
+} as const;
+export type LayerKey = keyof typeof LAYERS;
+
 interface State {
   connected: boolean;
   scenario: { id: string; name: string; start: string } | null;
@@ -25,6 +36,9 @@ interface State {
   zoom: number;
   /** 3D terrain view on the main map */
   terrain3d: boolean;
+  /** map layer visibility */
+  layers: Record<LayerKey, boolean>;
+  toggleLayer: (k: LayerKey) => void;
   /** sensor feed (camera) window */
   cameraOn: boolean;
   setCameraOn: (on: boolean) => void;
@@ -56,6 +70,8 @@ export const useStore = create<State>((set) => ({
   hover: null,
   terrain3d: false,
   cameraOn: false,
+  layers: { frontier: true, routes: true, control: false, grid: false, rings: false, trails: true, links: false },
+  toggleLayer: (k) => set((s) => ({ layers: { ...s.layers, [k]: !s.layers[k] } })),
   setCameraOn: (cameraOn) => set({ cameraOn }),
   setTerrain3d: (terrain3d) => set({ terrain3d }),
   setConnected: (connected) => set({ connected }),

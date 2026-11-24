@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { IconLayer, LineLayer, PathLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
 import type { LonLat, RoutePath, Site, VehicleState } from "@shepherd/shared";
-import { history, useStore } from "./store";
+import { history, LAYERS, useStore, type LayerKey } from "./store";
 import { iconPx, siteIcon, symbolFontReady, vehicleIcon } from "./symbols";
 import { HoverCard } from "./TelemetryPanel";
 import { SensorFeed } from "./SensorFeed";
@@ -25,6 +25,30 @@ const CRIT: RGB = [193, 45, 48];
 const INFO: RGB = [50, 132, 208];
 const linkColor = (q: number): RGB => (q < 0.2 ? CRIT : q < 0.4 ? WARN : OK);
 const TRAIL = 40; // samples ≈ 20 s of wall time
+
+function LayerMenu() {
+  const [open, setOpen] = useState(false);
+  const layers = useStore((s) => s.layers);
+  const toggle = useStore((s) => s.toggleLayer);
+  const on = Object.values(layers).filter(Boolean).length;
+  return (
+    <div className="layer-menu">
+      <button className={`hud-btn layers-btn ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Map layers">
+        ☰ LAYERS <span className="muted">{on}</span>
+      </button>
+      {open && (
+        <div className="layer-list">
+          {(Object.keys(LAYERS) as LayerKey[]).map((k) => (
+            <label key={k}>
+              <input type="checkbox" checked={layers[k]} onChange={() => toggle(k)} />
+              <span>{LAYERS[k]}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function MapView() {
   const el = useRef<HTMLDivElement>(null);
@@ -94,7 +118,7 @@ export function MapView() {
   // Rebuild deck layers on every store change (10 Hz ticks).
   useEffect(() => {
     const render = () => {
-      const { vehicles, sites, routes, selectedId, select, setHover, t, terrain3d, scenario, graphics, zoom } = useStore.getState();
+      const { vehicles, sites, routes, selectedId, select, setHover, t, terrain3d, scenario, graphics, zoom, layers } = useStore.getState();
       const lkp = (v: VehicleState) => (scenario ? `LKP ${zuluHm(simDate(scenario.start, v.lastContact))}` : "LKP");
       const offline = vehicles.filter((v) => !v.contact);
       const z = (m: number) => (terrain3d ? m * EXAGGERATION : 0);
@@ -105,7 +129,8 @@ export function MapView() {
         id: v.id,
         path: (history.get(v.id) ?? []).slice(-TRAIL).map((s): P3 => [s.pos[0], s.pos[1], z(s.altMsl)]).concat([pos(v)]),
       }));
-      const links = vehicles.filter((v) => v.type === "ugv.tracked" && v.linkTo && v.contact);
+      // Comms links: only the selected vehicle's, unless the "all links" layer is on.
+      const links = vehicles.filter((v) => v.type === "ugv.tracked" && v.linkTo && v.contact && (layers.links || v.id === selectedId));
       const linkTarget = (v: VehicleState): P3 => {
         const relay = v.linkVia ? byId.get(v.linkVia) : undefined;
         return relay ? pos(relay) : [v.linkTo![0], v.linkTo![1], z(sites.find((s) => s.kind === "forward_support_point") ? v.altMsl : 0)];
@@ -115,7 +140,7 @@ export function MapView() {
       overlay.current?.setProps({
         layers: [
           // Tactical graphics sit under everything (2D only: they are not draped on terrain).
-          ...tacticalLayers(graphics, sites.find((s) => s.kind === "forward_support_point")?.pos, zoom, !terrain3d),
+          ...tacticalLayers(graphics, sites.find((s) => s.kind === "forward_support_point")?.pos, zoom, !terrain3d, layers),
           new PathLayer<{ id: string; path: RoutePath; boat: boolean }>({
             id: "routes",
             data: routeData,
@@ -148,6 +173,7 @@ export function MapView() {
           }),
           new PathLayer<{ id: string; path: P3[] }>({
             id: "trails",
+            visible: layers.trails,
             data: trails,
             getPath: (d) => d.path,
             getColor: [235, 243, 247, 70],
@@ -259,6 +285,7 @@ export function MapView() {
           <span className="muted">CURSOR</span> {cursor ? mgrs(cursor) : "—"}
           <span className="muted"> · Z</span> {zoom.toFixed(1)}
         </div>
+        <LayerMenu />
         <button className={`hud-btn ${terrain3d ? "on" : ""}`} onClick={() => setTerrain3d(!terrain3d)} title="Toggle 3D terrain (T)">
           {terrain3d ? "3D" : "2D"}
         </button>
