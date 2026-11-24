@@ -148,7 +148,7 @@ export class Planner {
 
     // ---- 1b. units out of contact: they need a relay
     const lost = this.sim.vehicles.map((v) => v.report)
-      .filter((r) => !r.contact && !isAir(r.type) && r.status !== "stranded" && this.sim.t - r.lastContact < 30 * 60);
+      .filter((r) => !r.contact && !isAir(r.type) && r.status !== "stranded" && !r.faults.includes("radio") && this.sim.t - r.lastContact < 30 * 60);
     for (const cluster of clusters(lost, 9000)) {
       if (cluster.some((r) => this.sim.t - r.lastContact < LOST_DEBOUNCE_S)) continue;
       const ids = cluster.map((r) => r.id).sort();
@@ -255,10 +255,11 @@ export class Planner {
           kind: "task", key: n.key, draftIdx: steps,
           problem: n.overridden
             ? `Re-plan: ${t.label}.`
-            : t.createdT > 0 ? `New P${t.priority} request: ${t.label}${due}.` : `${t.label} has no vehicle.`,
+            : t.createdT > 0 && t.requester && !t.note ? `New P${t.priority} request: ${t.label}${due}.`
+            : `Nobody is delivering the ${t.cargo?.kg} kg of ${t.cargo?.kind} to ${this.sim.siteName(t.to!)} any more.`,
           cause: n.overridden
             ? "You flagged the proposed route as under observation, so it must be avoided."
-            : t.requester ? `Requested by ${t.requester}.` : "Its vehicle had to drop it.",
+            : t.note ? `${t.note}.` : t.requester ? `Requested by ${t.requester}.` : "Its vehicle had to drop it.",
           solution: o
             ? `${o.phrase}.` + (steps.length > 1 ? ` ${drafts[steps[1]].summary}` : "")
             : `No vehicle can take it right now (${summarize(options[i])}). SHEPHERD re-plans when one frees up.`,
@@ -339,6 +340,7 @@ export class Planner {
       if (busy.has(r.id)) { out.push(no("already used in this plan")); continue; }
       if (this.excluded(r.id)) { out.push(no("you excluded it")); continue; }
       if (r.faults.includes("battery")) { out.push(no("battery fault")); continue; }
+      if (r.faults.includes("motor")) { out.push(no("drive failure")); continue; }
       if (["stranded", "lost-link", "rtb"].includes(r.status)) { out.push(no(r.status)); continue; }
       const preempt = own && own.id !== task.id && own.status === "assigned" ? own : undefined;
       if (preempt && preempt.priority - p < 2) { out.push(no(`busy with ${preempt.label} (P${preempt.priority})`)); continue; }
@@ -423,6 +425,7 @@ export class Planner {
       if (!r.contact) { out.push(no("no radio contact")); continue; }
       if (busy.has(r.id)) { out.push(no("already used in this plan")); continue; }
       if (this.excluded(r.id)) { out.push(no("you excluded it")); continue; }
+      if (r.faults.includes("radio") || r.faults.includes("motor")) { out.push(no(r.faults.includes("radio") ? "radio failure" : "motor failure")); continue; }
       if (r.status === "rtb" || r.status === "down" || (r.status === "landed" && r.energy < 0.9)) {
         out.push(no(r.status === "landed" ? "battery swap in progress" : r.status === "rtb" ? "returning to base" : r.status));
         continue;
@@ -470,7 +473,7 @@ export class Planner {
     let best: { r: VehicleState; transitS: number; own?: Task } | null = null;
     for (const v of this.sim.vehicles) {
       const r = v.report;
-      if (!v.spec.capabilities.includes("recon.eo_ir") || !r.contact || busy.has(r.id) || this.excluded(r.id)) continue;
+      if (!v.spec.capabilities.includes("recon.eo_ir") || !r.contact || busy.has(r.id) || this.excluded(r.id) || r.faults.length) continue;
       if (r.status === "rtb" || r.status === "down" || (r.status === "landed" && r.energy < 0.9) || (v.mode.kind === "orbit" && v.mode.relay)) continue;
       const own = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
       if (own && own.priority <= 2) continue;

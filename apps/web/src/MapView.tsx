@@ -9,6 +9,7 @@ import { iconPx, siteIcon, symbolFontReady, vehicleIcon } from "./symbols";
 import { HoverCard } from "./TelemetryPanel";
 import { SensorFeed } from "./SensorFeed";
 import { mgrs } from "./format";
+import { send } from "./ws";
 import { tacticalLayers } from "./tactical";
 import { PathStyleExtension, type PathStyleExtensionProps } from "@deck.gl/extensions";
 import type { Change, Constraint, LonLat as LL, Zone } from "@shepherd/shared";
@@ -136,6 +137,12 @@ export function MapView() {
         },
         firstSymbol,
       );
+    });
+    m.on("click", (e) => {
+      const { armed, setArmed } = useStore.getState();
+      if (!armed) return;
+      send({ type: "inject", injection: { kind: "jamming", center: [e.lngLat.lng, e.lngLat.lat], radiusM: armed.radiusM, effects: armed.effects, name: `EW at ${mgrs([e.lngLat.lng, e.lngLat.lat])}` } });
+      setArmed(null);
     });
     m.on("mousemove", (e) => setCursor([e.lngLat.lng, e.lngLat.lat]));
     m.on("mouseout", () => setCursor(null));
@@ -308,7 +315,7 @@ export function MapView() {
             updateTriggers: { getIcon: [selectedId, t], getSize: [selectedId, t] }, // t: states change with ticks
           }),
         ],
-        getCursor: ({ isHovering }) => (isHovering ? "pointer" : "crosshair"),
+        getCursor: ({ isHovering }) => (useStore.getState().armed ? "cell" : isHovering ? "pointer" : "crosshair"),
       });
     };
     render();

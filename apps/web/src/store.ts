@@ -34,8 +34,11 @@ interface State {
   graphics: TacticalGraphics | null;
   plan: PlanState | null;
   /** right panel tab */
-  tab: "plan" | "vehicle";
-  setTab: (t: "plan" | "vehicle") => void;
+  tab: "plan" | "vehicle" | "inject";
+  setTab: (t: "plan" | "vehicle" | "inject") => void;
+  /** a jamming zone waiting for a map click to be placed */
+  armed: { radiusM: number; effects: ("gnss" | "radio")[] } | null;
+  setArmed: (a: State["armed"]) => void;
   /** change hovered in the plan panel (highlighted on the map) */
   hoverChange: string | null;
   setHoverChange: (id: string | null) => void;
@@ -73,6 +76,8 @@ export const useStore = create<State>((set) => ({
   tab: "plan",
   setTab: (tab) => set({ tab }),
   hoverChange: null,
+  armed: null,
+  setArmed: (armed) => set({ armed }),
   setHoverChange: (hoverChange) => set({ hoverChange }),
   zoom: 9.7,
   vehicles: [],

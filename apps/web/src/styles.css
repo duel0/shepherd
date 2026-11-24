@@ -445,3 +445,27 @@ html.redlight body { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6
 .how-body { font-size: 11px; display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; background: var(--surface); border-radius: 4px; margin-top: 4px; }
 .how-body .label { margin-right: 6px; }
 .ch-actions { align-items: center; }
+
+/* Instructor / fault injection */
+.inject { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.inject.standalone { width: 100%; max-width: 560px; margin: 0 auto; min-height: 100%; }
+.inj-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.inj-flash { font-size: 11px; color: var(--accent); }
+.inj-box { border: 1px solid var(--surface-2); border-left: 3px solid var(--crit); border-radius: 4px; padding: 8px 10px; background: var(--surface); display: flex; flex-direction: column; gap: 7px; }
+.inj-title { font: 700 11px var(--font-mono); letter-spacing: 1.5px; color: #ff8c8c; text-transform: uppercase; }
+.inject select, .inject input[type=number] { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 4px 6px; font: 12px var(--font-ui); }
+.inject input[type=number] { width: 70px; }
+.inject input[type=range] { flex: 1; accent-color: var(--crit); min-width: 60px; }
+.inj-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.inj-row label { display: flex; align-items: center; gap: 4px; }
+.inj-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.inj-btn { text-align: left; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; cursor: pointer; display: flex; flex-direction: column; }
+.inj-btn b { font-size: 12px; } .inj-btn small { font-size: 10.5px; color: var(--muted); }
+.inj-btn:hover { border-color: var(--crit); }
+.inj-btn.repair:hover { border-color: var(--ok); }
+.btn.danger { background: #c12d3033; border-color: var(--crit); color: #ffb3b3; }
+.btn.danger:hover { background: var(--crit); color: #fff; }
+.inj-zone { display: flex; align-items: center; gap: 8px; font-size: 11.5px; }
+.inj-zone span:nth-child(2) { flex: 1; }
+.tabs .inject-tab { color: #ff8c8c; }
+.tabs .inject-tab.on { border-bottom-color: var(--crit); color: #ffb3b3; }

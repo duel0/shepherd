@@ -2,6 +2,7 @@
 import { useStore } from "./store";
 import { PlanPanel } from "./PlanPanel";
 import { TelemetryPanel } from "./TelemetryPanel";
+import { InjectPanel } from "./InjectPanel";
 
 export function RightPanel() {
   const tab = useStore((s) => s.tab);
@@ -17,8 +18,9 @@ export function RightPanel() {
         <button className={tab === "vehicle" ? "on" : ""} onClick={() => setTab("vehicle")}>
           VEHICLE {selectedId && <span className="muted">· {selectedId}</span>}
         </button>
+        <button className={`inject-tab ${tab === "inject" ? "on" : ""}`} onClick={() => setTab("inject")} title="Instructor: inject faults">⚡ INJECT</button>
       </nav>
-      {tab === "plan" ? <PlanPanel /> : selectedId ? <TelemetryPanel /> : <aside className="panel telemetry"><div className="muted">Select a vehicle on the map or in the fleet list.</div></aside>}
+      {tab === "plan" ? <PlanPanel /> : tab === "inject" ? <InjectPanel /> : selectedId ? <TelemetryPanel /> : <aside className="panel telemetry"><div className="muted">Select a vehicle on the map or in the fleet list.</div></aside>}
     </div>
   );
 }

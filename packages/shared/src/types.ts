@@ -159,8 +159,18 @@ export interface VehicleState {
   /** task currently assigned */
   taskId: string | null;
   /** subsystems with an injected fault (shown red on the twin) */
-  faults: ("battery" | "radio" | "motor" | "sensor")[];
+  faults: Fault[];
 }
+
+export type Fault = "battery" | "radio" | "motor" | "sensor" | "gnss";
+
+/** Instructor fault injection: on a vehicle, on an area, or a new request. */
+export type Injection =
+  | { kind: "battery"; vehicle: string; energy: number }
+  | { kind: "motor" | "sensor" | "radio" | "gnss" | "destroyed" | "repair"; vehicle: string }
+  | { kind: "jamming"; center: LonLat; radiusM: number; effects: ("gnss" | "radio")[]; name?: string }
+  | { kind: "stop-jamming"; zone: string }
+  | { kind: "request"; to: string; priority: number; cargo: { kind: string; kg: number }; label: string };
 
 // ---------------------------------------------------------------- tasks & planning
 export type TaskType = "deliver" | "recon" | "relay" | "patrol";
@@ -185,6 +195,8 @@ export interface Task {
   completion: string;
   /** who asked for it */
   requester?: string;
+  /** why it lost its vehicle, if it did */
+  note?: string;
 }
 
 export interface Zone extends ZoneSpec {}
@@ -283,7 +295,7 @@ export interface SimEvent {
   code:
     | "battery-low" | "battery-critical" | "failsafe-rtb" | "battery-depleted" | "forced-landing"
     | "link-lost" | "link-restored" | "landed" | "arrived"
-    | "battery-fault" | "jamming" | "new-task" | "plan" | "decision" | "delivered" | "task";
+    | "battery-fault" | "jamming" | "new-task" | "plan" | "decision" | "delivered" | "task" | "fault";
   text: string;
 }
 
@@ -335,4 +347,5 @@ export type ClientMessage =
   | { type: "approve-all"; proposalId: string }
   /** approve or reject every step of one issue's solution */
   | { type: "decide-issue"; proposalId: string; issueId: string; action: "approve" | "reject"; override?: "avoid-route" | "exclude-vehicle" }
-  | { type: "remove-constraint"; id: string };
+  | { type: "remove-constraint"; id: string }
+  | { type: "inject"; injection: Injection };

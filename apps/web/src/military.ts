@@ -6,7 +6,8 @@ export type Readiness = "FMC" | "PMC" | "NMC";
 
 export function readiness(v: VehicleState): Readiness {
   if (!v.contact || v.status === "stranded" || v.status === "down" || v.energy < 0.1) return "NMC";
-  if (v.energy < 0.3 || v.link < 0.4 || v.status === "rtb" || v.status === "lost-link" || v.status === "landed") return "PMC";
+  if (v.faults.includes("motor") || v.faults.includes("radio")) return "NMC";
+  if (v.faults.length || v.energy < 0.3 || v.link < 0.4 || v.status === "rtb" || v.status === "lost-link" || v.status === "landed") return "PMC";
   return "FMC";
 }
 

@@ -6,6 +6,7 @@ import { FleetPanel } from "./FleetPanel";
 import { TopBar } from "./TopBar";
 import { RightPanel } from "./RightPanel";
 import { EventLog } from "./AlertFeed";
+import { InjectPanel } from "./InjectPanel";
 import { connect } from "./ws";
 import { useStore } from "./store";
 import { TwinGallery } from "./twin/Twin";
@@ -45,9 +46,10 @@ window.addEventListener("keydown", (e) => {
 });
 
 const gallery = new URLSearchParams(location.search).has("twins");
+const instructor = new URLSearchParams(location.search).has("inject");
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {gallery ? <TwinGallery /> : <App />}
+    {gallery ? <TwinGallery /> : instructor ? <InjectPanel standalone /> : <App />}
   </StrictMode>,
 );

@@ -108,6 +108,7 @@ app.register(async (f) => {
       if (msg.type === "decide") planner.decide(msg.proposalId, msg.changeId, msg.action, msg.override, msg.alternative);
       if (msg.type === "approve-all") planner.approveAll(msg.proposalId);
       if (msg.type === "decide-issue") planner.decideIssue(msg.proposalId, msg.issueId, msg.action, msg.override);
+      if (msg.type === "inject") { sim.inject(msg.injection); afterStep(true); }
       if (msg.type === "remove-constraint") planner.removeConstraint(msg.id);
       if (msg.type === "decide" || msg.type === "approve-all" || msg.type === "decide-issue" || msg.type === "remove-constraint") afterStep(true);
     });

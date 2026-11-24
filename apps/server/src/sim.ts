@@ -4,7 +4,7 @@
 import {
   bearingDeg, destination, haversineM, isAir, lerp,
   type LonLat, type RoutePath, type Scenario, type ScriptEvent, type Severity, type SimEvent, type Site,
-  type Task, type TaskSpec, type VehicleSpec, type VehicleState, type Zone,
+  type Injection, type Task, type TaskSpec, type VehicleSpec, type VehicleState, type Zone,
 } from "@shepherd/shared";
 import type { Roads, Route } from "./roads";
 import type { Dem } from "./dem";
@@ -301,16 +301,104 @@ export class Simulation {
   }
 
   /** Release whatever the vehicle was doing: deliveries go back to pending, continuous tasks pause. */
-  private unassign(id: string) {
+  private unassign(id: string, reason?: string) {
     const v = this.vehicle(id)!;
     const task = v.state.taskId ? this.tasks.get(v.state.taskId) : undefined;
     if (task && task.status === "assigned" && task.assignee === id) {
       task.status = "pending";
       task.assignee = null;
+      task.note = reason;
       this.triggers.push(`task ${task.id} unassigned`);
     }
     v.state.taskId = null;
     this.planVersion++;
+  }
+
+  // ------------------------------------------------------------------ fault injection (instructor)
+  private reqSeq = 0;
+
+  inject(f: Injection) {
+    this.planVersion++;
+    if (f.kind === "jamming") {
+      const id = `EW-${this.zones.length + 1}`;
+      this.zones.push({ id, name: f.name ?? `${id} · injected jamming`, kind: "jamming", center: f.center, radiusM: f.radiusM, effects: f.effects, active: true });
+      this.emit("EW", "crit", "jamming", `${f.name ?? id}: ${f.effects.map((e) => e.toUpperCase()).join(" + ")} jamming, radius ${(f.radiusM / 1000).toFixed(1)} km`);
+      this.triggers.push(`jamming ${id}`);
+      return;
+    }
+    if (f.kind === "stop-jamming") {
+      const z = this.zones.find((x) => x.id === f.zone);
+      if (z) { z.active = false; this.emit("EW", "info", "jamming", `${z.name}: jamming stopped`); this.triggers.push(`jamming ${z.id} stopped`); }
+      return;
+    }
+    if (f.kind === "request") {
+      const id = `T-REQ-${++this.reqSeq}`;
+      this.addTask({
+        id, type: "deliver", label: `Deliver ${f.cargo.kg} kg ${f.label} to ${this.siteName(f.to)}`, priority: f.priority, status: "pending",
+        assignee: null, cargo: f.cargo, from: "FSP", to: f.to, createdT: this.t, requester: this.siteName(f.to),
+        deadline: this.t + (f.priority === 1 ? 60 : f.priority === 2 ? 120 : 240) * 60,
+        completion: "Arrived at destination + 2 min unload",
+      });
+      this.emit(f.to, f.priority <= 2 ? "crit" : "warn", "new-task", `P${f.priority} request from ${this.siteName(f.to)}: ${f.cargo.kg} kg ${f.label}`);
+      this.triggers.push(`new task ${id}`);
+      return;
+    }
+    const v = this.vehicle(f.vehicle);
+    if (!v || v.depleted) return;
+    const s = v.state, id = v.spec.id, air = isAir(s.type);
+    const addFault = (x: VehicleState["faults"][number]) => { s.faults = [...new Set([...s.faults, x])]; };
+    switch (f.kind) {
+      case "battery":
+        s.energy = Math.max(0, Math.min(1, f.energy));
+        addFault("battery");
+        v.announced.delete("e20"); v.announced.delete("e10"); v.announced.delete("rtb");
+        this.emit(id, "crit", "fault", `Battery failure: state of charge ${Math.round(s.energy * 100)}%`);
+        this.triggers.push(`${id} battery fault`);
+        break;
+      case "motor":
+        addFault("motor");
+        this.emit(id, "crit", "fault", air ? "Motor failure: emergency landing" : "Drive motor failure: vehicle immobilised");
+        this.unassign(id, `${id} broke down (${air ? "motor" : "drive motor"} failure)`);
+        v.legs = [];
+        v.mode = { kind: "hold" };
+        if (air) { s.status = "down"; s.altMsl = s.ground; s.alt = 0; s.order = "emergency landing"; }
+        else s.order = "immobilised · drive failure";
+        this.triggers.push(`${id} motor fault`);
+        break;
+      case "sensor":
+        addFault("sensor");
+        this.emit(id, "warn", "fault", "Sensor failure: camera / EO-IR offline");
+        if (v.spec.capabilities.includes("recon.eo_ir")) this.unassign(id, `${id} lost its camera (sensor failure)`);
+        this.triggers.push(`${id} sensor fault`);
+        break;
+      case "gnss":
+        addFault("gnss");
+        this.emit(id, "warn", "fault", "GNSS receiver failure: navigating on dead reckoning");
+        break;
+      case "radio":
+        addFault("radio");
+        this.emit(id, "crit", "fault", "Radio failure: last message before going silent");
+        this.report(v); // the last gasp gets out
+        break;
+      case "destroyed":
+        this.emit(id, "crit", "fault", air ? "Vehicle lost: shot down" : "Vehicle lost: destroyed");
+        this.unassign(id, `${id} was destroyed`);
+        v.depleted = true;
+        s.status = air ? "down" : "stranded";
+        s.order = "LOST";
+        s.spd = 0; s.link = 0; s.linkVia = null; s.linkTo = null;
+        this.report(v);
+        v.report = { ...v.report, contact: false };
+        this.triggers.push(`${id} lost`);
+        break;
+      case "repair":
+        s.faults = [];
+        this.emit(id, "info", "fault", "Faults cleared (repaired)");
+        if (s.status === "down" && !v.depleted) s.status = "holding";
+        this.triggers.push(`${id} repaired`);
+        break;
+    }
+    if (!v.depleted) this.acknowledge(id);
   }
 
   // ------------------------------------------------------------------ script
@@ -451,6 +539,7 @@ export class Simulation {
     const s = v.state, m = v.mode;
     if (s.status === "lost" || v.depleted) { s.spd = 0; return; }
     if (v.lostLink && !isAir(s.type)) { s.spd = 0; s.status = "lost-link"; return; }
+    if (s.faults.includes("motor")) { s.spd = 0; if (!isAir(s.type)) s.status = "holding"; return; }
     if (s.status === "landed" && m.kind === "hold") {
       s.spd = 0;
       // Ground crew swaps the battery; the aircraft is ready again after SWAP_S.
@@ -621,6 +710,7 @@ export class Simulation {
     for (const v of order) {
       const s = v.state;
       if (v.depleted) continue;
+      if (s.faults.includes("radio")) { s.link = 0; s.linkVia = null; s.linkTo = null; continue; }
       const air = isAir(s.type);
       const jam = this.jamFactor(s.pos, air);
       s.jammed = jam < 1;
@@ -644,7 +734,7 @@ export class Simulation {
   private cellKey(p: LonLat) { return `${Math.floor(p[0] / CELL_LON)},${Math.floor(p[1] / CELL_LAT)}`; }
 
   private scout(v: Vehicle) {
-    if (!v.spec.capabilities.includes("recon.eo_ir") || !isAir(v.spec.type) || v.depleted || v.state.status === "landed") return;
+    if (!v.spec.capabilities.includes("recon.eo_ir") || !isAir(v.spec.type) || v.depleted || v.state.status === "landed" || v.state.faults.includes("sensor")) return;
     const i = Math.floor(v.state.pos[0] / CELL_LON), j = Math.floor(v.state.pos[1] / CELL_LAT);
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) this.coverage.set(`${i + di},${j + dj}`, this.t);
   }
