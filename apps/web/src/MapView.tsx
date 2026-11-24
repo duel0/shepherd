@@ -22,8 +22,9 @@ const GHOST: Record<Change["kind"], [number, number, number]> = {
 function planLayers(zones: Zone[], constraints: Constraint[], pending: Change[], hover: string | null, vehiclePos: (id: string) => LL | undefined) {
   const withPath = pending.filter((c) => c.path && c.path.length > 1);
   const relays = pending.filter((c) => c.kind === "relay" && c.at);
-  const w = (c: Change) => (c.id === hover ? 5 : 2.5);
-  const a = (c: Change) => (hover && c.id !== hover ? 90 : 230);
+  const hovered = new Set(hover?.split("|") ?? []);
+  const w = (c: Change) => (hovered.has(c.id) ? 5 : 2.5);
+  const a = (c: Change) => (hover && !hovered.has(c.id) ? 90 : 230);
   return [
     new ScatterplotLayer<Zone>({
       id: "jam-zones", data: zones.filter((z) => z.active), getPosition: (z) => z.center, getRadius: (z) => z.radiusM,

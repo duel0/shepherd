@@ -428,3 +428,20 @@ html.redlight body { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6
 .t-status.pending { color: var(--warn); } .t-status.assigned { color: var(--ok); }
 .t-veh { background: none; border: none; color: var(--text); font: inherit; padding: 0 0 0 6px; cursor: pointer; text-decoration: underline dotted; }
 .history .hist-row { display: grid; grid-template-columns: 70px 1fr auto; font-size: 11px; padding: 2px 0; }
+
+/* Issue cards: problem / why / solution */
+.issue { position: relative; border: 1px solid var(--surface-2); border-left: 3px solid var(--accent); border-radius: 4px; background: var(--surface); padding: 8px 10px; margin-top: 8px; }
+.issue.k-energy { border-left-color: #ff6e6e; } .issue.k-comms { border-left-color: #60b0ff; } .issue.k-task { border-left-color: var(--accent); }
+.issue.approved { opacity: 0.7; } .issue.superseded, .issue.rejected { opacity: 0.5; } .issue.overridden { opacity: 0.75; }
+.issue > .ch-status { position: absolute; top: 8px; right: 10px; }
+.i-row { display: grid; grid-template-columns: 66px 1fr; gap: 6px; margin-bottom: 5px; }
+.i-row p { margin: 0; font-size: 12.5px; line-height: 1.4; }
+.i-tag { font-size: 9.5px; font-weight: 700; letter-spacing: 1px; padding-top: 2px; }
+.problem .i-tag { color: #ff8c8c; } .why .i-tag { color: var(--muted); } .solution .i-tag { color: var(--ok); }
+.problem p { font-weight: 600; }
+.why p { color: var(--muted); }
+.steps-toggle, .how { background: none; border: none; color: var(--muted); font-size: 10px; letter-spacing: 1px; cursor: pointer; padding: 4px 0; margin-left: auto; }
+.how { margin: 8px 0 0; display: block; text-align: left; }
+.how-body { font-size: 11px; display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; background: var(--surface); border-radius: 4px; margin-top: 4px; }
+.how-body .label { margin-right: 6px; }
+.ch-actions { align-items: center; }

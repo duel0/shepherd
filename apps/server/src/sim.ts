@@ -20,7 +20,7 @@ export const RANGE_GROUND_M = 12_000; // UGV ↔ FSP
 export const RANGE_HOP_M = 18_000; // UGV ↔ relay aircraft
 export const RANGE_AIR_M = 30_000; // aircraft ↔ FSP
 /** Range multiplier inside an active jamming zone (ground receivers suffer most). */
-const JAM_GROUND = 0.26;
+const JAM_GROUND = 0.22;
 const JAM_AIR = 0.85;
 
 /** Link quality below which telemetry no longer gets through; hysteresis to recover. */
@@ -108,6 +108,11 @@ export class Simulation {
     return t;
   }
 
+  /** Human name of a site, e.g. "2nd Coy". */
+  siteName(id: string): string {
+    return this.sites.get(id)?.name ?? id;
+  }
+
   site(id: string): LonLat {
     const s = this.sites.get(id);
     if (!s) throw new Error(`unknown site ${id}`);
@@ -153,7 +158,7 @@ export class Simulation {
       const taskId = `T-${id}`;
       if (spec.payload) {
         this.addTask({
-          id: taskId, type: "deliver", label: `${cap(spec.payload.kind)} → ${o.to}`, priority: 3, status: "assigned",
+          id: taskId, type: "deliver", label: `Deliver ${spec.payload.kg} kg ${spec.payload.kind} to ${this.siteName(o.to)}`, priority: 3, status: "assigned",
           assignee: id, cargo: spec.payload, from: "FSP", to: o.to, createdT: 0, completion: "Arrived at destination + 2 min unload",
         });
         state.taskId = taskId;
@@ -164,7 +169,7 @@ export class Simulation {
       v.mode = { kind: "patrol", a: this.site(o.between[0]), b: this.site(o.between[1]), toB: true };
       state.order = `recon ${o.between[0]}↔${o.between[1]}`;
       this.addTask({
-        id: `T-${id}`, type: "recon", label: `Route recon ${o.between[0]}↔${o.between[1]}`, priority: 3, status: "assigned",
+        id: `T-${id}`, type: "recon", label: `Scout route ${this.siteName(o.between[0])} ↔ ${this.siteName(o.between[1])}`, priority: 3, status: "assigned",
         assignee: id, from: o.between[0], to: o.between[1], createdT: 0, completion: "Route re-scouted at least every 30 min (continuous)",
       });
       state.taskId = `T-${id}`;
@@ -175,7 +180,7 @@ export class Simulation {
         v.mode = { kind: "river", path, cum: cumulative(path), progressM: 0, forward: true };
         state.order = `river patrol ${o.waterway} km ${o.fromKm}–${o.toKm}`;
         this.addTask({
-          id: `T-${id}`, type: "patrol", label: `River patrol ${o.waterway} km ${o.fromKm}–${o.toKm}`, priority: 3, status: "assigned",
+          id: `T-${id}`, type: "patrol", label: `Patrol the ${cap(o.waterway)} river, km ${o.fromKm}–${o.toKm}`, priority: 3, status: "assigned",
           assignee: id, createdT: 0, completion: "Both ends of the stretch visited each cycle (continuous)",
         });
         state.taskId = `T-${id}`;
@@ -184,7 +189,7 @@ export class Simulation {
       v.mode = { kind: "orbit", center: o.at, radiusM: o.radiusM, angle: 0, relay: spec.capabilities.includes("relay") };
       state.order = "relay orbit";
       this.addTask({
-        id: `T-${id}`, type: "relay", label: `Comms relay ${o.at[1].toFixed(2)}N ${o.at[0].toFixed(2)}E`, priority: 2, status: "assigned",
+        id: `T-${id}`, type: "relay", label: `Radio relay for the ${o.at[0] < 25.2 ? "western" : "eastern"} sector`, priority: 2, status: "assigned",
         assignee: id, createdT: 0, completion: "Supported units keep a link while on station (continuous)",
       });
       state.taskId = `T-${id}`;
@@ -338,7 +343,7 @@ export class Simulation {
       this.triggers.push(`jamming ${z.id}`);
     } else if (e.kind === "new-task") {
       const deadline = this.clockToT(e.task.deadline ?? "23:59");
-      this.addTask(fromSpec(e.task, this.t, deadline, e.from));
+      this.addTask(fromSpec(e.task, this.t, deadline, e.from, this.siteName(e.task.to)));
       const d = new Date(Date.parse(this.scenario.start) + deadline * 1000);
       const zulu = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}Z`;
       this.emit(e.task.to, "crit", "new-task", `P${e.task.priority} request from ${e.from}: ${e.task.label} (${e.task.cargo.kg} kg) to ${e.task.to}, needed by ${zulu}`);
@@ -685,9 +690,10 @@ export class Simulation {
   }
 }
 
-function fromSpec(spec: TaskSpec, t: number, deadline: number, requester: string): Task {
+function fromSpec(spec: TaskSpec, t: number, deadline: number, requester: string, toName: string): Task {
   return {
-    id: spec.id, type: "deliver", label: spec.label, priority: spec.priority, status: "pending", assignee: null,
+    id: spec.id, type: "deliver", label: `Deliver ${spec.cargo.kg} kg ${spec.label.charAt(0).toLowerCase()}${spec.label.slice(1)} to ${toName}`,
+    priority: spec.priority, status: "pending", assignee: null,
     cargo: spec.cargo, from: spec.from, to: spec.to, deadline, createdT: t, requester,
     completion: "Arrived at destination + 2 min unload",
   };

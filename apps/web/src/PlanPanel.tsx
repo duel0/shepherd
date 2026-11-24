@@ -1,7 +1,7 @@
 // PLAN tab: proposals to decide on (with reasons, alternatives and what-if-rejected),
 // active operator constraints, and the task board.
 import { useState } from "react";
-import type { Change, Proposal, Task } from "@shepherd/shared";
+import type { Change, Issue, Proposal, Task } from "@shepherd/shared";
 import { useStore } from "./store";
 import { send } from "./ws";
 import { ago, simDate, zuluHm } from "./time";
@@ -62,21 +62,87 @@ export function PlanPanel() {
 
 function ProposalCard({ p }: { p: Proposal }) {
   const start = useStore((s) => s.scenario?.start);
-  const pending = p.changes.filter((c) => c.status === "pending").length;
+  const [how, setHow] = useState(false);
+  const openIssues = p.issues.filter((i) => i.changeIds.some((id) => p.changes.find((c) => c.id === id)?.status === "pending")).length;
+  const s = p.search;
+  const gain = s.greedyCost > 0 ? Math.round((1 - s.cost / s.greedyCost) * 100) : 0;
   return (
     <section className="proposal">
       <header>
         <div>
           <div className="p-label">{p.label}</div>
           <div className="mono muted p-meta">
-            {start ? zuluHm(simDate(start, p.createdT)) : ""} · solved in <b>{p.solveMs} ms</b> · {p.changes.length} change{p.changes.length > 1 ? "s" : ""}
+            {start ? zuluHm(simDate(start, p.createdT)) : ""} · {p.issues.length} problem{p.issues.length > 1 ? "s" : ""} · solved in <b>{p.solveMs} ms</b>
           </div>
         </div>
-        {pending > 1 && <button className="btn approve" onClick={() => send({ type: "approve-all", proposalId: p.id })}>✓ APPROVE ALL</button>}
+        {openIssues > 1 && <button className="btn approve" onClick={() => send({ type: "approve-all", proposalId: p.id })}>✓ APPROVE ALL</button>}
       </header>
       <div className="p-trigger mono">TRIGGER · {p.triggers.join(" · ")}</div>
-      {p.changes.map((c) => <ChangeCard key={c.id} p={p} c={c} />)}
+      {p.issues.map((i) => <IssueCard key={i.id} p={p} issue={i} />)}
+      <button className="how mono" onClick={() => setHow(!how)}>
+        {how ? "▾" : "▸"} HOW THIS PLAN WAS CHOSEN · optimal of {s.possiblePlans} plan{s.possiblePlans > 1 ? "s" : ""}{gain > 0 ? ` · ${gain}% better than greedy` : ""}
+      </button>
+      {how && (
+        <div className="how-body">
+          <div><span className="label">METHOD</span> {s.method}</div>
+          <div><span className="label">DECISIONS</span> {s.needs} (who takes each delivery / relay, or leave it waiting)</div>
+          <div><span className="label">SEARCH SPACE</span> {s.possiblePlans} complete plans · {s.nodes} nodes visited · {s.plansEvaluated} improved the best so far</div>
+          <div><span className="label">PLAN COST</span> {s.cost} (greedy: {s.greedyCost}{s.cost === s.greedyCost ? ", same plan here" : ""})</div>
+          <div className="muted">Cost = priority-weighted travel time + lateness × urgency + cost of dropping other tasks + energy risk; unserved work is penalised by priority.</div>
+        </div>
+      )}
     </section>
+  );
+}
+
+function issueStatus(p: Proposal, issue: Issue): Change["status"] {
+  const st = issue.changeIds.map((id) => p.changes.find((c) => c.id === id)?.status ?? "pending");
+  if (st.includes("pending")) return "pending";
+  if (st.includes("overridden")) return "overridden";
+  if (st.every((x) => x === "superseded")) return "superseded";
+  if (st.every((x) => x === "approved")) return "approved";
+  return st.includes("approved") ? "approved" : "rejected";
+}
+
+function IssueCard({ p, issue }: { p: Proposal; issue: Issue }) {
+  const [steps, setSteps] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const setHover = useStore((s) => s.setHoverChange);
+  const status = issueStatus(p, issue);
+  const changes = issue.changeIds.map((id) => p.changes.find((c) => c.id === id)!).filter(Boolean);
+  const main = changes.find((c) => c.kind === "assign" || c.kind === "relay");
+  const decide = (action: "approve" | "reject", override?: "avoid-route" | "exclude-vehicle") => {
+    setMenu(false);
+    send({ type: "decide-issue", proposalId: p.id, issueId: issue.id, action, override });
+  };
+  return (
+    <div className={`issue ${status} k-${issue.kind}`} onMouseEnter={() => setHover(issue.changeIds.join("|"))} onMouseLeave={() => setHover(null)}>
+      {status !== "pending" && <span className={`ch-status mono ${status}`}>{status.toUpperCase()}</span>}
+      <div className="i-row problem"><span className="i-tag mono">PROBLEM</span><p>{issue.problem}</p></div>
+      <div className="i-row why"><span className="i-tag mono">WHY</span><p>{issue.cause}</p></div>
+      <div className="i-row solution"><span className="i-tag mono">SOLUTION</span><p>{issue.solution}</p></div>
+      <div className="ch-actions">
+        {status === "pending" && (
+          <>
+            <button className="btn approve" onClick={() => decide("approve")}>✓ APPROVE</button>
+            <div className="reject-wrap">
+              <button className="btn reject" onClick={() => setMenu(!menu)}>✗ REJECT ▾</button>
+              {menu && (
+                <div className="reject-menu">
+                  <button onClick={() => decide("reject")}>Reject this solution</button>
+                  {main?.kind === "assign" && main.path && (
+                    <button onClick={() => decide("reject", "avoid-route")}>Route is under observation → re-plan around it</button>
+                  )}
+                  {main && <button onClick={() => decide("reject", "exclude-vehicle")}>Don't use {main.vehicle} → re-plan</button>}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+        <button className="steps-toggle mono" onClick={() => setSteps(!steps)}>{steps ? "▾" : "▸"} STEPS ({changes.length})</button>
+      </div>
+      {steps && changes.map((c) => <ChangeCard key={c.id} p={p} c={c} />)}
+    </div>
   );
 }
 

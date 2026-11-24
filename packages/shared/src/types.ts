@@ -214,13 +214,45 @@ export interface Change {
   status: ChangeStatus;
 }
 
+/** One problem in plain language and the steps that solve it. */
+export interface Issue {
+  id: string;
+  kind: "energy" | "comms" | "task";
+  /** "ROVER-3 can't finish delivering 600 kg of ammo to 2nd Coy." */
+  problem: string;
+  /** "A battery cell failed: 18% left, it needs 43% to deliver and drive back." */
+  cause: string;
+  /** "ROVER-3 returns to the FSP. ROVER-6 takes over the ammo, arriving 02:20Z." */
+  solution: string;
+  /** steps (changes) that implement the solution; empty when nothing is feasible */
+  changeIds: string[];
+}
+
+/** How the plan was found. */
+export interface SearchStats {
+  method: string;
+  /** decisions the search had to make (deliveries, relays) */
+  needs: number;
+  /** complete plans scored */
+  plansEvaluated: number;
+  /** size of the full search space (every combination, including "leave unserved") */
+  possiblePlans: number;
+  /** search tree nodes visited (after pruning) */
+  nodes: number;
+  /** total cost of the chosen plan and of a greedy plan, same cost model */
+  cost: number;
+  greedyCost: number;
+}
+
 export interface Proposal {
   id: string;
   label: string;
   createdT: number;
   solveMs: number;
   triggers: string[];
+  issues: Issue[];
   changes: Change[];
+  search: SearchStats;
 }
 
 export interface Constraint {
@@ -301,4 +333,6 @@ export type ClientMessage =
       alternative?: string;
     }
   | { type: "approve-all"; proposalId: string }
+  /** approve or reject every step of one issue's solution */
+  | { type: "decide-issue"; proposalId: string; issueId: string; action: "approve" | "reject"; override?: "avoid-route" | "exclude-vehicle" }
   | { type: "remove-constraint"; id: string };
