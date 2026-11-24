@@ -4,10 +4,11 @@ import type { LonLat } from "./geo";
 // ---------------------------------------------------------------- scenario file
 const lonLat = z.tuple([z.number(), z.number()]);
 
-export const VehicleType = z.enum(["ugv.tracked", "uav.vtol", "uav.multirotor"]);
+export const VehicleType = z.enum(["ugv.tracked", "uav.vtol", "uav.multirotor", "usv.surface"]);
+export const isAir = (t: VehicleType) => t.startsWith("uav");
 export type VehicleType = z.infer<typeof VehicleType>;
 
-export const Capability = z.enum(["cargo", "recon.eo_ir", "relay"]);
+export const Capability = z.enum(["cargo", "recon.eo_ir", "recon.radar", "relay"]);
 export type Capability = z.infer<typeof Capability>;
 
 export const SiteSchema = z.object({
@@ -33,6 +34,8 @@ export const VehicleSpecSchema = z.object({
       z.object({ kind: z.literal("drive"), to: z.string(), startKm: z.number().default(0) }),
       z.object({ kind: z.literal("patrol"), between: z.tuple([z.string(), z.string()]) }),
       z.object({ kind: z.literal("orbit"), at: lonLat, radiusM: z.number() }),
+      /** surface vessels: patrol back and forth along a waterway between two km marks */
+      z.object({ kind: z.literal("river"), waterway: z.string(), fromKm: z.number(), toKm: z.number() }),
       z.object({ kind: z.literal("hold") }),
     ])
     .default({ kind: "hold" }),
@@ -54,12 +57,28 @@ export type Scenario = z.infer<typeof ScenarioSchema>;
 // ---------------------------------------------------------------- runtime state
 export type VehicleStatus = "moving" | "holding" | "orbiting" | "arrived" | "lost";
 
+/** Inertial measurement unit: attitude in degrees, rates in deg/s, acceleration in g. */
+export interface Imu { roll: number; pitch: number; yawRate: number; ax: number; ay: number; az: number }
+export interface Gnss { fix: "3D" | "2D" | "NONE"; sats: number; hdop: number }
+export interface Power { voltage: number; current: number; tempC: number }
+
 export interface VehicleState {
   id: string;
   type: VehicleType;
   pos: LonLat;
   /** metres above ground */
   alt: number;
+  /** metres above sea level */
+  altMsl: number;
+  /** terrain elevation under the vehicle, m MSL */
+  ground: number;
+  /** vertical speed, m/s */
+  vs: number;
+  imu: Imu;
+  gnss: Gnss;
+  power: Power;
+  /** received signal strength, dBm */
+  rssi: number;
   /** degrees, 0 = north */
   hdg: number;
   /** km/h */
@@ -82,15 +101,16 @@ export interface VehicleState {
 }
 
 // ---------------------------------------------------------------- wire protocol
+export type RoutePath = [number, number, number][];
 export type ServerMessage =
   | {
       type: "init";
       scenario: { id: string; name: string; start: string };
       sites: Site[];
-      /** planned route per vehicle */
-      routes: Record<string, LonLat[]>;
+      /** planned route per vehicle: [lon, lat, elevation m MSL] */
+      routes: Record<string, RoutePath>;
     }
   | { type: "tick"; t: number; speed: number; vehicles: VehicleState[] }
-  | { type: "routes"; routes: Record<string, LonLat[]> };
+  | { type: "routes"; routes: Record<string, RoutePath> };
 
 export type ClientMessage = { type: "setSpeed"; speed: number } | { type: "reset" };

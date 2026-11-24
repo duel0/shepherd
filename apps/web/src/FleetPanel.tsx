@@ -5,6 +5,7 @@ const GROUPS: { title: string; match: (v: VehicleState) => boolean }[] = [
   { title: "UGV · resupply", match: (v) => v.type === "ugv.tracked" },
   { title: "UAV · reconnaissance", match: (v) => v.type === "uav.vtol" },
   { title: "Relay", match: (v) => v.type === "uav.multirotor" },
+  { title: "USV · surface", match: (v) => v.type === "usv.surface" },
 ];
 
 function level(x: number, warn: number, crit: number) {

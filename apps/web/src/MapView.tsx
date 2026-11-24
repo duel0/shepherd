@@ -3,15 +3,18 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { IconLayer, LineLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
-import type { LonLat, Site, VehicleState } from "@shepherd/shared";
+import type { LonLat, RoutePath, Site, VehicleState } from "@shepherd/shared";
 import { history, useStore } from "./store";
 import { siteIcon, vehicleIcon } from "./symbols";
 import { HoverCard } from "./TelemetryPanel";
+import { SensorFeed } from "./SensorFeed";
 import { mgrs } from "./format";
+import { DEM_SOURCE, EXAGGERATION } from "./tiles";
 
 // Dev basemap (needs internet). Replaced by local PMTiles for the offline demo build.
 const STYLE = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 type RGB = [number, number, number];
+type P3 = [number, number, number];
 const ACCENT: RGB = [223, 184, 68];
 const OK: RGB = [80, 212, 119];
 const WARN: RGB = [240, 157, 36];
@@ -26,6 +29,8 @@ export function MapView() {
   const map = useRef<maplibregl.Map | null>(null);
   const [cursor, setCursor] = useState<LonLat | null>(null);
   const [zoom, setZoom] = useState(9.7);
+  const terrain3d = useStore((s) => s.terrain3d);
+  const setTerrain3d = useStore((s) => s.setTerrain3d);
 
   useEffect(() => {
     const m = new maplibregl.Map({
@@ -33,15 +38,27 @@ export function MapView() {
       style: STYLE,
       center: [25.22, 54.31],
       zoom: 9.7,
+      maxPitch: 75,
       attributionControl: { compact: true },
     });
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
     m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
-    // Quieter basemap labels so callsigns and symbols stand out.
     m.on("style.load", () => {
+      // Quieter basemap labels so callsigns and symbols stand out.
       for (const layer of m.getStyle().layers ?? []) {
         if (layer.type === "symbol") m.setPaintProperty(layer.id, "text-opacity", 0.45);
       }
+      m.addSource("dem", DEM_SOURCE);
+      m.addSource("dem-shade", DEM_SOURCE);
+      const firstSymbol = m.getStyle().layers?.find((l) => l.type === "symbol")?.id;
+      m.addLayer(
+        {
+          id: "hillshade", type: "hillshade", source: "dem-shade",
+          layout: { visibility: "none" },
+          paint: { "hillshade-shadow-color": "#000000", "hillshade-highlight-color": "#5a646a", "hillshade-exaggeration": 0.6 },
+        },
+        firstSymbol,
+      );
     });
     m.on("mousemove", (e) => setCursor([e.lngLat.lng, e.lngLat.lat]));
     m.on("mouseout", () => setCursor(null));
@@ -53,30 +70,57 @@ export function MapView() {
     return () => m.remove();
   }, []);
 
+  // 2D ↔ 3D: terrain, hillshade and a pitched camera.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !m.isStyleLoaded()) return;
+    if (terrain3d) {
+      m.setTerrain({ source: "dem", exaggeration: EXAGGERATION });
+      m.setLayoutProperty("hillshade", "visibility", "visible");
+      m.easeTo({ pitch: 62, bearing: -25, duration: 1400 });
+    } else {
+      m.setTerrain(null);
+      m.setLayoutProperty("hillshade", "visibility", "none");
+      m.easeTo({ pitch: 0, bearing: 0, duration: 1000 });
+    }
+    useStore.setState({}); // re-render layers with/without elevation
+  }, [terrain3d]);
+
   // Rebuild deck layers on every store change (10 Hz ticks).
   useEffect(() => {
     const render = () => {
-      const { vehicles, sites, routes, selectedId, select, setHover, t } = useStore.getState();
-      const selected = vehicles.find((v) => v.id === selectedId);
-      const trails = vehicles.map((v) => ({ id: v.id, path: (history.get(v.id) ?? []).slice(-TRAIL).map((s) => s.pos).concat([v.pos]) }));
+      const { vehicles, sites, routes, selectedId, select, setHover, t, terrain3d } = useStore.getState();
+      const z = (m: number) => (terrain3d ? m * EXAGGERATION : 0);
+      const pos = (v: VehicleState): P3 => [v.pos[0], v.pos[1], z(v.altMsl)];
+      const byId = new Map(vehicles.map((v) => [v.id, v]));
+      const selected = selectedId ? byId.get(selectedId) : undefined;
+      const trails = vehicles.map((v) => ({
+        id: v.id,
+        path: (history.get(v.id) ?? []).slice(-TRAIL).map((s): P3 => [s.pos[0], s.pos[1], z(s.altMsl)]).concat([pos(v)]),
+      }));
       const links = vehicles.filter((v) => v.type === "ugv.tracked" && v.linkTo);
-      const pulse = (performance.now() / 1200) % 1; // 0..1 every 1.2 s
+      const linkTarget = (v: VehicleState): P3 => {
+        const relay = v.linkVia ? byId.get(v.linkVia) : undefined;
+        return relay ? pos(relay) : [v.linkTo![0], v.linkTo![1], z(sites.find((s) => s.kind === "forward_support_point") ? v.altMsl : 0)];
+      };
+      const pulse = (performance.now() / 1200) % 1;
+      const routeData = Object.entries(routes).map(([id, path]) => ({ id, path, boat: byId.get(id)?.type === "usv.surface" }));
       overlay.current?.setProps({
         layers: [
-          new PathLayer<{ id: string; path: LonLat[] }>({
+          new PathLayer<{ id: string; path: RoutePath; boat: boolean }>({
             id: "routes",
-            data: Object.entries(routes).map(([id, path]) => ({ id, path })),
-            getPath: (d) => d.path,
-            getColor: (d) => [...ACCENT, d.id === selectedId ? 220 : 70],
-            getWidth: (d) => (d.id === selectedId ? 3.5 : 1.8),
+            data: routeData,
+            getPath: (d) => d.path.map(([x, y, e]): P3 => [x, y, z(e) + (terrain3d ? 3 : 0)]),
+            getColor: (d) => [...(d.boat ? INFO : ACCENT), d.id === selectedId ? 230 : d.boat ? 140 : 80],
+            getWidth: (d) => (d.id === selectedId ? 3.5 : d.boat ? 2.5 : 1.8),
             widthUnits: "pixels",
-            updateTriggers: { getColor: selectedId, getWidth: selectedId },
+            updateTriggers: { getColor: selectedId, getWidth: selectedId, getPath: terrain3d },
           }),
           new LineLayer<VehicleState>({
             id: "links",
             data: links,
-            getSourcePosition: (v) => v.pos,
-            getTargetPosition: (v) => v.linkTo!,
+            getSourcePosition: pos,
+            getTargetPosition: linkTarget,
             getColor: (v) => [...linkColor(v.link), v.id === selectedId ? 200 : 60],
             getWidth: (v) => (v.id === selectedId ? 2 : 1),
             widthUnits: "pixels",
@@ -85,7 +129,7 @@ export function MapView() {
           new ScatterplotLayer<VehicleState>({
             id: "relay-orbits",
             data: vehicles.filter((v) => v.status === "orbiting"),
-            getPosition: (v) => v.pos,
+            getPosition: pos,
             getRadius: 600,
             stroked: true,
             filled: false,
@@ -93,7 +137,7 @@ export function MapView() {
             lineWidthUnits: "pixels",
             getLineWidth: 1,
           }),
-          new PathLayer<{ id: string; path: LonLat[] }>({
+          new PathLayer<{ id: string; path: P3[] }>({
             id: "trails",
             data: trails,
             getPath: (d) => d.path,
@@ -103,22 +147,34 @@ export function MapView() {
             capRounded: true,
             jointRounded: true,
           }),
+          // Altitude drop lines for aircraft in 3D.
+          new LineLayer<VehicleState>({
+            id: "drop-lines",
+            data: terrain3d ? vehicles.filter((v) => v.type.startsWith("uav")) : [],
+            getSourcePosition: pos,
+            getTargetPosition: (v) => [v.pos[0], v.pos[1], z(v.ground)],
+            getColor: [235, 243, 247, 90],
+            getWidth: 1,
+            widthUnits: "pixels",
+          }),
           new IconLayer<Site>({
             id: "sites",
             data: sites,
-            getPosition: (s) => s.pos,
+            getPosition: (s) => [s.pos[0], s.pos[1], 0],
             getIcon: (s) => siteIcon(s),
             getSize: (s) => siteIcon(s).height / 2,
             sizeUnits: "pixels",
+            visible: !terrain3d, // site elevations are not sent yet; avoid floating symbols in 3D
           }),
           new ScatterplotLayer<VehicleState>({
             id: "select-pulse",
             data: selected ? [selected, selected] : [],
-            getPosition: (v) => v.pos,
+            getPosition: pos,
             getRadius: (_, { index }) => 14 + ((pulse + index * 0.5) % 1) * 26,
             radiusUnits: "pixels",
             stroked: true,
             filled: false,
+            billboard: true,
             getLineColor: (_, { index }) => [...ACCENT, Math.round(255 * (1 - ((pulse + index * 0.5) % 1)))],
             lineWidthUnits: "pixels",
             getLineWidth: 2,
@@ -128,7 +184,7 @@ export function MapView() {
             id: "vehicles",
             data: vehicles,
             pickable: true,
-            getPosition: (v) => v.pos,
+            getPosition: pos,
             getIcon: (v) => vehicleIcon(v, v.id === selectedId),
             getSize: (v) => vehicleIcon(v, v.id === selectedId).height / 2,
             sizeUnits: "pixels",
@@ -165,7 +221,11 @@ export function MapView() {
           <span className="muted">CURSOR</span> {cursor ? mgrs(cursor) : "—"}
           <span className="muted"> · Z</span> {zoom.toFixed(1)}
         </div>
+        <button className={`hud-btn ${terrain3d ? "on" : ""}`} onClick={() => setTerrain3d(!terrain3d)} title="Toggle 3D terrain (T)">
+          {terrain3d ? "3D" : "2D"}
+        </button>
       </div>
+      <SensorFeed />
       <HoverCard />
     </div>
   );

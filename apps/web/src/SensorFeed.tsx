@@ -1,0 +1,204 @@
+// Simulated onboard camera: a second MapLibre camera rides with the selected vehicle over
+// real satellite imagery and terrain, rendered as EO (colour), IR white-hot or NV green,
+// with a targeting HUD. Other vehicles show up as hot spots.
+import { useEffect, useRef, useState } from "react";
+import maplibregl from "maplibre-gl";
+import { destination, haversineM, type VehicleState, type VehicleType } from "@shepherd/shared";
+import { useStore } from "./store";
+import { DEM_SOURCE, SATELLITE_SOURCE } from "./tiles";
+import { hdg3, mgrs } from "./format";
+import { simDate, zuluHms } from "./time";
+
+type SensorMode = "eo" | "ir" | "nv";
+
+/** Camera geometry per platform: pitch (deg from nadir), zoom, look-ahead distance (m). */
+const CAMERA: Record<VehicleType, { pitch: number; zoom: number; ahead: number; name: string }> = {
+  "uav.vtol": { pitch: 58, zoom: 15.6, ahead: 420, name: "EO/IR GIMBAL" },
+  "uav.multirotor": { pitch: 48, zoom: 16, ahead: 180, name: "EO/IR GIMBAL" },
+  // Ground cameras sit on a mast; MapLibre needs the eye above the terrain mesh, so keep pitch ≤ ~75°.
+  "ugv.tracked": { pitch: 76, zoom: 17.6, ahead: 90, name: "MAST DRIVE CAM" },
+  "usv.surface": { pitch: 74, zoom: 17.2, ahead: 120, name: "MAST EO CAM" },
+};
+
+export function SensorFeed() {
+  const v = useStore((s) => s.vehicles.find((x) => x.id === s.selectedId));
+  const [open, setOpen] = useState(true);
+  const [mode, setMode] = useState<SensorMode>("ir");
+  const [big, setBig] = useState(false);
+  const selectedId = useStore((s) => s.selectedId);
+  // Default sensor per platform: thermal from the air, daylight EO on the ground and water.
+  useEffect(() => {
+    setOpen(true);
+    const t = useStore.getState().vehicles.find((x) => x.id === selectedId)?.type;
+    setMode(t?.startsWith("uav") ? "ir" : "eo");
+  }, [selectedId]);
+  if (!v) return null;
+  if (!open) {
+    return <button className="sfeed-reopen" onClick={() => setOpen(true)}>▶ SENSOR FEED</button>;
+  }
+  return (
+    <div className={`sfeed ${big ? "big" : ""}`}>
+      <div className="sfeed-bar">
+        <span className="mono">{v.id} · {CAMERA[v.type].name}</span>
+        <span className="sfeed-modes">
+          {(["eo", "ir", "nv"] as SensorMode[]).map((m) => (
+            <button key={m} className={m === mode ? "on" : ""} onClick={() => setMode(m)}>{m.toUpperCase()}</button>
+          ))}
+          <button onClick={() => setBig(!big)} title="Resize">{big ? "▭" : "⛶"}</button>
+          <button onClick={() => setOpen(false)} title="Close">✕</button>
+        </span>
+      </div>
+      <FeedView key={v.id} id={v.id} mode={mode} />
+    </div>
+  );
+}
+
+function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<maplibregl.Map | null>(null);
+  const camTarget = useRef<{ center: [number, number]; bearing: number; pitch: number; zoom: number } | null>(null);
+  const v = useStore((s) => s.vehicles.find((x) => x.id === id));
+  const start = useStore((s) => s.scenario?.start);
+  const t = useStore((s) => s.t);
+
+  useEffect(() => {
+    const first = useStore.getState().vehicles.find((x) => x.id === id);
+    if (!first) return;
+    const cam = CAMERA[first.type];
+    const m = new maplibregl.Map({
+      container: el.current!,
+      style: {
+        version: 8,
+        sources: { sat: SATELLITE_SOURCE, dem: DEM_SOURCE },
+        layers: [
+          { id: "bg", type: "background", paint: { "background-color": "#1a1d1a" } },
+          { id: "sat", type: "raster", source: "sat", paint: { "raster-fade-duration": 0 } },
+        ],
+        // Terrain only for aircraft: close to the ground the DEM mesh produces spikes, and
+        // the corridor is flat enough that imagery alone reads correctly at eye level.
+        ...(first.type.startsWith("uav") ? { terrain: { source: "dem", exaggeration: 1 } } : {}),
+      },
+      center: destination(first.pos, first.hdg, cam.ahead),
+      zoom: cam.zoom,
+      pitch: cam.pitch,
+      bearing: first.hdg,
+      maxPitch: 85,
+      interactive: false,
+      attributionControl: false,
+      fadeDuration: 0,
+    });
+    m.on("load", () => {
+      // Other vehicles as hot spots (they are warm engines in IR).
+      m.addSource("others", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      m.addLayer({ id: "others-glow", type: "circle", source: "others", paint: { "circle-radius": 9, "circle-color": "#ffffff", "circle-blur": 1, "circle-opacity": 0.8 } });
+      m.addLayer({ id: "others-core", type: "circle", source: "others", paint: { "circle-radius": 3, "circle-color": "#ffffff" } });
+    });
+    // Smooth follow: every frame, move the camera a fraction of the way to the latest target.
+    let raf = 0;
+    const follow = () => {
+      const tgt = camTarget.current;
+      if (tgt) {
+        const c = m.getCenter();
+        const k = 0.18;
+        const db = ((tgt.bearing - m.getBearing() + 540) % 360) - 180;
+        m.jumpTo({
+          center: [c.lng + (tgt.center[0] - c.lng) * k, c.lat + (tgt.center[1] - c.lat) * k],
+          bearing: m.getBearing() + db * k,
+          pitch: tgt.pitch,
+          zoom: tgt.zoom,
+        });
+      }
+      raf = requestAnimationFrame(follow);
+    };
+    raf = requestAnimationFrame(follow);
+    map.current = m;
+    if (import.meta.env.DEV) (window as unknown as { __feed: maplibregl.Map }).__feed = m;
+    return () => { cancelAnimationFrame(raf); m.remove(); };
+  }, [id]);
+
+  // Follow the vehicle: camera looks along its heading, a fixed distance ahead.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !v) return;
+    const cam = CAMERA[v.type];
+    camTarget.current = { center: destination(v.pos, v.hdg, cam.ahead), bearing: v.hdg, pitch: cam.pitch, zoom: cam.zoom };
+    const src = m.getSource("others") as maplibregl.GeoJSONSource | undefined;
+    if (src) {
+      const others = useStore.getState().vehicles.filter((o) => o.id !== v.id && haversineM(o.pos, v.pos) < 3000);
+      src.setData({
+        type: "FeatureCollection",
+        features: others.map((o) => ({ type: "Feature", properties: { id: o.id }, geometry: { type: "Point", coordinates: o.pos } })),
+      });
+    }
+  }, [v]);
+
+  if (!v) return null;
+  const cam = CAMERA[v.type];
+  const target = destination(v.pos, v.hdg, cam.ahead);
+  const range = Math.hypot(cam.ahead, v.alt);
+  return (
+    <div className={`sfeed-view ${mode}`}>
+      <div ref={el} className="sfeed-map" />
+      <div className="sfeed-fx" />
+      <FeedHud v={v} mode={mode} target={target} range={range} time={start ? zuluHms(simDate(start, t)) : ""} />
+    </div>
+  );
+}
+
+function FeedHud({ v, mode, target, range, time }: {
+  v: VehicleState; mode: SensorMode; target: [number, number]; range: number; time: string;
+}) {
+  // Heading tape: ±40° around the current heading.
+  const ticks = [];
+  for (let d = Math.ceil((v.hdg - 40) / 5) * 5; d <= v.hdg + 40; d += 5) ticks.push(d);
+  const x = (d: number) => 80 + (d - v.hdg) * 0.9;
+  const air = v.type.startsWith("uav");
+  const modeLabel = { eo: "EO · DAY", ir: "IR · WHT HOT", nv: "NV · GEN3" }[mode];
+  return (
+    <svg className="sfeed-hud" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid meet">
+      {/* heading tape */}
+      <g className="hud-tape">
+        <line x1="40" y1="9" x2="120" y2="9" />
+        {ticks.map((d) => (
+          <g key={d}>
+            <line x1={x(d)} x2={x(d)} y1={d % 30 === 0 ? 5 : 7} y2="9" />
+            {d % 30 === 0 && <text x={x(d)} y="4" textAnchor="middle">{hdg3((d + 360) % 360)}</text>}
+          </g>
+        ))}
+        <path d="M80 10 L78.5 12.5 L81.5 12.5 Z" className="fill" />
+        <text x="80" y="17" textAnchor="middle" className="strong">{hdg3(v.hdg)}</text>
+      </g>
+      {/* horizon / roll reference for aircraft */}
+      {air && (
+        <g transform={`rotate(${-v.imu.roll} 80 45)`}>
+          <line x1="50" y1="45" x2="66" y2="45" />
+          <line x1="94" y1="45" x2="110" y2="45" />
+        </g>
+      )}
+      {/* reticle */}
+      <g className="hud-reticle">
+        <line x1="80" y1="38" x2="80" y2="42.5" /><line x1="80" y1="47.5" x2="80" y2="52" />
+        <line x1="73" y1="45" x2="77.5" y2="45" /><line x1="82.5" y1="45" x2="87" y2="45" />
+        <path d="M70 37 h3 M70 37 v3 M90 37 h-3 M90 37 v3 M70 53 h3 M70 53 v-3 M90 53 h-3 M90 53 v-3" />
+      </g>
+      {/* left: speed / right: altitude */}
+      <g className="hud-box">
+        <rect x="16" y="40" width="20" height="10" />
+        <text x="26" y="47" textAnchor="middle" className="strong">{v.spd.toFixed(0)}</text>
+        <text x="26" y="38" textAnchor="middle">KM/H</text>
+        <rect x="124" y="40" width="22" height="10" />
+        <text x="135" y="47" textAnchor="middle" className="strong">{air ? v.alt : v.altMsl.toFixed(0)}</text>
+        <text x="135" y="38" textAnchor="middle">{air ? "AGL M" : "MSL M"}</text>
+        {air && <text x="135" y="55" textAnchor="middle">VS {v.vs >= 0 ? "+" : ""}{v.vs.toFixed(1)}</text>}
+      </g>
+      {/* corners */}
+      <text x="3" y="25" className="strong">{v.id}</text>
+      <text x="3" y="30">{modeLabel}</text>
+      <text x="157" y="25" textAnchor="end" className="rec">● REC</text>
+      <text x="157" y="30" textAnchor="end">{time}</text>
+      <text x="3" y="80">TGT {mgrs(target)}</text>
+      <text x="3" y="85">SLANT {(range / 1000).toFixed(2)} KM · R {v.imu.roll.toFixed(0)}° P {v.imu.pitch.toFixed(0)}°</text>
+      <text x="157" y="85" textAnchor="end">{mgrs(v.pos)}</text>
+    </svg>
+  );
+}

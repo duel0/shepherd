@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import type { LonLat, ServerMessage, Site, VehicleState } from "@shepherd/shared";
+import type { LonLat, RoutePath, ServerMessage, Site, VehicleState } from "@shepherd/shared";
 
-export interface Sample { t: number; energy: number; spd: number; link: number; alt: number; pos: LonLat }
+export interface Sample { t: number; energy: number; spd: number; link: number; alt: number; altMsl: number; ground: number; pos: LonLat }
 
 const HISTORY = 240; // samples kept per vehicle
 const SAMPLE_EVERY = 5; // ticks (10 Hz → 2 samples per second)
@@ -16,7 +16,10 @@ interface State {
   connected: boolean;
   scenario: { id: string; name: string; start: string } | null;
   sites: Site[];
-  routes: Record<string, LonLat[]>;
+  routes: Record<string, RoutePath>;
+  /** 3D terrain view on the main map */
+  terrain3d: boolean;
+  setTerrain3d: (on: boolean) => void;
   vehicles: VehicleState[];
   t: number;
   speed: number;
@@ -38,6 +41,8 @@ export const useStore = create<State>((set) => ({
   speed: 1,
   selectedId: null,
   hover: null,
+  terrain3d: false,
+  setTerrain3d: (terrain3d) => set({ terrain3d }),
   setConnected: (connected) => set({ connected }),
   select: (selectedId) => set({ selectedId }),
   setHover: (hover) => set({ hover }),
@@ -50,7 +55,7 @@ export const useStore = create<State>((set) => ({
       if (tickCount++ % SAMPLE_EVERY === 0) {
         for (const v of m.vehicles) {
           const h = history.get(v.id) ?? [];
-          h.push({ t: m.t, energy: v.energy, spd: v.spd, link: v.link, alt: v.alt, pos: v.pos });
+          h.push({ t: m.t, energy: v.energy, spd: v.spd, link: v.link, alt: v.alt, altMsl: v.altMsl, ground: v.ground, pos: v.pos });
           if (h.length > HISTORY) h.shift();
           history.set(v.id, h);
         }

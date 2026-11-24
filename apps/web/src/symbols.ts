@@ -6,6 +6,7 @@ const SIDC: Record<VehicleType, string> = {
   "ugv.tracked": "SFGPEVU----", // friendly ground equipment, utility vehicle
   "uav.vtol": "SFAPMFQ----", // friendly air, military UAV
   "uav.multirotor": "SFAPMFQR---", // friendly air, UAV (relay role)
+  "usv.surface": "SFSPCU----", // friendly sea surface, unmanned surface vessel (2525C — verify code)
 };
 const SITE_SIDC: Record<Site["kind"], string> = {
   forward_support_point: "SFGPUSS----F", // supply unit, battalion

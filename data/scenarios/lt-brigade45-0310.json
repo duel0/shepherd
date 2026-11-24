@@ -36,6 +36,10 @@
     { "id": "RELAY-1", "type": "uav.multirotor", "capabilities": ["relay"], "pos": [25.080, 54.300], "energy": 0.74,
       "order": { "kind": "orbit", "at": [25.080, 54.300], "radiusM": 600 } },
     { "id": "RELAY-2", "type": "uav.multirotor", "capabilities": ["relay"], "pos": [25.330, 54.350], "energy": 0.69,
-      "order": { "kind": "orbit", "at": [25.330, 54.350], "radiusM": 600 } }
+      "order": { "kind": "orbit", "at": [25.330, 54.350], "radiusM": 600 } },
+    { "id": "SKIFF-1", "type": "usv.surface", "capabilities": ["recon.radar", "relay"], "pos": [25.138, 54.437], "energy": 0.83,
+      "order": { "kind": "river", "waterway": "merkys", "fromKm": 21, "toKm": 33 } },
+    { "id": "SKIFF-2", "type": "usv.surface", "capabilities": ["recon.radar", "relay"], "pos": [25.297, 54.435], "energy": 0.71,
+      "order": { "kind": "river", "waterway": "merkys", "fromKm": 42, "toKm": 56 } }
   ]
 }

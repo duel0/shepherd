@@ -29,6 +29,7 @@ export const TYPE_LABEL: Record<VehicleType, string> = {
   "ugv.tracked": "Tracked UGV",
   "uav.vtol": "VTOL UAV",
   "uav.multirotor": "Relay multirotor",
+  "usv.surface": "Unmanned surface vessel",
 };
 
 export function level(x: number, warn: number, crit: number): "ok" | "warn" | "crit" {

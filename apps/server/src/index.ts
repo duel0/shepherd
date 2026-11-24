@@ -1,5 +1,5 @@
 // SHEPHERD server: runs the simulation and streams state to browsers over WebSocket.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
@@ -8,6 +8,7 @@ import type { WebSocket } from "ws";
 import { ScenarioSchema, type ClientMessage, type ServerMessage } from "@shepherd/shared";
 import { Roads } from "./roads";
 import { Simulation } from "./sim";
+import { Dem } from "./dem";
 
 const PORT = Number(process.env.PORT ?? 8787);
 const TICK_HZ = 10;
@@ -15,8 +16,13 @@ const dataDir = fileURLToPath(new URL("../../../data/", import.meta.url));
 const scenarioFile = process.env.SCENARIO ?? "scenarios/lt-brigade45-0310.json";
 
 const roads = new Roads(`${dataDir}roads.json`);
+const dem = new Dem(`${dataDir}dem`);
+const waterways = new Map<string, [number, number][]>(
+  readdirSync(`${dataDir}water`).filter((f) => f.endsWith(".json"))
+    .map((f) => { const w = JSON.parse(readFileSync(`${dataDir}water/${f}`, "utf8")); return [w.name, w.path]; }),
+);
 const scenario = ScenarioSchema.parse(JSON.parse(readFileSync(`${dataDir}${scenarioFile}`, "utf8")));
-let sim = new Simulation(scenario, roads);
+let sim = new Simulation(scenario, roads, dem, waterways);
 
 const clients = new Set<WebSocket>();
 const send = (ws: WebSocket, msg: ServerMessage) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
@@ -47,7 +53,7 @@ app.register(async (f) => {
       if (msg.type === "setSpeed") sim.speed = Math.max(0, Math.min(120, msg.speed));
       if (msg.type === "reset") {
         const speed = sim.speed;
-        sim = new Simulation(scenario, roads);
+        sim = new Simulation(scenario, roads, dem, waterways);
         sim.speed = speed;
         broadcast(initMessage());
       }

@@ -7,6 +7,7 @@ import { TopBar } from "./TopBar";
 import { TelemetryPanel } from "./TelemetryPanel";
 import { connect } from "./ws";
 import { useStore } from "./store";
+import { TwinGallery } from "./twin/Twin";
 
 connect();
 
@@ -34,8 +35,10 @@ function App() {
   );
 }
 
+const gallery = new URLSearchParams(location.search).has("twins");
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    {gallery ? <TwinGallery /> : <App />}
   </StrictMode>,
 );
