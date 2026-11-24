@@ -204,7 +204,7 @@ export interface Zone extends ZoneSpec {}
 export interface Reason { label: string; value: string; tone?: "ok" | "warn" | "crit" }
 export interface Alternative { vehicle: string; value: string; note: string; feasible: boolean }
 
-export type ChangeKind = "rtb" | "assign" | "relay" | "recon";
+export type ChangeKind = "rtb" | "assign" | "relay" | "recon" | "recovery";
 export type ChangeStatus = "pending" | "approved" | "rejected" | "overridden" | "superseded";
 
 export interface Change {
@@ -229,7 +229,9 @@ export interface Change {
 /** One problem in plain language and the steps that solve it. */
 export interface Issue {
   id: string;
-  kind: "energy" | "comms" | "task";
+  kind: "energy" | "comms" | "task" | "recovery";
+  /** stable identity of the problem (e.g. "energy:ROVER-3"): the UI only reacts to new keys */
+  key: string;
   /** "ROVER-3 can't finish delivering 600 kg of ammo to 2nd Coy." */
   problem: string;
   /** "A battery cell failed: 18% left, it needs 43% to deliver and drive back." */

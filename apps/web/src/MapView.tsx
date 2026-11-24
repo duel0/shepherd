@@ -16,7 +16,7 @@ import type { Change, Constraint, LonLat as LL, Zone } from "@shepherd/shared";
 
 const dashExt = new PathStyleExtension({ dash: true });
 const GHOST: Record<Change["kind"], [number, number, number]> = {
-  assign: [223, 184, 68], rtb: [255, 110, 110], recon: [80, 212, 119], relay: [96, 176, 255],
+  assign: [223, 184, 68], rtb: [255, 110, 110], recon: [80, 212, 119], relay: [96, 176, 255], recovery: [255, 176, 102],
 };
 
 /** Decision layers: jamming zones, operator constraints, and ghosts of pending changes. */

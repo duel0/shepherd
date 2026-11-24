@@ -11,6 +11,7 @@ const KIND: Record<Change["kind"], { label: string; cls: string }> = {
   assign: { label: "TASK", cls: "k-assign" },
   relay: { label: "RELAY", cls: "k-relay" },
   recon: { label: "RECON", cls: "k-recon" },
+  recovery: { label: "RECOVERY", cls: "k-recovery" },
 };
 
 export function PlanPanel() {

@@ -67,7 +67,20 @@ export interface Vehicle {
   announced: Set<string>;
   /** sim time the aircraft landed at the FSP (battery swap clock) */
   landedAt?: number;
+  /** bumps whenever its health changes (fault, power-off, recovery): the planner re-examines it */
+  epoch: number;
+  /** destroyed: can never be recovered */
+  destroyed?: boolean;
+  /** external recovery crew requested; arrives at this sim time */
+  recoveryAt?: number;
+  /** failed battery pack being replaced at the FSP; done at this sim time */
+  maintenanceAt?: number;
 }
+
+/** How long external crews take. */
+const RECOVERY_GROUND_S = 20 * 60;
+const RECOVERY_AIR_S = 30 * 60;
+const PACK_SWAP_S = 15 * 60;
 
 export class Simulation {
   t = 0;
@@ -150,7 +163,7 @@ export class Simulation {
     };
     const v: Vehicle = {
       spec, state, mode: { kind: "hold" }, legs: [], prev: { hdg: 0, spd: 0, altMsl },
-      report: state, depleted: false, lostLink: false, lostAt: 0, announced: new Set(),
+      report: state, depleted: false, lostLink: false, lostAt: 0, announced: new Set(), epoch: 0,
     };
     const o = spec.order;
     const id = spec.id;
@@ -246,6 +259,82 @@ export class Simulation {
       this.startDrive(v, { to: this.fsp, toName: "FSP", action: "load", edgeFactor });
     }
     this.acknowledge(id);
+  }
+
+  /** Stop where it is (e.g. not enough energy to get home) and wait. */
+  cmdHold(id: string, reason: string) {
+    const v = this.vehicle(id)!;
+    v.legs = [];
+    v.mode = { kind: "hold" };
+    v.state.spd = 0;
+    v.state.order = reason;
+    this.unassign(id, `${id} stopped: ${reason}`);
+    this.acknowledge(id);
+  }
+
+  /** Hand a vehicle that is out of power (or about to be) to the external recovery crew. */
+  cmdRecovery(id: string) {
+    const v = this.vehicle(id)!;
+    if (v.destroyed || v.recoveryAt !== undefined) return;
+    const air = isAir(v.spec.type);
+    v.recoveryAt = this.t + (air ? RECOVERY_AIR_S : RECOVERY_GROUND_S);
+    if (!v.depleted) { v.legs = []; v.mode = { kind: "hold" }; v.state.spd = 0; this.unassign(id, `${id} handed to recovery`); }
+    v.state.order = `awaiting recovery crew (ETA ${Math.round((v.recoveryAt - this.t) / 60)} min)`;
+    if (v.report.contact) this.report(v); else v.report = { ...v.report, order: v.state.order };
+    this.emit(id, "info", "task", `Recovery crew requested · ${air ? "retrieval to FSP" : "recharge on site"} in ${Math.round((v.recoveryAt - this.t) / 60)} min`);
+    this.planVersion++;
+  }
+
+  /** The FSP knows whether it already asked for recovery. */
+  recoveryRequested(id: string): boolean {
+    return this.vehicle(id)?.recoveryAt !== undefined;
+  }
+
+  isDestroyed(id: string): boolean {
+    return !!this.vehicle(id)?.destroyed;
+  }
+
+  /** External crews and FSP maintenance. */
+  private service(v: Vehicle) {
+    const s = v.state, id = v.spec.id, air = isAir(s.type);
+    if (v.recoveryAt !== undefined && this.t >= v.recoveryAt) {
+      v.recoveryAt = undefined;
+      v.depleted = false;
+      v.epoch++;
+      v.lostLink = false;
+      v.announced.clear();
+      s.faults = s.faults.filter((f) => f !== "battery");
+      v.legs = [];
+      v.mode = { kind: "hold" };
+      s.spd = 0;
+      if (air) {
+        s.pos = this.fsp; s.energy = 1; s.status = "landed"; s.altMsl = s.ground; s.alt = 0; s.order = "recovered to FSP · ready";
+      } else {
+        s.energy = Math.max(s.energy, 0.6); s.status = "holding"; s.order = "recharged by recovery crew · ready";
+      }
+      this.emit(id, "info", "task", air ? "Recovered to the FSP, battery replaced: ready" : "Recovery crew recharged it to 60%: ready");
+      this.updateLinks();
+      if (s.link >= LINK_LOST) this.report(v);
+      this.triggers.push(`${id} recovered`);
+      this.planVersion++;
+    }
+    // A failed battery pack is replaced while the UGV is parked at the FSP.
+    if (!air && !v.depleted && s.faults.includes("battery") && v.mode.kind === "hold" && this.atFsp(v)) {
+      if (v.maintenanceAt === undefined) {
+        v.maintenanceAt = this.t + PACK_SWAP_S;
+        s.order = "battery pack replacement (15 min)";
+        this.emit(id, "info", "task", "At the FSP: failed battery pack being replaced (15 min)");
+      } else if (this.t >= v.maintenanceAt) {
+        v.maintenanceAt = undefined;
+        v.epoch++;
+        s.faults = s.faults.filter((f) => f !== "battery");
+        s.energy = 1;
+        s.order = "at FSP · new battery pack · ready";
+        this.emit(id, "info", "task", "Battery pack replaced: 100%, ready");
+        this.triggers.push(`${id} serviced`);
+        this.planVersion++;
+      }
+    }
   }
 
   /** Aircraft: fly to a point and orbit as a radio relay. */
@@ -344,7 +433,9 @@ export class Simulation {
       return;
     }
     const v = this.vehicle(f.vehicle);
-    if (!v || v.depleted) return;
+    if (!v || v.destroyed) return;
+    if (v.depleted && f.kind !== "repair") return;
+    v.epoch++;
     const s = v.state, id = v.spec.id, air = isAir(s.type);
     const addFault = (x: VehicleState["faults"][number]) => { s.faults = [...new Set([...s.faults, x])]; };
     switch (f.kind) {
@@ -384,6 +475,7 @@ export class Simulation {
         this.emit(id, "crit", "fault", air ? "Vehicle lost: shot down" : "Vehicle lost: destroyed");
         this.unassign(id, `${id} was destroyed`);
         v.depleted = true;
+        v.destroyed = true;
         s.status = air ? "down" : "stranded";
         s.order = "LOST";
         s.spd = 0; s.link = 0; s.linkVia = null; s.linkTo = null;
@@ -392,6 +484,7 @@ export class Simulation {
         this.triggers.push(`${id} lost`);
         break;
       case "repair":
+        if (v.depleted && !v.destroyed) { v.recoveryAt = this.t; this.service(v); }
         s.faults = [];
         this.emit(id, "info", "fault", "Faults cleared (repaired)");
         if (s.status === "down" && !v.depleted) s.status = "holding";
@@ -457,6 +550,7 @@ export class Simulation {
     for (const v of this.vehicles) this.place(v, dt);
     this.updateLinks();
     for (const v of this.vehicles) {
+      this.service(v);
       updateSensors(v.state, v.prev, dt, this.t, this.dem);
       this.consequences(v);
       this.scout(v);
@@ -500,7 +594,11 @@ export class Simulation {
     }
     if (s.energy <= 0) {
       v.depleted = true;
+      v.epoch++;
+      s.energy = 0;
       s.spd = 0;
+      v.legs = [];
+      v.mode = { kind: "hold" };
       if (air) {
         s.status = "down"; s.order = "forced landing"; s.altMsl = s.ground; s.alt = 0;
         this.emit(id, "crit", "forced-landing", "Battery depleted · forced landing");
@@ -511,8 +609,8 @@ export class Simulation {
       if (s.link >= LINK_LOST) this.report(v);
       s.link = 0; s.linkVia = null; s.linkTo = null; s.contact = false;
       v.report = { ...v.report, contact: false };
-      this.unassign(id);
-      this.triggers.push(`${id} lost`);
+      this.unassign(id, `${id} ran out of power`);
+      this.triggers.push(`${id} out of power`);
       return;
     }
 

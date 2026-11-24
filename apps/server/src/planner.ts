@@ -45,6 +45,8 @@ interface Option {
   value: string;
   note: string;
   run: () => void;
+  /** re-checked before approval: null if still doable, otherwise why not */
+  check?: () => string | null;
   draft?: Draft;
   edges?: number[];
   /** plain-language fragment for the solution sentence */
@@ -57,14 +59,22 @@ type Need =
   | { kind: "deliver"; key: string; task: Task; freedFrom?: string; overridden?: boolean }
   | { kind: "relay"; key: string; at: LonLat; covers: string[]; jammed: boolean };
 
-interface Action { run: () => void; issue: string; alts: Map<string, () => void>; edges?: number[]; covers?: string[] }
+interface Action { run: () => void; check: () => string | null; issue: string; alts: Map<string, () => void>; edges?: number[]; covers?: string[] }
+
+/** Energy left after driving `m` metres (UGV). */
+const afterDrive = (energy: number, m: number) => energy - (m / 1000) * UGV_ENERGY_PER_KM;
+/** Below this a vehicle is never planned for, only recovered. */
+const FLAT = 0.05;
+/** A UGV is sent home only if it arrives with at least this much. */
+const HOME_MARGIN = 0.02;
 
 export class Planner {
   proposals: Proposal[] = [];
   constraints: Constraint[] = [];
   version = 0;
   private actions = new Map<string, Action>();
-  private handled = new Set<string>();
+  /** problems already put to the operator, with the state they were in at the time */
+  private handled = new Map<string, string>();
   private avoidEdges = new Set<number>();
   private constraintEdges = new Map<string, number[]>();
   private overriddenTasks = new Set<string>();
@@ -77,6 +87,46 @@ export class Planner {
 
   /** Travel-time multiplier per road edge from operator constraints (A* edge cost). */
   edgeFactor = (e: number) => (this.avoidEdges.has(e) ? 25 : 1);
+
+  /** Current state of a problem: if it changes, the problem is looked at again. */
+  private sig(key: string): string {
+    const [kind, ref] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
+    if (kind === "task") { const t = this.sim.tasks.get(ref); return t ? `${t.status}|${t.assignee}|${t.note ?? ""}` : "gone"; }
+    if (kind === "energy" || kind === "recovery") return String(this.sim.vehicle(ref)?.epoch ?? -1);
+    return "";
+  }
+  private markHandled(key: string) { this.handled.set(key, this.sig(key)); }
+  /** problems with no feasible solution, parked until their state or the available fleet changes */
+  private unsolved = new Map<string, string>();
+  private fleetSig(): string {
+    return this.sim.vehicles.filter((v) => !this.unusable(v.spec.id) && !v.state.taskId && v.report.status !== "rtb" && !v.state.faults.length)
+      .map((v) => `${v.spec.id}${v.report.status === "landed" && v.report.energy < 0.9 ? "~" : ""}`).join(",");
+  }
+
+  /** Is this vehicle off, broken or waiting for a crew? Then no plan may use it. */
+  private unusable(id: string): string | null {
+    const v = this.sim.vehicle(id);
+    if (!v) return "unknown vehicle";
+    if (v.destroyed) return "destroyed";
+    if (v.depleted) return "out of power";
+    if (v.recoveryAt !== undefined) return "awaiting recovery crew";
+    if (!v.report.contact) return "no radio contact";
+    if (v.report.energy < FLAT) return `battery flat (${pct(v.report.energy)})`;
+    return null;
+  }
+
+  /** Check for an undecided step: like unusable(), but tolerant of a few seconds of radio dropout. */
+  private stillAble(id: string): string | null {
+    const v = this.sim.vehicle(id)!;
+    const why = this.unusable(id);
+    if (why === "no radio contact" && this.sim.t - v.report.lastContact < LOST_DEBOUNCE_S) return null;
+    if (why) return why;
+    const r = v.report;
+    if (r.faults.includes("motor")) return "has a drive failure";
+    if (["down", "stranded", "lost-link"].includes(r.status)) return `is ${r.status}`;
+    if (isAir(r.type) && r.status === "rtb") return "is returning to base";
+    return null;
+  }
 
   private excluded(id: string) {
     return this.constraints.some((c) => c.kind === "exclude-vehicle" && c.vehicle === id);
@@ -96,54 +146,117 @@ export class Planner {
   // ================================================================== run
   run(triggers: string[]): Proposal | null {
     const t0 = performance.now();
+    // Comms problems are closed once everyone is back in contact.
+    for (const k of [...this.handled.keys()]) {
+      if (k.startsWith("comms:") && k.slice(6).split(",").every((id) => this.sim.vehicle(id)?.report.contact)) this.handled.delete(k);
+    }
+    // Undecided steps that are no longer doable make their proposal out of date.
+    const stale = this.validate();
+    if (stale.length) triggers = [...triggers, ...stale];
     // Undecided proposals are re-planned together with anything new: one joint optimum.
     const pendingKeys = new Set<string>();
     for (const p of this.proposals) for (const c of p.changes) {
       if (c.status === "pending") { const a = this.actions.get(c.id); if (a) pendingKeys.add(a.issue); }
     }
-    const isHandled = (k: string) => this.handled.has(k) && !pendingKeys.has(k);
+    const fleet = this.fleetSig();
+    const isHandled = (k: string) => !pendingKeys.has(k)
+      && ((this.handled.has(k) && this.handled.get(k) === this.sig(k)) || this.unsolved.get(k) === `${this.sig(k)}#${fleet}`);
     const busy = new Set<string>();
-    const drafts: (Draft & { key: string; run: () => void; alts: Map<string, () => void>; edges?: number[]; covers?: string[] })[] = [];
-    const issues: (Omit<Issue, "id" | "changeIds"> & { draftIdx: number[]; key?: string })[] = [];
+    const drafts: (Draft & { key: string; run: () => void; check: () => string | null; alts: Map<string, () => void>; edges?: number[]; covers?: string[] })[] = [];
+    const issues: (Omit<Issue, "id" | "changeIds"> & { draftIdx: number[] })[] = [];
     const needs: Need[] = [];
-    const energyIssues: { vehicle: VehicleState; task: Task; draftIdx: number; need: number; homeM: number; arriveHome: number; remM: number; backM: number; required: number }[] = [];
+    const energyIssues: { vehicle: VehicleState; task?: Task; draftIdx: number; need: number; homeM: number; arriveHome: number; remM: number; backM: number; required: number; canGoHome: boolean }[] = [];
 
-    // ---- 1a. deliveries that can no longer be finished: the vehicle must come home
+    // ---- 1a. UGVs whose battery can't finish the job: home if they can make it, otherwise recovery
     for (const v of this.sim.vehicles) {
       const r = v.report;
-      if (r.type !== "ugv.tracked" || !r.contact || !r.taskId || busy.has(r.id)) continue;
-      const task = this.sim.tasks.get(r.taskId);
-      if (!task || task.type !== "deliver" || task.status !== "assigned" || !task.to) continue;
+      if (r.type !== "ugv.tracked" || !r.contact || v.depleted || v.recoveryAt !== undefined || busy.has(r.id)) continue;
       const key = `energy:${r.id}`;
       if (isHandled(key)) continue;
-      const remM = r.remainingM ?? 0;
-      const backM = haversineM(this.sim.site(task.to), this.sim.fsp) * ROAD_FACTOR;
-      const required = ((remM + backM) / 1000) * UGV_ENERGY_PER_KM + RESERVE;
+      const task = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
+      const delivering = task && task.type === "deliver" && task.status === "assigned" && task.assignee === r.id && task.to ? task : undefined;
+      const homeBound = r.status === "rtb" || (v.mode.kind === "drive" && v.mode.leg.action === "home");
+      const atFsp = this.sim.atFsp(v);
+      let remM = 0, backM = 0, required: number;
+      if (delivering) {
+        remM = r.remainingM ?? 0;
+        backM = haversineM(this.sim.site(delivering.to!), this.sim.fsp) * ROAD_FACTOR;
+        required = ((remM + backM) / 1000) * UGV_ENERGY_PER_KM + RESERVE;
+      } else if (!atFsp && (r.energy < 0.2 || r.faults.includes("battery"))) {
+        required = Infinity; // idle away from home with a weak battery: bring it in
+      } else continue;
       if (r.energy >= required) continue;
-      const home = this.sim.roads.route(r.pos, this.sim.fsp, this.edgeFactor);
-      const homeM = home?.lengthM ?? haversineM(r.pos, this.sim.fsp) * ROAD_FACTOR;
-      const arriveHome = r.energy - (homeM / 1000) * UGV_ENERGY_PER_KM;
-      const reachDest = r.energy - (remM / 1000) * UGV_ENERGY_PER_KM;
+      const home = atFsp ? null : this.sim.roads.route(r.pos, this.sim.fsp, this.edgeFactor);
+      const homeM = atFsp ? 0 : home?.lengthM ?? haversineM(r.pos, this.sim.fsp) * ROAD_FACTOR;
+      const arriveHome = afterDrive(r.energy, homeM);
+      if (homeBound && arriveHome >= HOME_MARGIN) continue; // already on its way home and will make it
+      const canGoHome = arriveHome >= HOME_MARGIN;
+      const reachDest = afterDrive(r.energy, remM);
+      const why = r.faults.includes("battery") ? "battery fault" : "low battery";
+      const reasons = [
+        { label: "Battery", value: `${pct(r.energy)}${r.faults.includes("battery") ? " · cell failure" : ""}`, tone: "crit" as const },
+        ...(delivering ? [{ label: "Needed to finish + return", value: `${pct(required)} (${km(remM + backM)})`, tone: "crit" as const }] : []),
+        { label: "Distance home", value: `${km(homeM)} → ${canGoHome ? `arrives with ${pct(arriveHome)}` : "would run flat on the way"}`, tone: canGoHome ? "ok" as const : "crit" as const },
+      ];
+      const ifRejected = delivering
+        ? (reachDest > 0 ? `${r.id} reaches ${this.sim.siteName(delivering.to!)} with ~${pct(reachDest)} and is stranded there.` : `${r.id} runs flat on the way.`)
+        : `${r.id} stays where it is with ${pct(r.energy)}.`;
+      if (canGoHome) {
+        drafts.push({
+          key, kind: "rtb", vehicle: r.id, task: delivering?.id,
+          title: `${r.id} returns to the FSP`,
+          summary: delivering ? `Battery ${pct(r.energy)} is not enough to finish and come back.` : `Battery ${pct(r.energy)}: bring it home to recharge.`,
+          reasons,
+          alternatives: delivering ? [{ vehicle: `${r.id} continues`, value: reachDest > 0 ? `arrives with ${pct(reachDest)}` : "runs flat en route", note: `then cannot drive back ${km(backM)}`, feasible: false }] : [],
+          ifRejected, path: home?.path, etaS: home?.etaS,
+          run: () => this.sim.cmdRtb(r.id, why),
+          check: () => {
+            const x = this.sim.vehicle(r.id)!.report;
+            const m = this.sim.roads.route(x.pos, this.sim.fsp, this.edgeFactor)?.lengthM ?? haversineM(x.pos, this.sim.fsp) * ROAD_FACTOR;
+            return this.unusable(r.id) ?? (afterDrive(x.energy, m) < 0 ? "no longer has the energy to get home" : null);
+          },
+          alts: new Map(),
+        });
+      } else {
+        drafts.push({
+          key, kind: "recovery", vehicle: r.id, task: delivering?.id,
+          title: `${r.id} stops and calls the recovery crew`,
+          summary: `Too little battery to get home (${pct(r.energy)} for ${km(homeM)}): it stops safely and the recovery crew recharges it on site.`,
+          reasons,
+          alternatives: [{ vehicle: `${r.id} drives home`, value: "runs flat on the way", note: `needs ${pct((homeM / 1000) * UGV_ENERGY_PER_KM)}`, feasible: false }],
+          ifRejected,
+          run: () => this.sim.cmdRecovery(r.id),
+          check: () => { const x = this.sim.vehicle(r.id)!; return x.destroyed ? "destroyed" : x.recoveryAt !== undefined ? "recovery already requested" : null; },
+          alts: new Map(),
+        });
+      }
+      busy.add(r.id);
+      if (delivering) needs.push({ kind: "deliver", key: `task:${delivering.id}`, task: delivering, freedFrom: r.id });
+      energyIssues.push({ vehicle: r, task: delivering, draftIdx: drafts.length - 1, need: delivering ? needs.length - 1 : -1, homeM, arriveHome, remM, backM, required, canGoHome });
+    }
+
+    // ---- 1d. vehicles that are off (out of power, forced landing): only an external crew can help
+    const recoveries: { id: string; air: boolean; draftIdx: number }[] = [];
+    for (const v of this.sim.vehicles) {
+      if (!v.depleted || v.destroyed || v.recoveryAt !== undefined) continue;
+      const key = `recovery:${v.spec.id}`;
+      if (isHandled(key)) continue;
+      const air = isAir(v.spec.type), id = v.spec.id;
       drafts.push({
-        key, kind: "rtb", vehicle: r.id, task: task.id,
-        title: `${r.id} returns to the FSP`,
-        summary: `Battery ${pct(r.energy)} is not enough to finish and come back.`,
+        key, kind: "recovery", vehicle: id,
+        title: air ? `Recovery team retrieves ${id}` : `Recovery crew recharges ${id} on site`,
+        summary: air ? "Ground team collects the aircraft and brings it to the FSP for a new battery (~30 min)." : "A crew drives out with a charger and brings it back to 60% (~20 min).",
         reasons: [
-          { label: "Battery", value: `${pct(r.energy)}${r.faults.includes("battery") ? " · cell failure" : ""}`, tone: "crit" },
-          { label: "Needed to finish + return", value: `${pct(required)} (${km(remM + backM)})`, tone: "crit" },
-          { label: "Distance home", value: `${km(homeM)} → arrives with ${pct(Math.max(0, arriveHome))}`, tone: arriveHome > 0.02 ? "ok" : "warn" },
+          { label: "Battery", value: "0% · switched off", tone: "crit" },
+          { label: "Last known position", value: `${km(haversineM(v.report.pos, this.sim.fsp))} from the FSP`, tone: "warn" },
         ],
-        alternatives: [
-          { vehicle: `${r.id} continues`, value: reachDest > 0 ? `arrives with ${pct(reachDest)}` : "strands en route", note: `then cannot drive back ${km(backM)}`, feasible: false },
-        ],
-        ifRejected: reachDest > 0 ? `${r.id} reaches ${this.sim.siteName(task.to)} with ~${pct(reachDest)} and is stranded there.` : `${r.id} strands on the way.`,
-        path: home?.path, etaS: home?.etaS,
-        run: () => this.sim.cmdRtb(r.id, "battery fault"),
+        alternatives: [],
+        ifRejected: `${id} stays off and out of every plan.`,
+        run: () => this.sim.cmdRecovery(id),
+        check: () => { const x = this.sim.vehicle(id)!; return x.destroyed ? "destroyed" : !x.depleted ? "already back in service" : x.recoveryAt !== undefined ? "recovery already requested" : null; },
         alts: new Map(),
       });
-      busy.add(r.id);
-      needs.push({ kind: "deliver", key: `task:${task.id}`, task, freedFrom: r.id });
-      energyIssues.push({ vehicle: r, task, draftIdx: drafts.length - 1, need: needs.length - 1, homeM, arriveHome, remM, backM, required });
+      recoveries.push({ id, air, draftIdx: drafts.length - 1 });
     }
 
     // ---- 1b. units out of contact: they need a relay
@@ -171,19 +284,11 @@ export class Planner {
     }
 
     // Nothing new since the undecided proposals? Keep them as they are.
-    const keys = [...energyIssues.map((e) => `energy:${e.vehicle.id}`), ...needs.map((n) => n.key)];
+    const keys = [...energyIssues.map((e) => `energy:${e.vehicle.id}`), ...recoveries.map((x) => `recovery:${x.id}`), ...needs.map((n) => n.key)];
     if (!keys.some((k) => !pendingKeys.has(k))) {
       this.carry = [...this.carry, ...triggers.filter((x) => x !== "periodic check" && !x.includes("unassigned"))].slice(-6);
       return null;
     }
-    // Otherwise the new plan replaces them.
-    const superseded: string[] = [];
-    for (const p of this.proposals) {
-      let touched = false;
-      for (const c of p.changes) if (c.status === "pending") { c.status = "superseded"; touched = true; }
-      if (touched) superseded.push(p.label);
-    }
-    if (superseded.length) { this.version++; triggers = [...triggers, `replaces ${superseded.join(", ")}`]; }
 
     // ---- 2. options per need
     const options = needs.map((n) => (n.kind === "deliver" ? this.deliveryOptions(n.task, busy) : this.relayOptions(n.at, n.covers, busy)));
@@ -203,7 +308,7 @@ export class Planner {
       drafts.push({
         ...o.draft,
         alternatives: options[i].filter((x) => x !== o).map((x) => toAlt(x, o)),
-        key: need.key, run: o.run, edges: o.edges,
+        key: need.key, run: o.run, check: o.check ?? (() => this.stillAble(o.vehicle)), edges: o.edges,
         alts: new Map(feasibleAlts.map((x) => [x.vehicle, x.run])),
         covers: need.kind === "relay" ? need.covers : undefined,
       });
@@ -212,18 +317,41 @@ export class Planner {
 
     // energy problems (RTB + who takes the load)
     for (const e of energyIssues) {
-      const take = chosen[e.need];
-      const takeIdx = stepFor(e.need);
+      const take = e.need >= 0 ? chosen[e.need] : null;
+      const takeIdx = e.need >= 0 ? stepFor(e.need) : null;
       const idx = [e.draftIdx, ...(takeIdx !== null ? [takeIdx] : [])];
       const recon = take ? this.reconStep(needs[e.need] as Extract<Need, { kind: "deliver" }>, take, busy, drafts) : null;
       if (recon !== null) idx.push(recon);
-      const cargo = e.task.cargo;
+      const cargo = e.task?.cargo;
+      const low = `${e.vehicle.faults.includes("battery") ? "A battery cell failed" : "Its battery is too low"}: ${pct(e.vehicle.energy)} left`;
+      const first = e.canGoHome
+        ? `${e.vehicle.id} returns to the FSP now (${km(e.homeM)}, arrives with ${pct(e.arriveHome)}).`
+        : `${e.vehicle.id} stops where it is and the recovery crew recharges it on site (~20 min); it can't make the ${km(e.homeM)} home.`;
       issues.push({
         kind: "energy", key: `energy:${e.vehicle.id}`, draftIdx: idx,
-        problem: `${e.vehicle.id} can't finish delivering ${cargo?.kg} kg of ${cargo?.kind} to ${this.sim.siteName(e.task.to!)}.`,
-        cause: `${e.vehicle.faults.includes("battery") ? "A battery cell failed" : "Its battery is too low"}: ${pct(e.vehicle.energy)} left, but it needs ${pct(e.required)} to drive the last ${km(e.remM)} and come back ${km(e.backM)}.`,
-        solution: `${e.vehicle.id} returns to the FSP now (${km(e.homeM)}, arrives with ${pct(Math.max(0, e.arriveHome))}). `
-          + (take ? `${take.phrase}.` : `No other vehicle can take the ${cargo?.kind} right now; it waits in the queue and SHEPHERD re-plans when one frees up.`),
+        problem: e.task
+          ? `${e.vehicle.id} can't finish delivering ${cargo?.kg} kg of ${cargo?.kind} to ${this.sim.siteName(e.task.to!)}.`
+          : `${e.vehicle.id} is low on battery away from the FSP.`,
+        cause: e.task
+          ? `${low}, but it needs ${pct(e.required)} to drive the last ${km(e.remM)} and come back ${km(e.backM)}.`
+          : `${low}, ${km(e.homeM)} from home.`,
+        solution: first + (e.task
+          ? " " + (take ? `${take.phrase}.` : `No other vehicle can take the ${cargo?.kind} right now; it waits in the queue and SHEPHERD re-plans when one frees up.`)
+          : ""),
+      });
+    }
+
+    // vehicles that are off
+    for (const x of recoveries) {
+      issues.push({
+        kind: "recovery", key: `recovery:${x.id}`, draftIdx: [x.draftIdx],
+        problem: `${x.id} is out of power and switched off.`,
+        cause: x.air
+          ? "Its battery ran flat and it made a forced landing. It can't fly, talk or take part in any plan until it is recovered."
+          : "Its battery is at 0%. It can't drive, talk or take part in any plan until someone recharges it.",
+        solution: x.air
+          ? `Send the recovery team: they bring ${x.id} back to the FSP and swap its battery (~30 min).`
+          : `Send the recovery crew with a charger: ${x.id} is back in service at 60% in ~20 min.`,
       });
     }
 
@@ -268,7 +396,24 @@ export class Planner {
       }
     });
 
-    const causes = [...this.carry, ...triggers.filter((x) => x !== "periodic check" && !x.includes("unassigned"))];
+    // Park problems nobody can solve right now; they come back when a vehicle frees up.
+    for (const x of issues) if (!x.draftIdx.length) this.unsolved.set(x.key, `${this.sig(x.key)}#${fleet}`);
+    let causes = [...this.carry, ...triggers.filter((x) => x !== "periodic check" && !x.includes("unassigned"))];
+    // Same steps as what the operator is already looking at? Then keep that proposal: no churn.
+    const pendingNow = this.proposals.flatMap((p) => p.changes.filter((c) => c.status === "pending"));
+    const stepSig = (xs: { kind: string; vehicle: string; task?: string }[]) => xs.map((c) => `${c.kind}:${c.vehicle}:${c.task ?? ""}`).sort().join("|");
+    if (pendingNow.length && stepSig(pendingNow) === stepSig(drafts)) {
+      this.carry = causes.slice(-6);
+      return null;
+    }
+    // Otherwise the new plan replaces them.
+    const superseded: string[] = [];
+    for (const p of this.proposals) {
+      let touched = false;
+      for (const c of p.changes) if (c.status === "pending") { c.status = "superseded"; touched = true; }
+      if (touched) superseded.push(p.label);
+    }
+    if (superseded.length) { this.version++; causes = [...causes, `replaces ${superseded.join(", ")}`]; }
     if (!drafts.length) {
       this.carry = causes.slice(-6);
       return null;
@@ -284,9 +429,9 @@ export class Planner {
     const pid = `P${++this.seq}`;
     const changes: Change[] = drafts.map((d, i) => {
       const id = `${pid}-${i + 1}`;
-      const { key, run, alts, edges, covers, ...rest } = d;
-      this.actions.set(id, { run, issue: key, alts, edges, covers });
-      this.handled.add(key);
+      const { key, run, check, alts, edges, covers, ...rest } = d;
+      this.actions.set(id, { run, check, issue: key, alts, edges, covers });
+      this.markHandled(key);
       return { ...rest, id, status: "pending" };
     });
     const proposal: Proposal = {
@@ -294,11 +439,10 @@ export class Planner {
       label: `PLAN ${String.fromCharCode(66 + this.letter++)}`,
       createdT: this.sim.t,
       solveMs: Math.round((performance.now() - t0) * 10) / 10,
-      triggers: [...new Set(causes.length ? causes : triggers)],
+      triggers: [...new Set(causes.length ? causes : triggers.filter((x) => x !== "periodic check"))],
       issues: issues.filter((x) => x.draftIdx.length).map((x, i) => {
-        if (x.key) this.handled.add(x.key);
-        const { draftIdx, key, ...rest } = x;
-        void key;
+        this.markHandled(x.key);
+        const { draftIdx, ...rest } = x;
         return { ...rest, id: `${pid}-I${i + 1}`, changeIds: draftIdx.map((d) => changes[d].id) };
       }),
       changes,
@@ -336,7 +480,8 @@ export class Planner {
       if (!v.spec.capabilities.includes("cargo") || isAir(r.type)) continue;
       const own = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
       const no = (note: string, value = "—"): Option => ({ vehicle: r.id, feasible: false, cost: Infinity, value, note, run: () => {} });
-      if (!r.contact) { out.push(no("no radio contact")); continue; }
+      const off = this.unusable(r.id);
+      if (off) { out.push(no(off)); continue; }
       if (busy.has(r.id)) { out.push(no("already used in this plan")); continue; }
       if (this.excluded(r.id)) { out.push(no("you excluded it")); continue; }
       if (r.faults.includes("battery")) { out.push(no("battery fault")); continue; }
@@ -422,7 +567,8 @@ export class Planner {
       const r = v.report;
       if (!v.spec.capabilities.includes("relay") || !isAir(r.type)) continue;
       const no = (note: string, value = "—"): Option => ({ vehicle: r.id, feasible: false, cost: Infinity, value, note, run: () => {} });
-      if (!r.contact) { out.push(no("no radio contact")); continue; }
+      const off = this.unusable(r.id);
+      if (off) { out.push(no(off)); continue; }
       if (busy.has(r.id)) { out.push(no("already used in this plan")); continue; }
       if (this.excluded(r.id)) { out.push(no("you excluded it")); continue; }
       if (r.faults.includes("radio") || r.faults.includes("motor")) { out.push(no(r.faults.includes("radio") ? "radio failure" : "motor failure")); continue; }
@@ -431,6 +577,8 @@ export class Planner {
         continue;
       }
       const onRelay = v.mode.kind === "orbit" && v.mode.relay;
+      // Never pull a relay off the units it is keeping in contact: that just moves the problem.
+      if (onRelay || (v.mode.kind === "goto" && v.mode.label === "relay")) { out.push(no("already relaying for other units")); continue; }
       const own = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
       const transitM = haversineM(r.pos, at);
       const transitS = (transitM / 1000 / SPEED_KMH[r.type]) * 3600;
@@ -467,13 +615,13 @@ export class Planner {
   }
 
   /** P1/P2 delivery on a poorly scouted route: add a recon aircraft flying it ahead. */
-  private reconStep(need: Extract<Need, { kind: "deliver" }>, opt: Option, busy: Set<string>, drafts: (Draft & { key: string; run: () => void; alts: Map<string, () => void> })[]): number | null {
+  private reconStep(need: Extract<Need, { kind: "deliver" }>, opt: Option, busy: Set<string>, drafts: (Draft & { key: string; run: () => void; check: () => string | null; alts: Map<string, () => void> })[]): number | null {
     if (need.task.priority > 2 || !opt.path || (opt.scoutedFraction ?? 1) >= 0.6) return null;
     busy.add(opt.vehicle);
     let best: { r: VehicleState; transitS: number; own?: Task } | null = null;
     for (const v of this.sim.vehicles) {
       const r = v.report;
-      if (!v.spec.capabilities.includes("recon.eo_ir") || !r.contact || busy.has(r.id) || this.excluded(r.id) || r.faults.length) continue;
+      if (!v.spec.capabilities.includes("recon.eo_ir") || this.unusable(r.id) || busy.has(r.id) || this.excluded(r.id) || r.faults.length) continue;
       if (r.status === "rtb" || r.status === "down" || (r.status === "landed" && r.energy < 0.9) || (v.mode.kind === "orbit" && v.mode.relay)) continue;
       const own = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
       if (own && own.priority <= 2) continue;
@@ -498,6 +646,7 @@ export class Planner {
       ifRejected: `${opt.vehicle} drives a route nobody has checked recently.`,
       path, etaS: transitS,
       run: () => this.sim.cmdRecon(r.id, path, `Scout ahead of ${opt.vehicle}`),
+      check: () => this.stillAble(r.id),
       alts: new Map(),
     });
     return drafts.length - 1;
@@ -516,6 +665,14 @@ export class Planner {
     if (action === "approve") {
       const run = alternative ? a.alts.get(alternative) : a.run;
       if (!run) return;
+      const why = alternative ? this.unusable(alternative) : a.check();
+      if (why) {
+        this.sim.emit("SHEPHERD", "warn", "plan", `Not executed, plan out of date: ${c.title} (${alternative ?? c.vehicle} ${why}). Re-planning.`);
+        this.validate();
+        this.run([`${alternative ?? c.vehicle} ${why}`]);
+        this.version++;
+        return;
+      }
       run();
       c.status = "approved";
       if (alternative) { c.title = `${c.title} (changed by you to ${alternative})`; c.vehicle = alternative; }
@@ -539,7 +696,29 @@ export class Planner {
         if (replan) this.run([`your override on ${c.vehicle}`]);
       }
     }
+    // The operator has seen the problem in its current state: don't raise it again unless it changes.
+    if (this.handled.has(a.issue)) this.markHandled(a.issue);
     this.version++;
+  }
+
+  /**
+   * Drop undecided proposals whose steps can no longer be carried out (a vehicle ran flat,
+   * broke down, lost contact...). Their problems are re-planned from the current state.
+   */
+  private validate(): string[] {
+    const out: string[] = [];
+    for (const p of this.proposals) {
+      const pending = p.changes.filter((c) => c.status === "pending");
+      const bad = pending.map((c) => ({ c, why: this.actions.get(c.id)?.check() ?? null })).find((x) => x.why);
+      if (!bad) continue;
+      for (const c of pending) { c.status = "superseded"; const a = this.actions.get(c.id); if (a) this.handled.delete(a.issue); }
+      for (const i of p.issues) this.handled.delete(i.key);
+      const reason = `${bad.c.vehicle} ${bad.why}`;
+      this.sim.emit("SHEPHERD", "warn", "plan", `${p.label} is out of date (${reason}): re-planning`);
+      out.push(reason);
+      this.version++;
+    }
+    return out;
   }
 
   /** Approve or reject a whole solution. Overrides apply to its main delivery/relay step. */
@@ -549,7 +728,7 @@ export class Planner {
     if (!p || !issue) return;
     const steps = issue.changeIds.map((id) => p.changes.find((c) => c.id === id)!).filter((c) => c?.status === "pending");
     if (action === "approve") {
-      for (const c of [...steps].sort((a, b) => Number(b.kind === "rtb") - Number(a.kind === "rtb"))) this.decide(p.id, c.id, "approve");
+      for (const c of [...steps].sort((a, b) => Number(b.kind === "rtb" || b.kind === "recovery") - Number(a.kind === "rtb" || a.kind === "recovery"))) this.decide(p.id, c.id, "approve");
       return;
     }
     const main = override ? steps.find((c) => c.kind === "assign" || c.kind === "relay") ?? steps[0] : undefined;
