@@ -6,7 +6,7 @@ import { readiness } from "./military";
 
 const SPEEDS = [0, 1, 10, 30, 60];
 
-const TEAM = ["Cemre Dikali", "Vincenzo Junior Di Rosa", "Francesco Balassone"];
+const TEAM = ["Cemre Dekeli", "Vincenzo Junior Di Rosa", "Francesco Balassone"];
 
 /** Team badge; click to see the members. */
 function Team() {

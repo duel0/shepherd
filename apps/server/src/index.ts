@@ -10,6 +10,7 @@ import { Roads } from "./roads";
 import { Simulation } from "./sim";
 import { Dem } from "./dem";
 import { buildGraphics } from "./graphics";
+import { Planner } from "./planner";
 
 const PORT = Number(process.env.PORT ?? 8787);
 const TICK_HZ = 10;
@@ -24,6 +25,7 @@ const waterways = new Map<string, [number, number][]>(
 );
 const scenario = ScenarioSchema.parse(JSON.parse(readFileSync(`${dataDir}${scenarioFile}`, "utf8")));
 let sim = new Simulation(scenario, roads, dem, waterways);
+let planner = new Planner(sim);
 const graphics = buildGraphics(scenario, roads, `${dataDir}graphics/frontier.json`);
 
 const clients = new Set<WebSocket>();
@@ -40,7 +42,33 @@ const initMessage = (): ServerMessage => ({
   waterways: Object.fromEntries(waterways),
   events: sim.events.slice(-50),
   graphics,
+  plan: planner.state(),
 });
+
+/** Run the planner on whatever changed; broadcast plan/routes/events if anything moved. */
+let lastPlanCheck = 0;
+let sentPlan = "";
+let sentEvents = 0;
+function afterStep(force = false) {
+  if (sim.triggers.length) {
+    const triggers = sim.triggers;
+    sim.triggers = [];
+    planner.run(triggers);
+  } else if (sim.t - lastPlanCheck >= 20) {
+    planner.run(["periodic check"]);
+  }
+  if (sim.t - lastPlanCheck >= 20) lastPlanCheck = sim.t;
+  const version = `${sim.planVersion}:${planner.version}`;
+  if (force || version !== sentPlan) {
+    sentPlan = version;
+    broadcast({ type: "plan", plan: planner.state() });
+    broadcast({ type: "routes", routes: sim.routes() });
+  }
+  if (sim.events.length > sentEvents) {
+    broadcast({ type: "events", events: sim.events.slice(sentEvents) });
+    sentEvents = sim.events.length;
+  }
+}
 
 const app = Fastify({ logger: { level: "warn" } });
 await app.register(cors, { origin: true });
@@ -59,26 +87,40 @@ app.register(async (f) => {
       if (msg.type === "reset") {
         const speed = sim.speed;
         sim = new Simulation(scenario, roads, dem, waterways);
+        planner = new Planner(sim);
         sim.speed = speed;
         sentEvents = 0;
+        lastPlanCheck = 0;
         broadcast(initMessage());
+        sentEvents = sim.events.length;
       }
+      if (msg.type === "seek" && msg.t > sim.t) {
+        // Step in one-second increments so every scripted event and failsafe fires in order.
+        while (sim.t < msg.t) {
+          sim.seek(Math.min(msg.t, sim.t + 1));
+          if (sim.triggers.length) { const tr = sim.triggers; sim.triggers = []; planner.run(tr); lastPlanCheck = sim.t; }
+          else if (sim.t - lastPlanCheck >= 20) { planner.run(["periodic check"]); lastPlanCheck = sim.t; }
+        }
+        broadcast(initMessage());
+        sentEvents = sim.events.length;
+        afterStep(true);
+      }
+      if (msg.type === "decide") planner.decide(msg.proposalId, msg.changeId, msg.action, msg.override, msg.alternative);
+      if (msg.type === "approve-all") planner.approveAll(msg.proposalId);
+      if (msg.type === "remove-constraint") planner.removeConstraint(msg.id);
+      if (msg.type === "decide" || msg.type === "approve-all" || msg.type === "remove-constraint") afterStep(true);
     });
     socket.on("close", () => clients.delete(socket));
   });
 });
 
 let last = performance.now();
-let sentEvents = 0;
 setInterval(() => {
   const now = performance.now();
   sim.step((now - last) / 1000);
   last = now;
   broadcast({ type: "tick", t: sim.t, speed: sim.speed, vehicles: sim.snapshot() });
-  if (sim.events.length > sentEvents) {
-    broadcast({ type: "events", events: sim.events.slice(sentEvents) });
-    sentEvents = sim.events.length;
-  }
+  afterStep();
 }, 1000 / TICK_HZ);
 
 await app.listen({ port: PORT, host: "0.0.0.0" });

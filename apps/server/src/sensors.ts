@@ -69,6 +69,10 @@ export function updateSensors(s: VehicleState, prev: Prev, dt: number, t: number
 
   // GNSS (jamming will degrade this later).
   s.gnss = { fix: "3D", sats: 13 + Math.round(2 * noise(t * 0.05, k + 7)), hdop: round(0.8 + 0.1 * noise(t * 0.07, k + 8), 2) };
+  if (s.jammed) {
+    // Jamming: few satellites tracked, poor geometry, frequent 2D-only fixes.
+    s.gnss = { fix: noise(t * 0.2, k + 11) > 0.3 ? "NONE" : "2D", sats: 3 + Math.round(1.5 + 1.5 * noise(t * 0.3, k + 12)), hdop: round(5 + 3 * Math.abs(noise(t * 0.25, k + 13)), 1) };
+  }
 
   // Battery electrics from state of charge and load.
   const soc = s.energy;

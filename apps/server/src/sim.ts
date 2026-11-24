@@ -1,83 +1,132 @@
-// Simulation core: kinematics, energy, comms. Deterministic for a given scenario.
+// Simulation core: kinematics, energy, comms, tasks, commands, scripted events.
+// Deterministic for a given scenario. Ground truth lives in `Vehicle.state`; the operator
+// (and the planner) only ever see `Vehicle.report`, the last telemetry that got through.
 import {
   bearingDeg, destination, haversineM, isAir, lerp,
-  type LonLat, type RoutePath, type Scenario, type Severity, type SimEvent, type Site, type VehicleSpec, type VehicleState,
+  type LonLat, type RoutePath, type Scenario, type ScriptEvent, type Severity, type SimEvent, type Site,
+  type Task, type TaskSpec, type VehicleSpec, type VehicleState, type Zone,
 } from "@shepherd/shared";
 import type { Roads, Route } from "./roads";
 import type { Dem } from "./dem";
 import { CRUISE_MSL, updateSensors, type Prev } from "./sensors";
 
-/** Energy use. UGV: share of battery per km; UAVs: share per minute airborne. */
-const UGV_ENERGY_PER_KM = 0.02; // ≈ 50 km per charge
-/** USVs use the per-minute table too (electric drive, ≈4 h endurance). */
-const UAV_ENERGY_PER_MIN: Record<string, number> = { "uav.vtol": 1 / 90, "uav.multirotor": 1 / 60, "usv.surface": 1 / 240 };
-const UAV_SPEED_KMH: Record<string, number> = { "uav.vtol": 60, "uav.multirotor": 40, "usv.surface": 18 };
+/** Energy use. UGV: share of battery per km; others: share per minute under way. */
+export const UGV_ENERGY_PER_KM = 0.01; // ≈ 100 km per charge (hybrid tracked UGV)
+export const ENERGY_PER_MIN: Record<string, number> = { "uav.vtol": 1 / 90, "uav.multirotor": 1 / 90, "usv.surface": 1 / 240 };
+export const SPEED_KMH: Record<string, number> = { "uav.vtol": 60, "uav.multirotor": 40, "usv.surface": 18 };
 
-/** Radio ranges in metres (line of sight not modelled yet). */
-const RANGE_GROUND_M = 12_000; // UGV ↔ FSP or relay
-const RANGE_AIR_M = 30_000; // UAV/relay ↔ FSP
+/** Radio ranges in metres (line of sight not modelled). */
+export const RANGE_GROUND_M = 12_000; // UGV ↔ FSP
+export const RANGE_HOP_M = 18_000; // UGV ↔ relay aircraft
+export const RANGE_AIR_M = 30_000; // aircraft ↔ FSP
+/** Range multiplier inside an active jamming zone (ground receivers suffer most). */
+const JAM_GROUND = 0.22;
+const JAM_AIR = 0.85;
 
 /** Link quality below which telemetry no longer gets through; hysteresis to recover. */
-const LINK_LOST = 0.05;
+export const LINK_LOST = 0.05;
 const LINK_RESTORED = 0.12;
-/** Onboard failsafe: aircraft turn for home at "bingo" energy — what it takes to fly back
- *  plus a reserve — and never later than this hard floor. */
+/** Aircraft turn for home at bingo energy (distance home + reserve), never below this floor. */
 const UAV_RTB_AT = 0.15;
 const UAV_RTB_RESERVE = 0.05;
+const UNLOAD_S = 120;
+const LOAD_S = 60;
+
+/** Recon coverage grid (~650 m cells) and how long a pass counts as fresh. */
+const CELL_LON = 0.01, CELL_LAT = 0.006;
+export const SCOUT_FRESH_S = 30 * 60;
+
+type Leg = { to: LonLat; toName: string; action: "load" | "deliver" | "home" | null; edgeFactor?: (e: number) => number };
 
 type Mode =
-  | { kind: "drive"; to: string; route: Route; cum: number[]; progressM: number }
-  | { kind: "patrol"; a: LonLat; b: LonLat; names: [string, string]; toB: boolean }
-  | { kind: "orbit"; center: LonLat; radiusM: number; angle: number }
-  | { kind: "river"; name: string; path: LonLat[]; cum: number[]; progressM: number; forward: boolean }
-  | { kind: "rtb"; home: LonLat }
+  | { kind: "drive"; leg: Leg; route: Route; cum: number[]; progressM: number }
+  | { kind: "patrol"; a: LonLat; b: LonLat; toB: boolean }
+  | { kind: "waypoints"; pts: LonLat[]; i: number; dir: 1 | -1 }
+  | { kind: "orbit"; center: LonLat; radiusM: number; angle: number; relay: boolean }
+  | { kind: "river"; path: LonLat[]; cum: number[]; progressM: number; forward: boolean }
+  | { kind: "goto"; target: LonLat; then: "land" | Mode; label: string }
+  | { kind: "dwell"; untilT: number; action: "load" | "deliver" }
   | { kind: "hold" };
 
-interface Vehicle {
+export interface Vehicle {
   spec: VehicleSpec;
   /** ground truth */
   state: VehicleState;
   mode: Mode;
+  /** remaining legs after the current drive */
+  legs: Leg[];
   prev: Prev;
   /** what the FSP last received (frozen while out of contact) */
   report: VehicleState;
-  /** battery dead: no movement, no radio */
   depleted: boolean;
-  /** lost-link behaviour active */
   lostLink: boolean;
   lostAt: number;
-  /** thresholds already announced */
   announced: Set<string>;
 }
 
 export class Simulation {
-  /** seconds since scenario start */
   t = 0;
   speed = 1;
   readonly sites: Map<string, Site>;
-  private vehicles: Vehicle[] = [];
-  /** all events so far; the server broadcasts new ones after each step */
+  readonly vehicles: Vehicle[] = [];
+  readonly tasks = new Map<string, Task>();
+  readonly zones: Zone[];
   readonly events: SimEvent[] = [];
-  private fsp: LonLat;
+  /** reasons to re-run the planner, drained by the server after each step */
+  triggers: string[] = [];
+  /** bumps whenever tasks/zones change, so the server knows to re-send the plan */
+  planVersion = 0;
+  readonly fsp: LonLat;
+  private coverage = new Map<string, number>();
+  private fired = new Set<number>();
+  private scriptT: number[];
 
-  constructor(readonly scenario: Scenario, private roads: Roads, private dem: Dem, private waterways: Map<string, LonLat[]> = new Map()) {
+  constructor(readonly scenario: Scenario, readonly roads: Roads, private dem: Dem, private waterways: Map<string, LonLat[]> = new Map()) {
     this.sites = new Map(scenario.sites.map((s) => [s.id, s]));
     this.fsp = scenario.sites.find((x) => x.kind === "forward_support_point")!.pos;
-    this.vehicles = scenario.vehicles.map((spec) => this.spawn(spec));
+    this.zones = scenario.zones.map((z) => ({ ...z }));
+    this.scriptT = scenario.script.map((e) => this.clockToT(e.at));
+    for (const spec of scenario.vehicles) this.vehicles.push(this.spawn(spec));
     this.updateLinks();
     for (const v of this.vehicles) this.report(v);
   }
 
-  private emit(v: Vehicle, severity: Severity, code: SimEvent["code"], text: string) {
-    this.events.push({ id: this.events.length + 1, t: Math.round(this.t), vehicle: v.spec.id, severity, code, text });
+  // ------------------------------------------------------------------ helpers
+  /** "HH:MM" local clock → sim seconds since scenario start. */
+  clockToT(clock: string): number {
+    const start = new Date(this.scenario.start);
+    const [h, m, s = "0"] = clock.split(":");
+    const startLocal = Number(this.scenario.start.slice(11, 13)) * 3600 + Number(this.scenario.start.slice(14, 16)) * 60;
+    void start;
+    let t = Number(h) * 3600 + Number(m) * 60 + Number(s) - startLocal;
+    if (t < -12 * 3600) t += 24 * 3600;
+    return t;
   }
 
-  private site(id: string): LonLat {
+  site(id: string): LonLat {
     const s = this.sites.get(id);
     if (!s) throw new Error(`unknown site ${id}`);
     return s.pos;
   }
 
+  vehicle(id: string): Vehicle | undefined {
+    return this.vehicles.find((v) => v.spec.id === id);
+  }
+
+  emit(vehicle: string, severity: Severity, code: SimEvent["code"], text: string) {
+    this.events.push({ id: this.events.length + 1, t: Math.round(this.t), vehicle, severity, code, text });
+  }
+
+  private addTask(task: Task) {
+    this.tasks.set(task.id, task);
+    this.planVersion++;
+  }
+
+  atFsp(v: Vehicle): boolean {
+    return haversineM(v.state.pos, this.fsp) < 400;
+  }
+
+  // ------------------------------------------------------------------ spawn
   private spawn(spec: VehicleSpec): Vehicle {
     const ground = this.dem.elevation(spec.pos);
     const altMsl = CRUISE_MSL[spec.type] ?? ground;
@@ -87,171 +136,375 @@ export class Simulation {
       imu: { roll: 0, pitch: 0, yawRate: 0, ax: 0, ay: 0, az: 1 },
       gnss: { fix: "3D", sats: 14, hdop: 0.8 },
       power: { voltage: 0, current: 0, tempC: 20 },
-      rssi: -50, contact: true, lastContact: 0,
+      rssi: -50, contact: true, lastContact: 0, jammed: false, taskId: null, faults: [],
+    };
+    const v: Vehicle = {
+      spec, state, mode: { kind: "hold" }, legs: [], prev: { hdg: 0, spd: 0, altMsl },
+      report: state, depleted: false, lostLink: false, lostAt: 0, announced: new Set(),
     };
     const o = spec.order;
-    let mode: Mode = { kind: "hold" };
+    const id = spec.id;
     if (o.kind === "drive") {
-      const route = this.roads.route(spec.pos, this.site(o.to));
-      if (route) {
-        const cum = cumulative(route.path);
-        mode = { kind: "drive", to: o.to, route, cum, progressM: Math.min(o.startKm * 1000, cum.at(-1)!) };
-        state.order = `→ ${o.to}`;
+      const taskId = `T-${id}`;
+      if (spec.payload) {
+        this.addTask({
+          id: taskId, type: "deliver", label: `${cap(spec.payload.kind)} → ${o.to}`, priority: 3, status: "assigned",
+          assignee: id, cargo: spec.payload, from: "FSP", to: o.to, createdT: 0, completion: "Arrived at destination + 2 min unload",
+        });
+        state.taskId = taskId;
       }
+      this.startDrive(v, { to: this.site(o.to), toName: o.to, action: spec.payload ? "deliver" : null });
+      if (v.mode.kind === "drive") v.mode.progressM = Math.min(o.startKm * 1000, v.mode.cum.at(-1)!);
     } else if (o.kind === "patrol") {
-      mode = { kind: "patrol", a: this.site(o.between[0]), b: this.site(o.between[1]), names: o.between, toB: true };
+      v.mode = { kind: "patrol", a: this.site(o.between[0]), b: this.site(o.between[1]), toB: true };
       state.order = `recon ${o.between[0]}↔${o.between[1]}`;
+      this.addTask({
+        id: `T-${id}`, type: "recon", label: `Route recon ${o.between[0]}↔${o.between[1]}`, priority: 3, status: "assigned",
+        assignee: id, from: o.between[0], to: o.between[1], createdT: 0, completion: "Route re-scouted at least every 30 min (continuous)",
+      });
+      state.taskId = `T-${id}`;
     } else if (o.kind === "river") {
       const full = this.waterways.get(o.waterway);
       if (full) {
         const path = sliceByKm(full, o.fromKm, o.toKm);
-        mode = { kind: "river", name: o.waterway, path, cum: cumulative(path), progressM: 0, forward: true };
+        v.mode = { kind: "river", path, cum: cumulative(path), progressM: 0, forward: true };
         state.order = `river patrol ${o.waterway} km ${o.fromKm}–${o.toKm}`;
+        this.addTask({
+          id: `T-${id}`, type: "patrol", label: `River patrol ${o.waterway} km ${o.fromKm}–${o.toKm}`, priority: 3, status: "assigned",
+          assignee: id, createdT: 0, completion: "Both ends of the stretch visited each cycle (continuous)",
+        });
+        state.taskId = `T-${id}`;
       }
     } else if (o.kind === "orbit") {
-      mode = { kind: "orbit", center: o.at, radiusM: o.radiusM, angle: 0 };
+      v.mode = { kind: "orbit", center: o.at, radiusM: o.radiusM, angle: 0, relay: spec.capabilities.includes("relay") };
       state.order = "relay orbit";
+      this.addTask({
+        id: `T-${id}`, type: "relay", label: `Comms relay ${o.at[1].toFixed(2)}N ${o.at[0].toFixed(2)}E`, priority: 2, status: "assigned",
+        assignee: id, createdT: 0, completion: "Supported units keep a link while on station (continuous)",
+      });
+      state.taskId = `T-${id}`;
     }
-    const v: Vehicle = {
-      spec, state, mode, prev: { hdg: 0, spd: 0, altMsl },
-      report: state, depleted: false, lostLink: false, lostAt: 0, announced: new Set(),
-    };
     this.place(v, 0);
     v.prev.hdg = state.hdg;
     updateSensors(state, v.prev, 0, 0, this.dem);
     return v;
   }
 
-  /** Advance the world by dtReal seconds of wall-clock time. */
+  // ------------------------------------------------------------------ commands (used by the planner)
+  private startDrive(v: Vehicle, leg: Leg) {
+    const route = this.roads.route(v.state.pos, leg.to, leg.edgeFactor);
+    if (!route) { v.mode = { kind: "hold" }; return; }
+    v.mode = { kind: "drive", leg, route, cum: cumulative(route.path), progressM: 0 };
+    v.state.order = leg.action === "home" ? "RTB → FSP" : leg.action === "load" ? "→ FSP (load)" : `→ ${leg.toName}`;
+  }
+
+  /** UGV: return to the FSP. Aircraft: fly home and land. */
+  cmdRtb(id: string, reason: string) {
+    const v = this.vehicle(id)!;
+    v.legs = [];
+    if (isAir(v.spec.type)) {
+      v.mode = { kind: "goto", target: this.fsp, then: "land", label: "RTB" };
+      v.state.order = `RTB · ${reason}`;
+    } else {
+      this.startDrive(v, { to: this.fsp, toName: "FSP", action: "home" });
+      v.state.order = `RTB · ${reason}`;
+    }
+    this.unassign(id);
+    this.acknowledge(id);
+  }
+
+  /** Delivery: load at the FSP if needed, then drive to the destination. */
+  cmdDeliver(id: string, taskId: string, edgeFactor?: (e: number) => number) {
+    const v = this.vehicle(id)!;
+    const task = this.tasks.get(taskId)!;
+    // Taking over someone else's task: the previous carrier no longer owns it.
+    if (task.assignee && task.assignee !== id) {
+      const prev = this.vehicle(task.assignee);
+      if (prev && prev.state.taskId === task.id) prev.state.taskId = null;
+    }
+    this.unassign(id);
+    this.assign(task, id);
+    const dest: Leg = { to: this.site(task.to!), toName: task.to!, action: "deliver", edgeFactor };
+    const hasCargo = v.state.payload && task.cargo && v.state.payload.kind === task.cargo.kind;
+    if (hasCargo) { v.legs = []; this.startDrive(v, dest); return; }
+    if (this.atFsp(v)) {
+      v.mode = { kind: "dwell", untilT: this.t + LOAD_S, action: "load" };
+      v.legs = [dest];
+      v.state.order = `loading ${task.cargo?.kind ?? ""}`;
+    } else {
+      v.legs = [dest];
+      this.startDrive(v, { to: this.fsp, toName: "FSP", action: "load", edgeFactor });
+    }
+    this.acknowledge(id);
+  }
+
+  /** Aircraft: fly to a point and orbit as a radio relay. */
+  cmdRelay(id: string, at: LonLat, radiusM: number, taskLabel: string) {
+    const v = this.vehicle(id)!;
+    this.unassign(id);
+    const taskId = `T-RELAY-${id}-${Math.round(this.t)}`;
+    this.addTask({
+      id: taskId, type: "relay", label: taskLabel, priority: 2, status: "assigned", assignee: id, createdT: this.t,
+      completion: "Supported units keep a link while on station (continuous)",
+    });
+    v.state.taskId = taskId;
+    v.legs = [];
+    v.mode = { kind: "goto", target: at, then: { kind: "orbit", center: at, radiusM, angle: 0, relay: true }, label: "relay" };
+    v.state.order = "→ relay station";
+    this.acknowledge(id);
+  }
+
+  /** Aircraft: scout a route back and forth. */
+  cmdRecon(id: string, path: LonLat[], label: string) {
+    const v = this.vehicle(id)!;
+    this.unassign(id);
+    const taskId = `T-RECON-${id}-${Math.round(this.t)}`;
+    this.addTask({
+      id: taskId, type: "recon", label, priority: 2, status: "assigned", assignee: id, createdT: this.t,
+      completion: "Route re-scouted at least every 30 min (continuous)",
+    });
+    v.state.taskId = taskId;
+    v.legs = [];
+    const pts = thin(path, 800);
+    v.mode = { kind: "goto", target: pts[0], then: { kind: "waypoints", pts, i: 0, dir: 1 }, label: "recon" };
+    v.state.order = `→ ${label}`;
+    this.acknowledge(id);
+  }
+
+  /** The FSP knows what it just ordered: refresh the picture of a vehicle in contact. */
+  private acknowledge(id: string) {
+    const v = this.vehicle(id)!;
+    if (v.report.contact && !v.depleted) this.report(v);
+  }
+
+  private assign(task: Task, id: string) {
+    task.assignee = id;
+    task.status = "assigned";
+    this.vehicle(id)!.state.taskId = task.id;
+    this.planVersion++;
+  }
+
+  /** Release whatever the vehicle was doing: deliveries go back to pending, continuous tasks pause. */
+  private unassign(id: string) {
+    const v = this.vehicle(id)!;
+    const task = v.state.taskId ? this.tasks.get(v.state.taskId) : undefined;
+    if (task && task.status === "assigned" && task.assignee === id) {
+      task.status = "pending";
+      task.assignee = null;
+      this.triggers.push(`task ${task.id} unassigned`);
+    }
+    v.state.taskId = null;
+    this.planVersion++;
+  }
+
+  // ------------------------------------------------------------------ script
+  private runScript() {
+    this.scenario.script.forEach((e, i) => {
+      if (this.fired.has(i) || this.t < this.scriptT[i]) return;
+      this.fired.add(i);
+      this.fire(e);
+      this.planVersion++;
+    });
+  }
+
+  nextScriptT(): number | null {
+    const next = this.scriptT.map((t, i) => (this.fired.has(i) ? Infinity : t)).reduce((a, b) => Math.min(a, b), Infinity);
+    return Number.isFinite(next) ? next : null;
+  }
+
+  private fire(e: ScriptEvent) {
+    if (e.kind === "battery-fault") {
+      const v = this.vehicle(e.vehicle)!;
+      v.state.energy = e.energy;
+      v.state.faults = [...new Set([...v.state.faults, "battery" as const])];
+      v.announced.delete("e20");
+      this.emit(e.vehicle, "crit", "battery-fault", `${e.note}`);
+      this.triggers.push(`${e.vehicle} battery fault`);
+    } else if (e.kind === "jamming") {
+      const z = this.zones.find((x) => x.id === e.zone)!;
+      z.active = e.active;
+      this.emit("EW", e.active ? "crit" : "info", "jamming", e.active ? `${z.name}: GNSS and radio jamming detected` : `${z.name}: jamming ended`);
+      this.triggers.push(`jamming ${z.id}`);
+    } else if (e.kind === "new-task") {
+      this.addTask(fromSpec(e.task, this.t, this.clockToT(e.task.deadline ?? "23:59"), e.from));
+      this.emit(e.task.to, "crit", "new-task", `P${e.task.priority} request from ${e.from}: ${e.task.label} (${e.task.cargo.kg} kg) to ${e.task.to}, needed by ${e.task.deadline}`);
+      this.triggers.push(`new task ${e.task.id}`);
+    }
+  }
+
+  // ------------------------------------------------------------------ main loop
   step(dtReal: number): void {
     const dt = dtReal * this.speed;
     if (dt <= 0) return;
+    this.advance(dt);
+  }
+
+  /** Fast-forward to sim time `t` (for the demo's "next event" button). */
+  seek(t: number) {
+    while (this.t < t) this.advance(Math.min(1, t - this.t));
+  }
+
+  private advance(dt: number) {
     this.t += dt;
+    this.runScript();
     for (const v of this.vehicles) this.place(v, dt);
     this.updateLinks();
     for (const v of this.vehicles) {
       updateSensors(v.state, v.prev, dt, this.t, this.dem);
       this.consequences(v);
+      this.scout(v);
       if (!v.depleted && v.state.link >= LINK_LOST) this.report(v);
       else if (v.report.contact) v.report = { ...v.report, contact: false };
     }
   }
 
-  /** Telemetry reaches the FSP: refresh the operator's picture of this vehicle. */
   private report(v: Vehicle) {
     v.state.contact = true;
     v.state.lastContact = this.t;
-    v.report = { ...v.state, pos: [round6(v.state.pos[0]), round6(v.state.pos[1])], imu: { ...v.state.imu }, gnss: { ...v.state.gnss }, power: { ...v.state.power } };
+    v.report = {
+      ...v.state, pos: [round6(v.state.pos[0]), round6(v.state.pos[1])],
+      imu: { ...v.state.imu }, gnss: { ...v.state.gnss }, power: { ...v.state.power }, faults: [...v.state.faults],
+    };
   }
 
-  /** Energy needed to fly home from here plus reserve (fraction of battery). */
-  private bingo(s: VehicleState): number {
-    const minutes = (haversineM(s.pos, this.fsp) / 1000 / UAV_SPEED_KMH[s.type]) * 60;
-    return Math.max(UAV_RTB_AT, minutes * UAV_ENERGY_PER_MIN[s.type] + UAV_RTB_RESERVE);
+  bingo(s: VehicleState, from: LonLat = s.pos): number {
+    const minutes = (haversineM(from, this.fsp) / 1000 / SPEED_KMH[s.type]) * 60;
+    return Math.max(UAV_RTB_AT, minutes * ENERGY_PER_MIN[s.type] + UAV_RTB_RESERVE);
   }
 
-  /** Battery thresholds, onboard failsafes and lost-link behaviour. */
   private consequences(v: Vehicle) {
     const s = v.state;
     if (v.depleted) return;
     const air = isAir(s.type);
+    const id = v.spec.id;
     const once = (key: string, fn: () => void) => { if (!v.announced.has(key)) { v.announced.add(key); fn(); } };
 
-    // Battery.
-    if (s.energy <= 0.2) once("e20", () => this.emit(v, "warn", "battery-low", `Battery low · ${Math.round(s.energy * 100)}%`));
-    if (s.energy <= 0.1) once("e10", () => this.emit(v, "crit", "battery-critical", `Battery critical · ${Math.round(s.energy * 100)}%`));
-    const bingo = air ? this.bingo(s) : 0;
-    if (air && s.energy <= bingo && v.mode.kind !== "rtb" && s.status !== "landed") {
+    if (s.energy <= 0.2) once("e20", () => this.emit(id, "warn", "battery-low", `Battery low · ${Math.round(s.energy * 100)}%`));
+    if (s.energy <= 0.1) once("e10", () => this.emit(id, "crit", "battery-critical", `Battery critical · ${Math.round(s.energy * 100)}%`));
+    const goingHome = v.mode.kind === "goto" && v.mode.then === "land";
+    if (air && s.energy <= this.bingo(s) && !goingHome && s.status !== "landed") {
       once("rtb", () => {
-        this.emit(v, "warn", "failsafe-rtb", `Bingo energy: returning to base at ${Math.round(s.energy * 100)}% (${(haversineM(s.pos, this.fsp) / 1000).toFixed(1)} km out)`);
-        v.mode = { kind: "rtb", home: this.fsp };
+        this.emit(id, "warn", "failsafe-rtb", `Bingo energy: returning to base at ${Math.round(s.energy * 100)}% (${(haversineM(s.pos, this.fsp) / 1000).toFixed(1)} km out)`);
+        this.unassign(id);
+        v.mode = { kind: "goto", target: this.fsp, then: "land", label: "RTB" };
         s.order = "RTB · low battery";
+        this.triggers.push(`${id} bingo`);
       });
     }
     if (s.energy <= 0) {
       v.depleted = true;
       s.spd = 0;
       if (air) {
-        s.status = "down";
-        s.order = "forced landing";
-        s.altMsl = s.ground;
-        s.alt = 0;
-        this.emit(v, "crit", "forced-landing", "Battery depleted · forced landing");
+        s.status = "down"; s.order = "forced landing"; s.altMsl = s.ground; s.alt = 0;
+        this.emit(id, "crit", "forced-landing", "Battery depleted · forced landing");
       } else {
-        s.status = "stranded";
-        s.order = "stranded · battery depleted";
-        this.emit(v, "crit", "battery-depleted", "Battery depleted · vehicle stranded");
+        s.status = "stranded"; s.order = "stranded · battery depleted";
+        this.emit(id, "crit", "battery-depleted", "Battery depleted · vehicle stranded");
       }
-      // Last-gasp message gets out before the radio dies, then contact is lost.
       if (s.link >= LINK_LOST) this.report(v);
-      s.link = 0;
-      s.linkVia = null;
-      s.linkTo = null;
-      s.contact = false;
+      s.link = 0; s.linkVia = null; s.linkTo = null; s.contact = false;
       v.report = { ...v.report, contact: false };
+      this.unassign(id);
+      this.triggers.push(`${id} lost`);
       return;
     }
 
-    // Link.
     if (!v.lostLink && s.link < LINK_LOST) {
       v.lostLink = true;
       v.lostAt = this.t;
-      this.emit(v, "crit", "link-lost", air ? "Lost link · failsafe return to base" : "Lost link · holding position");
-      if (air) {
-        if (v.mode.kind !== "rtb") { v.mode = { kind: "rtb", home: this.fsp }; s.order = "RTB · lost link"; }
-      } else {
-        s.status = "lost-link";
-      }
+      this.emit(id, "crit", "link-lost", air ? "Lost link · failsafe return to base" : `Lost link${s.jammed ? " (jamming)" : ""} · holding position`);
+      if (air && !goingHome) {
+        this.unassign(id);
+        v.mode = { kind: "goto", target: this.fsp, then: "land", label: "RTB" };
+        s.order = "RTB · lost link";
+      } else if (!air) s.status = "lost-link";
       v.report = { ...v.report, contact: false };
+      this.triggers.push(`${id} lost link`);
     } else if (v.lostLink && s.link >= LINK_RESTORED) {
       v.lostLink = false;
-      this.emit(v, "info", "link-restored", `Link restored after ${Math.round(this.t - v.lostAt)} s`);
+      this.emit(id, "info", "link-restored", `Link restored after ${Math.round(this.t - v.lostAt)} s${s.linkVia && s.linkVia !== "FSP" ? ` via ${s.linkVia}` : ""}`);
+      this.planVersion++;
     }
   }
 
+  // ------------------------------------------------------------------ movement
   private place(v: Vehicle, dt: number): void {
     const s = v.state, m = v.mode;
     if (s.status === "lost" || v.depleted) { s.spd = 0; return; }
-    if (v.lostLink && !isAir(s.type)) { s.spd = 0; s.status = "lost-link"; return; } // hold position
-    if (s.status === "landed") { s.spd = 0; return; }
+    if (v.lostLink && !isAir(s.type)) { s.spd = 0; s.status = "lost-link"; return; }
+    if (s.status === "landed" && m.kind === "hold") { s.spd = 0; return; }
+    const kmh = SPEED_KMH[s.type];
     if (m.kind === "drive") {
       const { route, cum } = m;
       const total = cum.at(-1)!;
       const i0 = segmentAt(cum, m.progressM);
-      const kmh = route.segSpeed[i0];
       const before = m.progressM;
-      m.progressM = Math.min(total, m.progressM + (kmh / 3.6) * dt);
+      m.progressM = Math.min(total, m.progressM + (route.segSpeed[i0] / 3.6) * dt);
       s.energy = Math.max(0, s.energy - ((m.progressM - before) / 1000) * UGV_ENERGY_PER_KM);
       const i = segmentAt(cum, m.progressM);
       const a = route.path[i], b = route.path[i + 1] ?? a;
-      const segLen = cum[i + 1] - cum[i] || 1;
-      s.pos = lerp(a, b, (m.progressM - cum[i]) / segLen);
+      s.pos = lerp(a, b, (m.progressM - cum[i]) / (cum[i + 1] - cum[i] || 1));
       if (a !== b) s.hdg = bearingDeg(a, b);
       const done = m.progressM >= total;
       s.spd = done ? 0 : route.segSpeed[i];
-      s.remainingM = Math.round(total - m.progressM);
+      // distance/ETA to the final destination across remaining legs
+      let rem = total - m.progressM;
       let eta = (cum[i + 1] - m.progressM) / (route.segSpeed[i] / 3.6);
       for (let k = i + 1; k < route.segSpeed.length; k++) eta += (cum[k + 1] - cum[k]) / (route.segSpeed[k] / 3.6);
-      s.etaS = done ? 0 : Math.round(eta);
-      const wasMoving = s.status === "moving";
-      s.status = done ? "arrived" : "moving";
-      if (done) {
-        s.order = `at ${m.to}`;
-        if (wasMoving) this.emit(v, "info", "arrived", `Arrived at ${m.to}`);
+      for (const l of v.legs) { const d = haversineM(m.leg.to, l.to) * 1.3; rem += d; eta += d / (15 / 3.6) + LOAD_S; }
+      s.remainingM = Math.round(rem);
+      s.etaS = Math.round(eta);
+      s.status = done ? "arrived" : m.leg.action === "home" ? "rtb" : "moving";
+      if (done) this.arrive(v, m.leg);
+    } else if (m.kind === "dwell") {
+      s.spd = 0;
+      s.status = "holding";
+      if (this.t >= m.untilT) {
+        if (m.action === "load") {
+          const task = s.taskId ? this.tasks.get(s.taskId) : undefined;
+          if (task?.cargo) s.payload = { ...task.cargo };
+          this.emit(v.spec.id, "info", "task", `Loaded ${task?.cargo?.kind ?? "cargo"} (${task?.cargo?.kg ?? 0} kg)`);
+        } else {
+          this.completeDelivery(v);
+        }
+        const next = v.legs.shift();
+        if (next) this.startDrive(v, next); else v.mode = { kind: "hold" };
       }
-    } else if (m.kind === "patrol") {
-      const target = m.toB ? m.b : m.a;
-      const kmh = UAV_SPEED_KMH[s.type];
+    } else if (m.kind === "patrol" || m.kind === "goto") {
+      const target = m.kind === "patrol" ? (m.toB ? m.b : m.a) : m.target;
       const d = haversineM(s.pos, target);
-      const step = (kmh / 3.6) * dt;
+      const stepM = (kmh / 3.6) * dt;
       s.hdg = bearingDeg(s.pos, target);
-      s.pos = step >= d ? target : destination(s.pos, s.hdg, step);
-      if (step >= d) m.toB = !m.toB;
+      s.pos = stepM >= d ? target : destination(s.pos, s.hdg, stepM);
+      s.spd = kmh;
+      s.status = m.kind === "goto" && m.then === "land" ? "rtb" : "moving";
+      this.drain(s, dt);
+      if (stepM >= d) {
+        if (m.kind === "patrol") m.toB = !m.toB;
+        else if (m.then === "land") {
+          s.status = "landed"; s.spd = 0; s.order = "landed at FSP";
+          v.mode = { kind: "hold" };
+          this.emit(v.spec.id, "info", "landed", "Landed at FSP");
+          this.planVersion++;
+        } else {
+          v.mode = m.then;
+          s.order = m.label === "relay" ? "relay orbit" : m.label === "recon" ? s.order.replace("→ ", "") : s.order;
+        }
+      }
+    } else if (m.kind === "waypoints") {
+      const target = m.pts[m.i];
+      const d = haversineM(s.pos, target);
+      const stepM = (kmh / 3.6) * dt;
+      s.hdg = bearingDeg(s.pos, target);
+      s.pos = stepM >= d ? target : destination(s.pos, s.hdg, stepM);
       s.spd = kmh;
       s.status = "moving";
-      this.drainAir(s, dt);
+      this.drain(s, dt);
+      if (stepM >= d) {
+        if (m.i + m.dir < 0 || m.i + m.dir >= m.pts.length) m.dir = m.dir === 1 ? -1 : 1;
+        m.i += m.dir;
+      }
     } else if (m.kind === "river") {
-      const kmh = UAV_SPEED_KMH[s.type];
       const total = m.cum.at(-1)!;
       m.progressM += (m.forward ? 1 : -1) * (kmh / 3.6) * dt;
       if (m.progressM >= total) { m.progressM = total; m.forward = false; }
@@ -262,57 +515,87 @@ export class Simulation {
       s.hdg = m.forward ? bearingDeg(a, b) : bearingDeg(b, a);
       s.spd = kmh;
       s.status = "moving";
-      this.drainAir(s, dt);
-    } else if (m.kind === "rtb") {
-      const kmh = UAV_SPEED_KMH[s.type];
-      const d = haversineM(s.pos, m.home);
-      const step = (kmh / 3.6) * dt;
-      s.hdg = bearingDeg(s.pos, m.home);
-      s.pos = step >= d ? m.home : destination(s.pos, s.hdg, step);
-      s.spd = kmh;
-      s.status = "rtb";
-      this.drainAir(s, dt);
-      if (step >= d) {
-        s.status = "landed";
-        s.spd = 0;
-        s.order = "landed at FSP";
-        v.mode = { kind: "hold" };
-        this.emit(v, "info", "landed", "Landed at FSP");
-      }
+      this.drain(s, dt);
     } else if (m.kind === "orbit") {
-      const kmh = UAV_SPEED_KMH[s.type];
-      m.angle = (m.angle + ((kmh / 3.6) * dt / m.radiusM) * (180 / Math.PI)) % 360;
+      m.angle = (m.angle + (((kmh / 3.6) * dt) / m.radiusM) * (180 / Math.PI)) % 360;
       s.pos = destination(m.center, m.angle, m.radiusM);
       s.hdg = (m.angle + 90) % 360;
       s.spd = kmh;
       s.status = "orbiting";
-      this.drainAir(s, dt);
+      this.drain(s, dt);
     } else {
       s.spd = 0;
-      s.status = "holding";
+      if (s.status !== "landed") s.status = isAir(s.type) ? "holding" : s.status === "arrived" ? "arrived" : "holding";
     }
   }
 
-  private drainAir(s: VehicleState, dt: number) {
-    s.energy = Math.max(0, s.energy - (dt / 60) * UAV_ENERGY_PER_MIN[s.type]);
+  private arrive(v: Vehicle, leg: Leg) {
+    const s = v.state;
+    if (leg.action === "load") {
+      v.mode = { kind: "dwell", untilT: this.t + LOAD_S, action: "load" };
+      s.order = "loading at FSP";
+    } else if (leg.action === "deliver") {
+      v.mode = { kind: "dwell", untilT: this.t + UNLOAD_S, action: "deliver" };
+      s.order = `unloading at ${leg.toName}`;
+      this.emit(v.spec.id, "info", "arrived", `Arrived at ${leg.toName} · unloading`);
+    } else if (leg.action === "home") {
+      v.mode = { kind: "hold" };
+      s.order = "at FSP";
+      this.emit(v.spec.id, "info", "arrived", "Back at FSP");
+      this.planVersion++;
+    } else {
+      v.mode = { kind: "hold" };
+      s.order = `at ${leg.toName}`;
+    }
   }
 
-  /** Link quality to the FSP: direct, or through the best relay-capable aircraft. */
+  private completeDelivery(v: Vehicle) {
+    const task = v.state.taskId ? this.tasks.get(v.state.taskId) : undefined;
+    if (task) {
+      task.status = "done";
+      task.doneT = this.t;
+      const late = task.deadline !== undefined && this.t > task.deadline;
+      this.emit(v.spec.id, late ? "warn" : "info", "delivered", `Delivered ${task.cargo?.kind ?? "cargo"} to ${task.to}${late ? " · LATE" : ""}`);
+    }
+    v.state.payload = undefined;
+    v.state.taskId = null;
+    v.state.order = `at ${task?.to ?? "site"} · empty`;
+    this.planVersion++;
+  }
+
+  private drain(s: VehicleState, dt: number) {
+    s.energy = Math.max(0, s.energy - (dt / 60) * ENERGY_PER_MIN[s.type]);
+  }
+
+  // ------------------------------------------------------------------ comms & EW
+  jamFactor(pos: LonLat, air: boolean): number {
+    for (const z of this.zones) {
+      if (z.active && z.effects.includes("radio") && haversineM(pos, z.center) <= z.radiusM) return air ? JAM_AIR : JAM_GROUND;
+    }
+    return 1;
+  }
+
+  /** Vehicles currently relaying (relay-capable aircraft on a relay orbit). */
+  relays(): Vehicle[] {
+    return this.vehicles.filter((v) => v.mode.kind === "orbit" && v.mode.relay && !v.depleted && isAir(v.spec.type));
+  }
+
   private updateLinks(): void {
-    const fsp = this.scenario.sites.find((x) => x.kind === "forward_support_point")!.pos;
     const q = (d: number, range: number) => Math.max(0, Math.min(1, 1 - (d / range) ** 2));
-    const relays = this.vehicles.filter((v) => v.spec.type === "uav.multirotor" && !v.depleted && v.state.status !== "landed" && v.state.status !== "lost");
-    for (const v of this.relaysFirst()) {
+    const relays = this.relays();
+    const order = [...this.vehicles].sort((a, b) => Number(isAir(b.spec.type)) - Number(isAir(a.spec.type)));
+    for (const v of order) {
       const s = v.state;
-      if (v.depleted) continue; // radio is off
+      if (v.depleted) continue;
       const air = isAir(s.type);
-      const direct = q(haversineM(s.pos, fsp), air ? RANGE_AIR_M : RANGE_GROUND_M);
-      let best = direct;
+      const jam = this.jamFactor(s.pos, air);
+      s.jammed = jam < 1;
+      let best = q(haversineM(s.pos, this.fsp), (air ? RANGE_AIR_M : RANGE_GROUND_M) * jam);
       let via: string | null = "FSP";
-      let to: LonLat | null = fsp;
+      let to: LonLat | null = this.fsp;
       if (!air) {
         for (const r of relays) {
-          const hop = Math.min(r.state.link, q(haversineM(s.pos, r.state.pos), RANGE_GROUND_M * 1.5));
+          const hop = Math.min(r.state.link, q(haversineM(s.pos, r.state.pos), RANGE_HOP_M * jam));
           if (hop > best) { best = hop; via = r.spec.id; to = r.state.pos; }
         }
       }
@@ -323,37 +606,79 @@ export class Simulation {
     }
   }
 
-  private relaysFirst(): Vehicle[] {
-    return [...this.vehicles].sort((a, b) => Number(b.spec.type !== "ugv.tracked") - Number(a.spec.type !== "ugv.tracked"));
+  // ------------------------------------------------------------------ recon coverage
+  private cellKey(p: LonLat) { return `${Math.floor(p[0] / CELL_LON)},${Math.floor(p[1] / CELL_LAT)}`; }
+
+  private scout(v: Vehicle) {
+    if (!v.spec.capabilities.includes("recon.eo_ir") || !isAir(v.spec.type) || v.depleted || v.state.status === "landed") return;
+    const i = Math.floor(v.state.pos[0] / CELL_LON), j = Math.floor(v.state.pos[1] / CELL_LAT);
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) this.coverage.set(`${i + di},${j + dj}`, this.t);
   }
 
-  /** The operator's picture: live telemetry, or the last report for vehicles out of contact. */
+  /** Last time a recon aircraft saw this point (sim s), or -Infinity. */
+  lastSeen(p: LonLat): number {
+    return this.coverage.get(this.cellKey(p)) ?? -Infinity;
+  }
+
+  /** Share of a path scouted within the freshness window, and the mean age of those passes. */
+  scouted(path: LonLat[]): { fraction: number; ageS: number } {
+    const pts = thin(path, 300);
+    let ok = 0, age = 0;
+    for (const p of pts) {
+      const seen = this.lastSeen(p);
+      if (this.t - seen <= SCOUT_FRESH_S) { ok++; age += this.t - seen; }
+    }
+    return { fraction: pts.length ? ok / pts.length : 0, ageS: ok ? age / ok : Infinity };
+  }
+
+  // ------------------------------------------------------------------ outputs
   snapshot(): VehicleState[] {
     return this.vehicles.map((v) => v.report);
   }
 
-  private routeElev = new WeakMap<Route, RoutePath>();
+  private routeElev = new WeakMap<object, RoutePath>();
+  private elevated(key: object, path: LonLat[]): RoutePath {
+    let p = this.routeElev.get(key);
+    if (!p) {
+      p = path.map(([lon, lat]) => [lon, lat, Math.round(this.dem.elevation([lon, lat]) * 10) / 10] as [number, number, number]);
+      this.routeElev.set(key, p);
+    }
+    return p;
+  }
+
   routes(): Record<string, RoutePath> {
     const out: Record<string, RoutePath> = {};
     for (const v of this.vehicles) {
-      if (v.mode.kind === "river") {
-        out[v.spec.id] = v.mode.path.map(([lon, lat]) => [lon, lat, Math.round(this.dem.elevation([lon, lat]) * 10) / 10]);
-        continue;
-      }
-      if (v.mode.kind !== "drive") continue;
-      const r = v.mode.route;
-      let p = this.routeElev.get(r);
-      if (!p) {
-        p = r.path.map(([lon, lat]) => [lon, lat, Math.round(this.dem.elevation([lon, lat]) * 10) / 10] as [number, number, number]);
-        this.routeElev.set(r, p);
-      }
-      out[v.spec.id] = p;
+      if (v.mode.kind === "river") out[v.spec.id] = this.elevated(v.mode.path, v.mode.path);
+      else if (v.mode.kind === "drive") out[v.spec.id] = this.elevated(v.mode.route, v.mode.route.path);
     }
     return out;
   }
 }
 
-/** Sub-path of a polyline between two distances (km) from its start. */
+function fromSpec(spec: TaskSpec, t: number, deadline: number, requester: string): Task {
+  return {
+    id: spec.id, type: "deliver", label: spec.label, priority: spec.priority, status: "pending", assignee: null,
+    cargo: spec.cargo, from: spec.from, to: spec.to, deadline, createdT: t, requester,
+    completion: "Arrived at destination + 2 min unload",
+  };
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Points along a polyline at roughly `stepM` spacing (always keeps the ends). */
+export function thin(path: LonLat[], stepM: number): LonLat[] {
+  if (path.length < 2) return path;
+  const out: LonLat[] = [path[0]];
+  let acc = 0;
+  for (let i = 1; i < path.length; i++) {
+    acc += haversineM(path[i - 1], path[i]);
+    if (acc >= stepM) { out.push(path[i]); acc = 0; }
+  }
+  if (out.at(-1) !== path.at(-1)) out.push(path.at(-1)!);
+  return out;
+}
+
 function sliceByKm(path: LonLat[], fromKm: number, toKm: number): LonLat[] {
   const cum = cumulative(path);
   const a = fromKm * 1000, b = toKm * 1000;
@@ -368,7 +693,6 @@ function cumulative(path: LonLat[]): number[] {
   return c;
 }
 
-/** Index i such that cum[i] <= x < cum[i+1] (binary search). */
 function segmentAt(cum: number[], x: number): number {
   let lo = 0, hi = cum.length - 2;
   if (x >= cum[hi]) return Math.max(0, hi);

@@ -50,6 +50,40 @@ export const GraphicsSchema = z.object({
   checkpointEveryKm: z.number().default(6),
 });
 
+/** "HH:MM" local scenario clock */
+const clock = z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/);
+
+export const TaskSpecSchema = z.object({
+  id: z.string(),
+  type: z.literal("deliver"),
+  label: z.string(),
+  cargo: z.object({ kind: z.string(), kg: z.number() }),
+  from: z.string(),
+  to: z.string(),
+  /** 1 = life-saving … 4 = routine */
+  priority: z.number().int().min(1).max(4),
+  deadline: clock.optional(),
+});
+export type TaskSpec = z.infer<typeof TaskSpecSchema>;
+
+export const ZoneSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.literal("jamming"),
+  center: lonLat,
+  radiusM: z.number(),
+  effects: z.array(z.enum(["gnss", "radio"])),
+  active: z.boolean().default(false),
+});
+export type ZoneSpec = z.infer<typeof ZoneSchema>;
+
+export const ScriptEventSchema = z.discriminatedUnion("kind", [
+  z.object({ at: clock, kind: z.literal("battery-fault"), vehicle: z.string(), energy: z.number(), note: z.string() }),
+  z.object({ at: clock, kind: z.literal("jamming"), zone: z.string(), active: z.boolean() }),
+  z.object({ at: clock, kind: z.literal("new-task"), task: TaskSpecSchema, from: z.string() }),
+]);
+export type ScriptEvent = z.infer<typeof ScriptEventSchema>;
+
 export const ScenarioSchema = z.object({
   schema: z.literal("shepherd.scenario/v1"),
   id: z.string(),
@@ -60,6 +94,8 @@ export const ScenarioSchema = z.object({
   sites: z.array(SiteSchema),
   vehicles: z.array(VehicleSpecSchema),
   graphics: GraphicsSchema.optional(),
+  zones: z.array(ZoneSchema).default([]),
+  script: z.array(ScriptEventSchema).default([]),
 });
 export type Scenario = z.infer<typeof ScenarioSchema>;
 
@@ -118,6 +154,91 @@ export interface VehicleState {
   contact: boolean;
   /** sim time (s) of the last telemetry received */
   lastContact: number;
+  /** inside an active jamming zone */
+  jammed: boolean;
+  /** task currently assigned */
+  taskId: string | null;
+  /** subsystems with an injected fault (shown red on the twin) */
+  faults: ("battery" | "radio" | "motor" | "sensor")[];
+}
+
+// ---------------------------------------------------------------- tasks & planning
+export type TaskType = "deliver" | "recon" | "relay" | "patrol";
+export type TaskStatus = "pending" | "assigned" | "done" | "failed";
+
+export interface Task {
+  id: string;
+  type: TaskType;
+  label: string;
+  priority: number;
+  status: TaskStatus;
+  assignee: string | null;
+  cargo?: { kind: string; kg: number };
+  /** site ids */
+  from?: string;
+  to?: string;
+  /** deadline, sim seconds */
+  deadline?: number;
+  createdT: number;
+  doneT?: number;
+  /** how the task is judged complete */
+  completion: string;
+  /** who asked for it */
+  requester?: string;
+}
+
+export interface Zone extends ZoneSpec {}
+
+export interface Reason { label: string; value: string; tone?: "ok" | "warn" | "crit" }
+export interface Alternative { vehicle: string; value: string; note: string; feasible: boolean }
+
+export type ChangeKind = "rtb" | "assign" | "relay" | "recon";
+export type ChangeStatus = "pending" | "approved" | "rejected" | "overridden" | "superseded";
+
+export interface Change {
+  id: string;
+  kind: ChangeKind;
+  vehicle: string;
+  task?: string;
+  title: string;
+  summary: string;
+  reasons: Reason[];
+  alternatives: Alternative[];
+  /** what happens if the operator rejects it */
+  ifRejected: string;
+  /** ghost geometry */
+  path?: LonLat[];
+  at?: LonLat;
+  radiusM?: number;
+  etaS?: number;
+  status: ChangeStatus;
+}
+
+export interface Proposal {
+  id: string;
+  label: string;
+  createdT: number;
+  solveMs: number;
+  triggers: string[];
+  changes: Change[];
+}
+
+export interface Constraint {
+  id: string;
+  kind: "avoid-route" | "exclude-vehicle";
+  label: string;
+  createdT: number;
+  path?: LonLat[];
+  vehicle?: string;
+}
+
+export interface PlanState {
+  tasks: Task[];
+  proposals: Proposal[];
+  constraints: Constraint[];
+  zones: Zone[];
+  /** sim seconds of the next scripted event, for the demo "next event" button */
+  nextScriptT: number | null;
 }
 
 export type Severity = "info" | "warn" | "crit";
@@ -127,7 +248,10 @@ export interface SimEvent {
   t: number;
   vehicle: string;
   severity: Severity;
-  code: "battery-low" | "battery-critical" | "failsafe-rtb" | "battery-depleted" | "forced-landing" | "link-lost" | "link-restored" | "landed" | "arrived";
+  code:
+    | "battery-low" | "battery-critical" | "failsafe-rtb" | "battery-depleted" | "forced-landing"
+    | "link-lost" | "link-restored" | "landed" | "arrived"
+    | "battery-fault" | "jamming" | "new-task" | "plan" | "decision" | "delivered" | "task";
   text: string;
 }
 
@@ -154,9 +278,27 @@ export type ServerMessage =
       /** recent events, oldest first */
       events: SimEvent[];
       graphics: TacticalGraphics;
+      plan: PlanState;
     }
+  | { type: "plan"; plan: PlanState }
   | { type: "tick"; t: number; speed: number; vehicles: VehicleState[] }
   | { type: "events"; events: SimEvent[] }
   | { type: "routes"; routes: Record<string, RoutePath> };
 
-export type ClientMessage = { type: "setSpeed"; speed: number } | { type: "reset" };
+export type ClientMessage =
+  | { type: "setSpeed"; speed: number }
+  | { type: "reset" }
+  /** jump the simulation forward to sim time t (seconds) */
+  | { type: "seek"; t: number }
+  | {
+      type: "decide";
+      proposalId: string;
+      changeId: string;
+      action: "approve" | "reject";
+      /** reject with a reason the planner must respect from now on */
+      override?: "avoid-route" | "exclude-vehicle";
+      /** approve, but with this alternative vehicle instead ("modify") */
+      alternative?: string;
+    }
+  | { type: "approve-all"; proposalId: string }
+  | { type: "remove-constraint"; id: string };

@@ -70,8 +70,16 @@ export class Roads {
     return best;
   }
 
-  /** Fastest route between two points (snapped to the nearest road nodes). */
-  route(from: LonLat, to: LonLat): Route | null {
+  /** Midpoint of an edge (for coverage / constraint lookups). */
+  edgeMid(edge: number): LonLat {
+    const [a, b] = this.g.edges[edge];
+    const na = this.g.nodes[a], nb = this.g.nodes[b];
+    return [(na[0] + nb[0]) / 2, (na[1] + nb[1]) / 2];
+  }
+
+  /** Fastest route between two points (snapped to the nearest road nodes).
+   *  `edgeFactor` multiplies an edge's travel time: >1 to avoid it, Infinity to forbid it. */
+  route(from: LonLat, to: LonLat, edgeFactor?: (edge: number) => number): Route & { edges: number[] } | null {
     const s = this.nearestNode(from), t = this.nearestNode(to);
     const goal = this.g.nodes[t];
     const vmax = 20 / 3.6; // m/s, admissible heuristic
@@ -90,7 +98,9 @@ export class Roads {
       const gc = gScore.get(cur)!;
       for (const a of this.adj[cur]) {
         const [, , len] = this.g.edges[a.edge];
-        const ng = gc + len / (this.speed(a.edge) / 3.6);
+        const factor = edgeFactor ? edgeFactor(a.edge) : 1;
+        if (!Number.isFinite(factor)) continue;
+        const ng = gc + (len / (this.speed(a.edge) / 3.6)) * factor;
         if (ng < (gScore.get(a.to) ?? Infinity)) {
           gScore.set(a.to, ng);
           came.set(a.to, { to: cur, edge: a.edge, reverse: a.reverse });
@@ -126,7 +136,7 @@ export class Roads {
       lengthM += d;
       etaS += d / (segSpeed[i - 1] / 3.6);
     }
-    return { path, segSpeed, lengthM, etaS };
+    return { path, segSpeed, lengthM, etaS, edges: steps.map((s) => s.edge) };
   }
 }
 
