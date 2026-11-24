@@ -31,7 +31,7 @@ Mission completion, replanning speed, resource efficiency, human-control design,
 
 ## Getting started (SHEPHERD)
 
-Requires Node 22+. See [SPEC.md](SPEC.md) for the full specification.
+Requires Node 22+. See [SPEC.md](SPEC.md) for the full specification and [docs/ALGORITHMS.md](docs/ALGORITHMS.md) for how the planner decides (A*, greedy vs. branch and bound, references).
 
 ```bash
 npm install
