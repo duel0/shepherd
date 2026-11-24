@@ -11,7 +11,7 @@ import { ENERGY_PER_MIN, RANGE_AIR_M, RANGE_HOP_M, SCOUT_FRESH_S, SPEED_KMH, UGV
 
 const RESERVE = 0.03; // UGV energy kept back on arrival
 const ROAD_FACTOR = 1.35; // straight line → road distance estimate
-const JAMMED_HOP_M = RANGE_HOP_M * 0.22; // relay reach to a jammed ground radio
+const JAMMED_HOP_M = RANGE_HOP_M * 0.26; // relay reach to a jammed ground radio
 const LOST_DEBOUNCE_S = 20; // wait for simultaneous losses before planning a relay
 const MIN_ON_STATION_MIN = 20;
 
@@ -39,6 +39,8 @@ export class Planner {
   private constraintEdges = new Map<string, number[]>();
   private seq = 0;
   private letter = 0;
+  /** causes seen but not yet acted on (e.g. while waiting for simultaneous link losses) */
+  private carry: string[] = [];
 
   constructor(private sim: Simulation) {}
 
@@ -55,11 +57,10 @@ export class Planner {
     return s;
   }
 
+  /** Zulu clock for sim time t, e.g. "01:53Z" (military convention, matches the UI). */
   private clock(t: number) {
-    const start = this.sim.scenario.start;
-    const base = Number(start.slice(11, 13)) * 3600 + Number(start.slice(14, 16)) * 60;
-    const s = Math.round(base + t) % 86400;
-    return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
+    const d = new Date(Date.parse(this.sim.scenario.start) + t * 1000);
+    return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}Z`;
   }
 
   // ------------------------------------------------------------------ run
@@ -138,13 +139,13 @@ export class Planner {
       const jammed = this.sim.zones.some((z) => z.active && haversineM(z.center, at) <= z.radiusM);
       const cands = this.relayCandidates(at, busy, ids);
       const best = cands.filter((c) => c.feasible).sort((a, b) => a.score - b.score)[0];
-      if (!best?.build) continue;
+      if (!best?.build) { this.noSolution(issue, `No feasible relay for ${ids.join(", ")}: ${summarize(cands)}`); continue; }
       const built = best.build();
       changes.push({
         ...built, issue,
         reasons: [
           ...built.reasons,
-          ...(jammed ? [{ label: "Jamming", value: `ground radios at ~22% range → relay within ${km(JAMMED_HOP_M)}`, tone: "warn" as const }] : []),
+          ...(jammed ? [{ label: "Jamming", value: `ground radios at ~26% range → relay within ${km(JAMMED_HOP_M)}`, tone: "warn" as const }] : []),
         ],
         alternatives: cands.filter((c) => c !== best).map(toAlt),
         run: best.run,
@@ -163,7 +164,7 @@ export class Planner {
       if (this.handled.has(issue)) continue;
       const cands = this.deliveryCandidates(task, busy);
       const best = cands.filter((c) => c.feasible).sort((a, b) => a.score - b.score)[0];
-      if (!best?.build) continue;
+      if (!best?.build) { this.noSolution(issue, `No vehicle can take ${task.label} now: ${summarize(cands)}`); continue; }
       const built = best.build();
       const edges = (built as { edges?: number[] }).edges;
       changes.push({
@@ -183,13 +184,19 @@ export class Planner {
       }
     }
 
-    if (!changes.length) return null;
+    // Causes worth showing the operator (internal bookkeeping like "task unassigned" is noise).
+    const causes = [...this.carry, ...triggers.filter((x) => x !== "periodic check" && !x.includes("unassigned"))];
+    if (!changes.length) {
+      this.carry = causes.slice(-6);
+      return null;
+    }
+    this.carry = [];
     const proposal: Proposal = {
       id: `P${++this.seq}`,
       label: `PLAN ${String.fromCharCode(66 + this.letter++)}`,
       createdT: this.sim.t,
       solveMs: Math.round((performance.now() - t0) * 10) / 10,
-      triggers: [...new Set(triggers)],
+      triggers: [...new Set(causes.length ? causes : triggers)],
       changes: changes.map((c, i) => {
         const id = `P${this.seq}-${i + 1}`;
         const { issue, run, alts, edges, covers, ...rest } = c;
@@ -202,6 +209,14 @@ export class Planner {
     this.version++;
     this.sim.emit("SHEPHERD", "warn", "plan", `${proposal.label} proposed: ${proposal.changes.length} change${proposal.changes.length > 1 ? "s" : ""}, solved in ${proposal.solveMs} ms`);
     return proposal;
+  }
+
+  private reported = new Set<string>();
+  /** Tell the operator once when an issue has no feasible fix (it is retried as things change). */
+  private noSolution(issue: string, text: string) {
+    if (this.reported.has(issue)) return;
+    this.reported.add(issue);
+    this.sim.emit("SHEPHERD", "warn", "plan", text);
   }
 
   // ------------------------------------------------------------------ candidates
@@ -243,7 +258,8 @@ export class Planner {
         build: () => ({
           kind: "assign", vehicle: name, task: task.id,
           title: `${name} → ${task.label}`,
-          summary: `${takeover ? `Takes over ${takeover}'s load` : `P${task.priority} delivery`}: ${task.cargo?.kind} ${task.cargo?.kg} kg to ${task.to}${plan.scoutedPreferred ? " on the fastest scouted route" : ""}.`,
+          summary: `${takeover ? `Takes over ${takeover}'s load` : `P${task.priority} delivery`}: ${task.cargo?.kind} ${task.cargo?.kg} kg to ${task.to}${
+            plan.avoided ? ", avoiding the route you flagged" : plan.scoutedPreferred && sc.fraction >= 0.6 ? " on the fastest scouted route" : ""}.`,
           reasons: [
             { label: "Task", value: `P${task.priority} · ${task.label}${task.requester ? ` · ${task.requester}` : ""}`, tone: task.priority === 1 ? "crit" : undefined },
             { label: "Why this vehicle", value: preempt ? `drops ${own!.label} (P${own!.priority})` : atFsp ? `ready at FSP, ${pct(r.energy)} battery` : hasCargo ? `already carries ${task.cargo?.kind}` : `free, ${km(haversineM(r.pos, this.sim.fsp))} from FSP`, tone: "ok" },
@@ -302,7 +318,10 @@ export class Planner {
       if (!r.contact) { out.push(reject("no contact")); continue; }
       if (busy.has(r.id)) { out.push(reject("already in this plan")); continue; }
       if (this.excluded(r.id)) { out.push(reject("excluded by operator")); continue; }
-      if (["rtb", "landed", "down"].includes(r.status)) { out.push(reject(r.status === "landed" ? "on the ground" : r.status)); continue; }
+      if (r.status === "rtb" || r.status === "down" || (r.status === "landed" && r.energy < 0.9)) {
+        out.push(reject(r.status === "landed" ? "battery swap in progress" : r.status));
+        continue;
+      }
       const onRelay = v.mode.kind === "orbit" && v.mode.relay;
       const own = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
       const transitM = haversineM(r.pos, at);
@@ -318,7 +337,7 @@ export class Planner {
         vehicle: r.id, feasible: true, score,
         value: `on station in ${mins(transitS)}`,
         note: `${km(transitM)} · ~${Math.round(onStation)} min on station${onRelay ? " · leaves its current relay post" : own ? ` · pauses ${own.label}` : ""}`,
-        run: () => this.sim.cmdRelay(r.id, at, 500, `Comms relay for ${covers.join(", ")}`),
+        run: () => this.sim.cmdRelay(r.id, at, 300, `Comms relay for ${covers.join(", ")}`),
         build: () => ({
           kind: "relay", vehicle: r.id,
           title: `${r.id} → relay for ${covers.join(", ")}`,
@@ -331,7 +350,7 @@ export class Planner {
           ],
           alternatives: [],
           ifRejected: `${covers.join(", ")} stay out of contact, holding position; their deliveries stall.`,
-          at, radiusM: 500, etaS: transitS,
+          at, radiusM: 300, etaS: transitS,
         }),
       });
     }
@@ -343,7 +362,7 @@ export class Planner {
     for (const v of this.sim.vehicles) {
       const r = v.report;
       if (!v.spec.capabilities.includes("recon.eo_ir") || !r.contact || busy.has(r.id) || this.excluded(r.id)) continue;
-      if (["rtb", "landed", "down"].includes(r.status) || (v.mode.kind === "orbit" && v.mode.relay)) continue;
+      if (r.status === "rtb" || r.status === "down" || (r.status === "landed" && r.energy < 0.9) || (v.mode.kind === "orbit" && v.mode.relay)) continue;
       const own = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
       if (own && own.priority <= 2) continue;
       const transitS = (haversineM(r.pos, path[0]) / 1000 / SPEED_KMH[r.type]) * 3600;
@@ -462,4 +481,10 @@ function clusters(vs: VehicleState[], m: number): VehicleState[][] {
     }
   }
   return out;
+}
+
+/** Short reason list for "no feasible option" messages. */
+function summarize(cands: Candidate[]): string {
+  const notes = cands.map((c) => `${c.vehicle} ${c.note}`);
+  return notes.slice(0, 3).join("; ") + (notes.length > 3 ? ` (+${notes.length - 3} more)` : "");
 }

@@ -37,6 +37,7 @@ export function TopBar() {
   const connected = useStore((s) => s.connected);
   const d = scenario ? simDate(scenario.start, t) : null;
   const vehicles = useStore((s) => s.vehicles);
+  const nextT = useStore((s) => s.plan?.nextScriptT);
   const r = { FMC: 0, PMC: 0, NMC: 0 };
   for (const v of vehicles) r[readiness(v)]++;
   const linked = vehicles.filter((v) => v.contact).length;
@@ -79,6 +80,11 @@ export function TopBar() {
           </button>
         ))}
         <button className="chip" onClick={() => send({ type: "reset" })} title="Restart scenario">↺</button>
+        {nextT !== null && nextT !== undefined && (
+          <button className="chip next" onClick={() => send({ type: "seek", t: Math.max(t, nextT - 20) })} title="Jump to 20 s before the next scripted event">
+            ⏭ {scenario ? zuluHms(simDate(scenario.start, nextT)).slice(0, 5) : ""}
+          </button>
+        )}
         <button className="chip" onClick={() => document.documentElement.classList.toggle("redlight")} title="Red-light night mode (N)">☾</button>
         <span className={`status-dot ${connected ? "ok" : "crit"}`} title={connected ? "Server connected" : "Disconnected"} />
       </div>

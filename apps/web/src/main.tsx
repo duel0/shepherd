@@ -4,7 +4,7 @@ import "./styles.css";
 import { MapView } from "./MapView";
 import { FleetPanel } from "./FleetPanel";
 import { TopBar } from "./TopBar";
-import { TelemetryPanel } from "./TelemetryPanel";
+import { RightPanel } from "./RightPanel";
 import { EventLog } from "./AlertFeed";
 import { connect } from "./ws";
 import { useStore } from "./store";
@@ -33,7 +33,7 @@ function App() {
           <MapView />
           <EventLog />
         </div>
-        <TelemetryPanel />
+        <RightPanel />
       </div>
     </div>
   );

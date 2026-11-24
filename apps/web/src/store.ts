@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { LonLat, RoutePath, ServerMessage, SimEvent, Site, TacticalGraphics, VehicleState } from "@shepherd/shared";
+import type { LonLat, PlanState, RoutePath, ServerMessage, SimEvent, Site, TacticalGraphics, VehicleState } from "@shepherd/shared";
 
 export interface Sample { t: number; energy: number; spd: number; link: number; alt: number; altMsl: number; ground: number; pos: LonLat }
 
@@ -32,6 +32,13 @@ interface State {
   /** event log, oldest first */
   events: SimEvent[];
   graphics: TacticalGraphics | null;
+  plan: PlanState | null;
+  /** right panel tab */
+  tab: "plan" | "vehicle";
+  setTab: (t: "plan" | "vehicle") => void;
+  /** change hovered in the plan panel (highlighted on the map) */
+  hoverChange: string | null;
+  setHoverChange: (id: string | null) => void;
   /** map zoom, for zoom-dependent layers */
   zoom: number;
   /** 3D terrain view on the main map */
@@ -62,6 +69,11 @@ export const useStore = create<State>((set) => ({
   waterways: {},
   events: [],
   graphics: null,
+  plan: null,
+  tab: "plan",
+  setTab: (tab) => set({ tab }),
+  hoverChange: null,
+  setHoverChange: (hoverChange) => set({ hoverChange }),
   zoom: 9.7,
   vehicles: [],
   t: 0,
@@ -75,13 +87,21 @@ export const useStore = create<State>((set) => ({
   setCameraOn: (cameraOn) => set({ cameraOn }),
   setTerrain3d: (terrain3d) => set({ terrain3d }),
   setConnected: (connected) => set({ connected }),
-  select: (selectedId) => set({ selectedId }),
+  select: (selectedId) => set(selectedId ? { selectedId, tab: "vehicle" } : { selectedId }),
   setHover: (hover) => set({ hover }),
   apply: (m) => {
     if (m.type === "init") {
       history.clear();
-      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events, graphics: m.graphics });
+      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events, graphics: m.graphics, plan: m.plan });
     } else if (m.type === "routes") set({ routes: m.routes });
+    else if (m.type === "plan") {
+      // A new proposal pulls the operator to the PLAN tab.
+      set((s) => {
+        const known = new Set(s.plan?.proposals.map((p) => p.id) ?? []);
+        const fresh = m.plan.proposals.some((p) => !known.has(p.id) && p.changes.some((c) => c.status === "pending"));
+        return { plan: m.plan, ...(fresh ? { tab: "plan" as const } : {}) };
+      });
+    }
     else if (m.type === "events") set((s) => ({ events: [...s.events, ...m.events].slice(-200) }));
     else if (m.type === "tick") {
       if (tickCount++ % SAMPLE_EVERY === 0) {

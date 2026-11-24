@@ -12,11 +12,12 @@ const lvl = (x: number, warn: number, crit: number): Health => (x < crit ? "crit
 
 /** Subsystem health derived from telemetry (fault injection will add to this). */
 export function healthOf(v: VehicleState): Record<Subsystem, Health> {
+  const f = (s: Subsystem, h: Health): Health => (v.faults?.includes(s) ? "crit" : h);
   return {
-    battery: lvl(v.energy, 0.3, 0.2),
-    radio: lvl(v.link, 0.4, 0.2),
-    motor: "ok",
-    sensor: "ok",
+    battery: f("battery", lvl(v.energy, 0.3, 0.2)),
+    radio: f("radio", v.jammed ? "crit" : lvl(v.link, 0.4, 0.2)),
+    motor: f("motor", "ok"),
+    sensor: f("sensor", v.jammed ? "warn" : "ok"),
   };
 }
 
@@ -181,7 +182,8 @@ export function VehicleTwin({ v }: { v: VehicleState }) {
 export function TwinGallery() {
   const base = {
     pos: [0, 0] as [number, number], alt: 0, altMsl: 150, ground: 150, vs: 0, hdg: 0, energy: 0.8, link: 0.9,
-    linkVia: "FSP", linkTo: null, order: "", rssi: -55, contact: true, lastContact: 0,
+    linkVia: "FSP", linkTo: null, order: "", rssi: -55, contact: true, lastContact: 0, jammed: false, taskId: null,
+    faults: [] as VehicleState["faults"],
     imu: { roll: 0, pitch: 0, yawRate: 0, ax: 0, ay: 0, az: 1 },
     gnss: { fix: "3D" as const, sats: 14, hdop: 0.8 },
     power: { voltage: 48, current: 30, tempC: 30 },

@@ -10,6 +10,55 @@ import { HoverCard } from "./TelemetryPanel";
 import { SensorFeed } from "./SensorFeed";
 import { mgrs } from "./format";
 import { tacticalLayers } from "./tactical";
+import { PathStyleExtension, type PathStyleExtensionProps } from "@deck.gl/extensions";
+import type { Change, Constraint, LonLat as LL, Zone } from "@shepherd/shared";
+
+const dashExt = new PathStyleExtension({ dash: true });
+const GHOST: Record<Change["kind"], [number, number, number]> = {
+  assign: [223, 184, 68], rtb: [255, 110, 110], recon: [80, 212, 119], relay: [96, 176, 255],
+};
+
+/** Decision layers: jamming zones, operator constraints, and ghosts of pending changes. */
+function planLayers(zones: Zone[], constraints: Constraint[], pending: Change[], hover: string | null, vehiclePos: (id: string) => LL | undefined) {
+  const withPath = pending.filter((c) => c.path && c.path.length > 1);
+  const relays = pending.filter((c) => c.kind === "relay" && c.at);
+  const w = (c: Change) => (c.id === hover ? 5 : 2.5);
+  const a = (c: Change) => (hover && c.id !== hover ? 90 : 230);
+  return [
+    new ScatterplotLayer<Zone>({
+      id: "jam-zones", data: zones.filter((z) => z.active), getPosition: (z) => z.center, getRadius: (z) => z.radiusM,
+      stroked: true, filled: true, getFillColor: [193, 45, 48, 38], getLineColor: [255, 90, 90, 200], lineWidthUnits: "pixels", getLineWidth: 2,
+    }),
+    new TextLayer<Zone>({
+      id: "jam-labels", data: zones.filter((z) => z.active), getPosition: (z) => z.center, getText: () => "EW · GNSS/RF JAMMING",
+      getSize: 11, getColor: [255, 140, 140, 255], fontFamily: "IBM Plex Mono, monospace", fontWeight: 700,
+      background: true, getBackgroundColor: [40, 8, 10, 220], backgroundPadding: [5, 2],
+    }),
+    new PathLayer<Constraint, PathStyleExtensionProps<Constraint>>({
+      id: "constraints", data: constraints.filter((c) => c.path), getPath: (c) => c.path!, getColor: [240, 157, 36, 220],
+      getWidth: 5, widthUnits: "pixels", getDashArray: [3, 2], extensions: [dashExt],
+    }),
+    new TextLayer<Constraint>({
+      id: "constraint-labels", data: constraints.filter((c) => c.path), getPosition: (c) => c.path![Math.floor(c.path!.length * 0.6)],
+      getText: () => "AVOID · UNDER OBSERVATION", getSize: 10, getColor: [240, 157, 36, 255], fontFamily: "IBM Plex Mono, monospace", fontWeight: 700,
+      background: true, getBackgroundColor: [13, 18, 21, 230], backgroundPadding: [4, 2],
+    }),
+    new PathLayer<Change, PathStyleExtensionProps<Change>>({
+      id: "ghost-routes", data: withPath, getPath: (c) => c.path!, getColor: (c) => [...GHOST[c.kind], a(c)],
+      getWidth: w, widthUnits: "pixels", getDashArray: [6, 4], extensions: [dashExt], capRounded: true,
+      updateTriggers: { getWidth: hover, getColor: hover },
+    }),
+    new LineLayer<Change>({
+      id: "ghost-relay-legs", data: relays.filter((c) => vehiclePos(c.vehicle)), getSourcePosition: (c) => vehiclePos(c.vehicle)!, getTargetPosition: (c) => c.at!,
+      getColor: (c) => [...GHOST.relay, a(c)], getWidth: w, widthUnits: "pixels", updateTriggers: { getWidth: hover, getColor: hover },
+    }),
+    new ScatterplotLayer<Change>({
+      id: "ghost-relays", data: relays, getPosition: (c) => c.at!, getRadius: (c) => c.radiusM ?? 500,
+      stroked: true, filled: true, getFillColor: [...GHOST.relay, 30], getLineColor: (c) => [...GHOST.relay, a(c)], lineWidthUnits: "pixels", getLineWidth: w,
+      updateTriggers: { getLineWidth: hover, getLineColor: hover },
+    }),
+  ];
+}
 import { simDate, zuluHm } from "./time";
 
 import { DEM_SOURCE, EXAGGERATION } from "./tiles";
@@ -118,7 +167,8 @@ export function MapView() {
   // Rebuild deck layers on every store change (10 Hz ticks).
   useEffect(() => {
     const render = () => {
-      const { vehicles, sites, routes, selectedId, select, setHover, t, terrain3d, scenario, graphics, zoom, layers } = useStore.getState();
+      const { vehicles, sites, routes, selectedId, select, setHover, t, terrain3d, scenario, graphics, zoom, layers, plan, hoverChange } = useStore.getState();
+      const pendingChanges = plan?.proposals.flatMap((p) => p.changes.filter((c) => c.status === "pending")) ?? [];
       const lkp = (v: VehicleState) => (scenario ? `LKP ${zuluHm(simDate(scenario.start, v.lastContact))}` : "LKP");
       const offline = vehicles.filter((v) => !v.contact);
       const z = (m: number) => (terrain3d ? m * EXAGGERATION : 0);
@@ -141,6 +191,7 @@ export function MapView() {
         layers: [
           // Tactical graphics sit under everything (2D only: they are not draped on terrain).
           ...tacticalLayers(graphics, sites.find((s) => s.kind === "forward_support_point")?.pos, zoom, !terrain3d, layers),
+          ...planLayers(plan?.zones ?? [], plan?.constraints ?? [], pendingChanges, hoverChange, (id) => vehicles.find((v) => v.id === id)?.pos),
           new PathLayer<{ id: string; path: RoutePath; boat: boolean }>({
             id: "routes",
             data: routeData,

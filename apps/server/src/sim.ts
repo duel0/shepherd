@@ -20,7 +20,7 @@ export const RANGE_GROUND_M = 12_000; // UGV ↔ FSP
 export const RANGE_HOP_M = 18_000; // UGV ↔ relay aircraft
 export const RANGE_AIR_M = 30_000; // aircraft ↔ FSP
 /** Range multiplier inside an active jamming zone (ground receivers suffer most). */
-const JAM_GROUND = 0.22;
+const JAM_GROUND = 0.26;
 const JAM_AIR = 0.85;
 
 /** Link quality below which telemetry no longer gets through; hysteresis to recover. */
@@ -31,6 +31,9 @@ const UAV_RTB_AT = 0.15;
 const UAV_RTB_RESERVE = 0.05;
 const UNLOAD_S = 120;
 const LOAD_S = 60;
+/** Aircraft battery swap at the FSP; UGVs charge slowly while parked there. */
+const SWAP_S = 10 * 60;
+const UGV_CHARGE_PER_MIN = 0.005;
 
 /** Recon coverage grid (~650 m cells) and how long a pass counts as fresh. */
 const CELL_LON = 0.01, CELL_LAT = 0.006;
@@ -62,6 +65,8 @@ export interface Vehicle {
   lostLink: boolean;
   lostAt: number;
   announced: Set<string>;
+  /** sim time the aircraft landed at the FSP (battery swap clock) */
+  landedAt?: number;
 }
 
 export class Simulation {
@@ -241,6 +246,7 @@ export class Simulation {
   /** Aircraft: fly to a point and orbit as a radio relay. */
   cmdRelay(id: string, at: LonLat, radiusM: number, taskLabel: string) {
     const v = this.vehicle(id)!;
+    this.takeOff(v);
     this.unassign(id);
     const taskId = `T-RELAY-${id}-${Math.round(this.t)}`;
     this.addTask({
@@ -257,6 +263,7 @@ export class Simulation {
   /** Aircraft: scout a route back and forth. */
   cmdRecon(id: string, path: LonLat[], label: string) {
     const v = this.vehicle(id)!;
+    this.takeOff(v);
     this.unassign(id);
     const taskId = `T-RECON-${id}-${Math.round(this.t)}`;
     this.addTask({
@@ -275,6 +282,10 @@ export class Simulation {
   private acknowledge(id: string) {
     const v = this.vehicle(id)!;
     if (v.report.contact && !v.depleted) this.report(v);
+  }
+
+  private takeOff(v: Vehicle) {
+    if (v.state.status === "landed") { v.state.status = "moving"; v.landedAt = undefined; v.announced.clear(); }
   }
 
   private assign(task: Task, id: string) {
@@ -326,8 +337,11 @@ export class Simulation {
       this.emit("EW", e.active ? "crit" : "info", "jamming", e.active ? `${z.name}: GNSS and radio jamming detected` : `${z.name}: jamming ended`);
       this.triggers.push(`jamming ${z.id}`);
     } else if (e.kind === "new-task") {
-      this.addTask(fromSpec(e.task, this.t, this.clockToT(e.task.deadline ?? "23:59"), e.from));
-      this.emit(e.task.to, "crit", "new-task", `P${e.task.priority} request from ${e.from}: ${e.task.label} (${e.task.cargo.kg} kg) to ${e.task.to}, needed by ${e.task.deadline}`);
+      const deadline = this.clockToT(e.task.deadline ?? "23:59");
+      this.addTask(fromSpec(e.task, this.t, deadline, e.from));
+      const d = new Date(Date.parse(this.scenario.start) + deadline * 1000);
+      const zulu = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}Z`;
+      this.emit(e.task.to, "crit", "new-task", `P${e.task.priority} request from ${e.from}: ${e.task.label} (${e.task.cargo.kg} kg) to ${e.task.to}, needed by ${zulu}`);
       this.triggers.push(`new task ${e.task.id}`);
     }
   }
@@ -432,7 +446,21 @@ export class Simulation {
     const s = v.state, m = v.mode;
     if (s.status === "lost" || v.depleted) { s.spd = 0; return; }
     if (v.lostLink && !isAir(s.type)) { s.spd = 0; s.status = "lost-link"; return; }
-    if (s.status === "landed" && m.kind === "hold") { s.spd = 0; return; }
+    if (s.status === "landed" && m.kind === "hold") {
+      s.spd = 0;
+      // Ground crew swaps the battery; the aircraft is ready again after SWAP_S.
+      if (v.landedAt !== undefined && this.t - v.landedAt >= SWAP_S && s.energy < 1) {
+        s.energy = 1;
+        s.order = "ready at FSP";
+        v.announced.clear();
+        this.emit(v.spec.id, "info", "task", "Battery swapped · ready for tasking");
+        this.triggers.push(`${v.spec.id} ready`);
+      }
+      return;
+    }
+    if (!isAir(s.type) && m.kind === "hold" && this.atFsp(v) && s.energy < 1) {
+      s.energy = Math.min(1, s.energy + (dt / 60) * UGV_CHARGE_PER_MIN);
+    }
     const kmh = SPEED_KMH[s.type];
     if (m.kind === "drive") {
       const { route, cum } = m;
@@ -482,7 +510,8 @@ export class Simulation {
       if (stepM >= d) {
         if (m.kind === "patrol") m.toB = !m.toB;
         else if (m.then === "land") {
-          s.status = "landed"; s.spd = 0; s.order = "landed at FSP";
+          s.status = "landed"; s.spd = 0; s.order = "landed at FSP · battery swap";
+          v.landedAt = this.t;
           v.mode = { kind: "hold" };
           this.emit(v.spec.id, "info", "landed", "Landed at FSP");
           this.planVersion++;
