@@ -1,5 +1,6 @@
 // NATO APP-6 / MIL-STD-2525C symbols (milsymbol), restyled in the EDTH palette:
-// dark fill, yellow frame and icon, soft glow, monospace callsign tag.
+// yellow fill with dark grey frame and icon (selected: grey fill, yellow frame and icon),
+// no glow, monospace callsign tag.
 // Rendered once per (vehicle, state) and cached as data URLs for deck.gl.
 import ms from "milsymbol";
 import type { Site, VehicleState, VehicleType } from "@shepherd/shared";
@@ -19,14 +20,15 @@ const SITE_SIDC: Record<Site["kind"], string> = {
 const C = {
   bg: "#0D1215", fill: "#16190f", accent: "#DFB844", accentHot: "#F3CC5A",
   crit: "#C12D30", critFill: "#2a0d0e", text: "#EBF3F7", site: "#C9D2D6",
+  grey: "#242A2D", line: "#50565A",
 };
 
 type Theme = { fill: string; frame: string; icon: string; glow: string; tag: string };
 const THEMES: Record<"normal" | "selected" | "critical" | "site", Theme> = {
-  normal: { fill: C.fill, frame: C.accent, icon: C.accent, glow: "#DFB84499", tag: C.accent },
-  selected: { fill: C.accent, frame: C.accentHot, icon: C.bg, glow: "#F3CC5AEE", tag: C.accentHot },
-  critical: { fill: C.critFill, frame: C.crit, icon: "#ff6b6b", glow: "#C12D30CC", tag: C.crit },
-  site: { fill: "#12171a", frame: C.site, icon: C.site, glow: "#C9D2D633", tag: C.site },
+  normal: { fill: C.accent, frame: C.grey, icon: C.grey, glow: "", tag: C.line },
+  selected: { fill: C.grey, frame: C.accent, icon: C.accent, glow: "", tag: C.accent },
+  critical: { fill: C.crit, frame: C.grey, icon: C.grey, glow: "", tag: C.crit },
+  site: { fill: C.grey, frame: C.site, icon: C.site, glow: "", tag: C.line },
 };
 
 const all = (c: string) => ms.ColorMode(c, c, c, c, c);
@@ -63,11 +65,13 @@ function render(key: string, sidc: string, theme: Theme, opts: Record<string, un
   out.width = src.width + pad * 2;
   out.height = src.height + pad * 2;
   const ctx = out.getContext("2d")!;
-  ctx.shadowColor = theme.glow;
-  ctx.shadowBlur = GLOW * SCALE;
+  if (theme.glow) {
+    ctx.shadowColor = theme.glow;
+    ctx.shadowBlur = GLOW * SCALE;
+    ctx.drawImage(src, pad, pad);
+    ctx.shadowBlur = 0;
+  }
   ctx.drawImage(src, pad, pad);
-  ctx.shadowBlur = 0;
-  ctx.drawImage(src, pad, pad); // crisp pass on top of the glow
 
   const icon = {
     id: key, url: out.toDataURL(), width: out.width, height: out.height,
