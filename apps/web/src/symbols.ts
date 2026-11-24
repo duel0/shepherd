@@ -1,6 +1,6 @@
 // NATO APP-6 / MIL-STD-2525C symbols (milsymbol), restyled in the EDTH palette:
-// dark fill, yellow frame and icon, soft glow, heading arrow, tagged callsign.
-// Rendered once per (vehicle, state, 10° heading bucket) and cached as data URLs for deck.gl.
+// dark fill, yellow frame and icon, soft glow, monospace callsign tag.
+// Rendered once per (vehicle, state) and cached as data URLs for deck.gl.
 import ms from "milsymbol";
 import type { Site, VehicleState, VehicleType } from "@shepherd/shared";
 
@@ -45,7 +45,8 @@ function render(key: string, sidc: string, theme: Theme, opts: Record<string, un
     frameColor: all(theme.frame),
     iconColor: all(theme.icon),
     infoColor: C.text,
-    infoSize: 42,
+    infoSize: 38,
+    fontfamily: "IBM Plex Mono, ui-monospace, monospace",
     infoBackground: "#0D1215D9",
     infoBackgroundFrame: theme.tag,
     outlineWidth: 2,
@@ -79,14 +80,7 @@ function render(key: string, sidc: string, theme: Theme, opts: Record<string, un
 export function vehicleIcon(v: VehicleState, selected: boolean): Icon {
   const critical = v.energy < 0.2 || v.link < 0.2 || v.status === "lost";
   const state = selected ? "selected" : critical ? "critical" : "normal";
-  const moving = v.spd > 0.5;
-  // Heading arrow (APP-6 direction of movement), quantised to 10° to keep the cache small.
-  const dir = moving ? Math.round(v.hdg / 10) * 10 % 360 : null;
-  const key = `${v.id}|${state}|${dir}`;
-  return render(key, SIDC[v.type], THEMES[state], {
-    uniqueDesignation: v.id,
-    ...(dir !== null ? { direction: dir } : {}),
-  });
+  return render(`${v.id}|${state}`, SIDC[v.type], THEMES[state], { uniqueDesignation: v.id });
 }
 
 export function siteIcon(s: Site): Icon {
@@ -95,3 +89,8 @@ export function siteIcon(s: Site): Icon {
 
 /** Icon height in CSS pixels (deck sizes icons by height). */
 export const iconPx = (i: Icon) => i.height / SCALE;
+
+/** Symbols are drawn to canvas once; redraw them after the web font has loaded. */
+export const symbolFontReady: Promise<void> = (document.fonts?.load("600 12px 'IBM Plex Mono'") ?? Promise.resolve([]))
+  .then(() => { cache.clear(); })
+  .catch(() => undefined);

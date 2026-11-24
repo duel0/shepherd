@@ -5,7 +5,7 @@ import { MapboxOverlay } from "@deck.gl/mapbox";
 import { IconLayer, LineLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import type { LonLat, RoutePath, Site, VehicleState } from "@shepherd/shared";
 import { history, useStore } from "./store";
-import { iconPx, siteIcon, vehicleIcon } from "./symbols";
+import { iconPx, siteIcon, symbolFontReady, vehicleIcon } from "./symbols";
 import { HoverCard } from "./TelemetryPanel";
 import { SensorFeed } from "./SensorFeed";
 import { mgrs } from "./format";
@@ -190,13 +190,14 @@ export function MapView() {
             sizeUnits: "pixels",
             onClick: (info) => select(info.object ? info.object.id : null),
             onHover: (info) => setHover(info.object ? { id: info.object.id, x: info.x, y: info.y } : null),
-            updateTriggers: { getIcon: [selectedId, t], getSize: [selectedId, t] },
+            updateTriggers: { getIcon: [selectedId, t], getSize: [selectedId, t] }, // t: states change with ticks
           }),
         ],
         getCursor: ({ isHovering }) => (isHovering ? "pointer" : "crosshair"),
       });
     };
     render();
+    symbolFontReady.then(render); // re-render once the monospace font is available
     return useStore.subscribe(render);
   }, []);
 
