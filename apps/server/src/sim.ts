@@ -50,7 +50,7 @@ export class Simulation {
     const air = spec.type !== "ugv.tracked";
     const state: VehicleState = {
       id: spec.id, type: spec.type, pos: spec.pos, alt: air ? UAV_ALT_M[spec.type] : 0, hdg: 0, spd: 0,
-      energy: spec.energy, link: 1, status: "holding", order: "hold", payload: spec.payload,
+      energy: spec.energy, link: 1, linkVia: "FSP", linkTo: null, status: "holding", order: "hold", payload: spec.payload,
     };
     const o = spec.order;
     let mode: Mode = { kind: "hold" };
@@ -100,6 +100,10 @@ export class Simulation {
       if (a !== b) s.hdg = bearingDeg(a, b);
       const done = m.progressM >= total;
       s.spd = done ? 0 : route.segSpeed[i];
+      s.remainingM = Math.round(total - m.progressM);
+      let eta = (cum[i + 1] - m.progressM) / (route.segSpeed[i] / 3.6);
+      for (let k = i + 1; k < route.segSpeed.length; k++) eta += (cum[k + 1] - cum[k]) / (route.segSpeed[k] / 3.6);
+      s.etaS = done ? 0 : Math.round(eta);
       s.status = done ? "arrived" : "moving";
       if (done) s.order = `at ${m.to}`;
     } else if (m.kind === "patrol") {
@@ -141,13 +145,18 @@ export class Simulation {
       const air = s.type !== "ugv.tracked";
       const direct = q(haversineM(s.pos, fsp), air ? RANGE_AIR_M : RANGE_GROUND_M);
       let best = direct;
+      let via: string | null = "FSP";
+      let to: LonLat | null = fsp;
       if (!air) {
         for (const r of relays) {
           const hop = Math.min(r.state.link, q(haversineM(s.pos, r.state.pos), RANGE_GROUND_M * 1.5));
-          best = Math.max(best, hop);
+          if (hop > best) { best = hop; via = r.spec.id; to = r.state.pos; }
         }
       }
+      if (best <= 0) { via = null; to = null; }
       s.link = Math.round(best * 100) / 100;
+      s.linkVia = via;
+      s.linkTo = to;
     }
   }
 

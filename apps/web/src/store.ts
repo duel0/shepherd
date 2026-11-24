@@ -1,6 +1,17 @@
 import { create } from "zustand";
 import type { LonLat, ServerMessage, Site, VehicleState } from "@shepherd/shared";
 
+export interface Sample { t: number; energy: number; spd: number; link: number; alt: number; pos: LonLat }
+
+const HISTORY = 240; // samples kept per vehicle
+const SAMPLE_EVERY = 5; // ticks (10 Hz → 2 samples per second)
+
+/** Telemetry history lives outside React state: it changes every tick and is read on render. */
+export const history = new Map<string, Sample[]>();
+let tickCount = 0;
+
+interface Hover { id: string; x: number; y: number }
+
 interface State {
   connected: boolean;
   scenario: { id: string; name: string; start: string } | null;
@@ -10,9 +21,11 @@ interface State {
   t: number;
   speed: number;
   selectedId: string | null;
+  hover: Hover | null;
   setConnected: (c: boolean) => void;
   apply: (m: ServerMessage) => void;
   select: (id: string | null) => void;
+  setHover: (h: Hover | null) => void;
 }
 
 export const useStore = create<State>((set) => ({
@@ -24,11 +37,25 @@ export const useStore = create<State>((set) => ({
   t: 0,
   speed: 1,
   selectedId: null,
+  hover: null,
   setConnected: (connected) => set({ connected }),
   select: (selectedId) => set({ selectedId }),
+  setHover: (hover) => set({ hover }),
   apply: (m) => {
-    if (m.type === "init") set({ scenario: m.scenario, sites: m.sites, routes: m.routes });
-    else if (m.type === "routes") set({ routes: m.routes });
-    else if (m.type === "tick") set({ t: m.t, speed: m.speed, vehicles: m.vehicles });
+    if (m.type === "init") {
+      history.clear();
+      set({ scenario: m.scenario, sites: m.sites, routes: m.routes });
+    } else if (m.type === "routes") set({ routes: m.routes });
+    else if (m.type === "tick") {
+      if (tickCount++ % SAMPLE_EVERY === 0) {
+        for (const v of m.vehicles) {
+          const h = history.get(v.id) ?? [];
+          h.push({ t: m.t, energy: v.energy, spd: v.spd, link: v.link, alt: v.alt, pos: v.pos });
+          if (h.length > HISTORY) h.shift();
+          history.set(v.id, h);
+        }
+      }
+      set({ t: m.t, speed: m.speed, vehicles: m.vehicles });
+    }
   },
 }));

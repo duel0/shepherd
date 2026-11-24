@@ -68,6 +68,13 @@ export interface VehicleState {
   energy: number;
   /** 0..1 link quality to the FSP */
   link: number;
+  /** id of the node carrying the link: "FSP" or a relay callsign; null when no link */
+  linkVia: string | null;
+  /** position of that node, for drawing the link */
+  linkTo: LonLat | null;
+  /** drive orders only: distance and time left */
+  remainingM?: number;
+  etaS?: number;
   status: VehicleStatus;
   /** human-readable current order, e.g. "→ COY2" */
   order: string;

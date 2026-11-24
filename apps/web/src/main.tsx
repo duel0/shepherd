@@ -4,9 +4,22 @@ import "./styles.css";
 import { MapView } from "./MapView";
 import { FleetPanel } from "./FleetPanel";
 import { TopBar } from "./TopBar";
+import { TelemetryPanel } from "./TelemetryPanel";
 import { connect } from "./ws";
+import { useStore } from "./store";
 
 connect();
+
+// ?select=ROVER-3 opens a vehicle's telemetry on load (handy for the wall screen and for testing).
+const preselect = new URLSearchParams(location.search).get("select");
+if (preselect) {
+  const stop = useStore.subscribe((s) => {
+    if (s.vehicles.some((v) => v.id === preselect)) {
+      stop();
+      s.select(preselect);
+    }
+  });
+}
 
 function App() {
   return (
@@ -15,6 +28,7 @@ function App() {
       <div className="main">
         <FleetPanel />
         <MapView />
+        <TelemetryPanel />
       </div>
     </div>
   );
