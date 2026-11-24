@@ -1,20 +1,30 @@
-# Battlefield Simulator for Multi-Agent UAV/UGV Systems
+# Multi-Vehicle Task Allocation for a Single Human Operator
 
-Design and prototype a battlefield simulation platform that:
+A group of UAVs, UGVs, or USVs may perform search, patrol, transport, or communication-relay missions. During a mission, a vehicle may lose power, fail, lose communication, or receive a higher-priority task. One operator cannot continuously control every vehicle and needs support for allocation and replanning.
 
-- Generates simplified battlefield scenarios involving UAV/UGV teams (e.g., supply run, defense, or rescue).
-- Provides an environment for exploring reinforcement learning or rule-based coordination strategies.
-- Supports two modes: machine vs. machine or human vs. machine to compare decision-making styles.
-- Allows operators to vary constraints (limited fuel, fog-of-war, jamming) to test adaptability.
-- Keeps the simulation abstract (grid-based map or lightweight game engine) to focus on strategy over physics.
+Build a multi-vehicle task-allocation simulator that assigns missions based on vehicle capability, location, remaining energy, and communication status. When conditions change, the system should propose a revised plan while preserving human approval and override. Teams should show how the product would integrate with an operator workflow and remain understandable as the number of vehicles and missions grows.
 
 ## Context
 
-Coordinating multiple autonomous systems under pressure is demanding and often leads to poor outcomes. Reinforcement learning approaches such as MuZero ([arxiv.org/abs/1911.08265](https://arxiv.org/abs/1911.08265)) have shown superhuman capabilities in complex games, suggesting similar potential for battlefield planning. This challenge explores how AI-driven agents can discover adaptive strategies in contested scenarios - bridging human decision-making with emergent, machine-learned tactics.
+No physical vehicle is required. Use a common JSON scenario with vehicle and mission data, if available, or create a documented test scenario.
 
 ## Operational Scenario
 
-A logistics hub is cut off by enemy artillery and drone harassment. The defending brigade requires urgent resupply. A small fleet of UAVs and UGVs must attempt to break the blockade:
+A German logistics company supporting Panzerbrigade 45 in Lithuania runs resupply along a 40 km stretch behind the NATO forward line. One operator at the forward support point controls 6 UGVs (ammunition, water, batteries), 4 UAVs (route reconnaissance) and 2 drones acting as radio relays.
 
-- UGVs transport ammunition and medical supplies across ambush-prone terrain.
-- UAVs scout ahead, distract enemy drones, or jam communications.
+At 03:10 three things happen within ten minutes: one UGV reports 18% battery halfway to a company position; a relay drone loses its link to two UGVs because of GNSS and radio jamming near the border; and a platoon requests urgent delivery of blood products and drone batteries for a casualty and a counter-drone team.
+
+The system proposes a new plan: the low-battery UGV returns, a spare UGV takes over its load, a reconnaissance UAV is reassigned as a relay to restore the link, and the medical delivery gets top priority on the fastest route already scouted. It shows why for each change. The operator approves two changes, overrides one (a route she knows is under observation), and the system re-plans around her decision.
+
+## Expected Weekend Deliverables
+
+- Create simulated vehicles with different capabilities, locations, and energy levels.
+- Define several task types and completion conditions.
+- Simulate vehicle failure, communication loss, and a new high-priority task.
+- Generate a revised task allocation that the operator can approve or modify.
+- Display progress and decision reasons on a map, timeline, or animation.
+- Describe integration with an operator system and demonstrate how the workflow changes as fleet or mission size increases.
+
+## Evaluation Focus
+
+Mission completion, replanning speed, resource efficiency, human-control design, explainability, integration feasibility, scalability to larger fleets, operational demand, and clarity of the demonstration.
