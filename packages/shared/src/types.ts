@@ -202,7 +202,19 @@ export interface Task {
 export interface Zone extends ZoneSpec {}
 
 export interface Reason { label: string; value: string; tone?: "ok" | "warn" | "crit" }
-export interface Alternative { vehicle: string; value: string; note: string; feasible: boolean }
+/** One component of a candidate's cost (minutes-equivalent), so the operator sees why it won or lost. */
+export interface CostPart { label: string; value: number }
+/** A phase of what a vehicle will do, relative to the decision time. */
+export interface Phase { label: string; startS: number; endS: number; kind: "drive" | "load" | "unload" | "fly" | "orbit" | "wait" | "scan" }
+
+export interface Alternative {
+  vehicle: string; value: string; note: string; feasible: boolean;
+  /** its route, so the map can preview it */
+  path?: LonLat[];
+  etaS?: number;
+  cost?: number;
+  breakdown?: CostPart[];
+}
 
 export type ChangeKind = "rtb" | "assign" | "relay" | "recon" | "recovery";
 export type ChangeStatus = "pending" | "approved" | "rejected" | "overridden" | "superseded";
@@ -223,7 +235,40 @@ export interface Change {
   at?: LonLat;
   radiusM?: number;
   etaS?: number;
+  /** the trajectory this vehicle abandons if approved */
+  before?: { path: LonLat[]; label: string };
+  /** what it will do, phase by phase */
+  timeline?: Phase[];
+  /** deadline of the task it serves, seconds from the decision */
+  deadlineS?: number;
+  /** cost of the chosen option and its parts */
+  cost?: number;
+  breakdown?: CostPart[];
+  /** "Beats ROVER-5 by 9 min: already at the FSP" */
+  whyNot?: string;
+  /** sim time the operator decided */
+  decidedT?: number;
+  /** after approval: how it is going */
+  progress?: { state: "underway" | "done" | "failed"; text: string };
+  /** a task moving from one vehicle to another */
+  handoff?: { from: string; to: string; what: string };
   status: ChangeStatus;
+}
+
+/** The same problem told for someone with no military background. */
+export interface StoryStep { vehicle: string; text: string; changeId?: string }
+export interface Story {
+  /** "ROVER-3's battery is failing" */
+  headline: string;
+  /** one short sentence: what happened */
+  what: string;
+  /** what SHEPHERD suggests, in order */
+  steps: StoryStep[];
+  /** what you get if you say yes */
+  result: string;
+  tone: "ok" | "warn" | "crit";
+  /** places to frame when showing it on the map */
+  focus: LonLat[];
 }
 
 /** One problem in plain language and the steps that solve it. */
@@ -240,6 +285,7 @@ export interface Issue {
   solution: string;
   /** steps (changes) that implement the solution; empty when nothing is feasible */
   changeIds: string[];
+  story?: Story;
 }
 
 /** How the plan was found. */

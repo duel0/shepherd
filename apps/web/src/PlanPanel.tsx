@@ -5,6 +5,8 @@ import type { Change, Issue, Proposal, Task } from "@shepherd/shared";
 import { useStore } from "./store";
 import { send } from "./ws";
 import { ago, simDate, zuluHm } from "./time";
+import { Compare, Handoff, Timeline } from "./PlanViz";
+import { DecidedIssue, GLOSSARY, phaseOf, StoryView } from "./Story";
 
 const KIND: Record<Change["kind"], { label: string; cls: string }> = {
   rtb: { label: "RTB", cls: "k-rtb" },
@@ -16,19 +18,45 @@ const KIND: Record<Change["kind"], { label: string; cls: string }> = {
 
 export function PlanPanel() {
   const plan = useStore((s) => s.plan);
+  const [help, setHelp] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const t = useStore((s) => s.t);
   if (!plan) return <aside className="panel plan"><div className="muted">connecting…</div></aside>;
   const open = [...plan.proposals].reverse().filter((p) => p.changes.some((c) => c.status === "pending"));
-  const closed = [...plan.proposals].reverse().filter((p) => !p.changes.some((c) => c.status === "pending"));
+  // Every decided problem stays readable: being carried out, or finished / declined.
+  const decided = [...plan.proposals].reverse().flatMap((p) => p.issues.map((issue) => ({ p, issue, phase: phaseOf(p, issue) })));
+  const underway = decided.filter((d) => d.phase === "underway");
+  const finished = decided.filter((d) => d.phase === "done" || d.phase === "declined");
   const pendingCount = open.reduce((n, p) => n + p.changes.filter((c) => c.status === "pending").length, 0);
   return (
     <aside className="panel plan">
       <div className="plan-head">
         <span className="label">DECISIONS</span>
         <span className={`mono ${pendingCount ? "accent" : "muted"}`}>{pendingCount ? `${pendingCount} awaiting you` : "nothing pending"}</span>
+        <button className={`help-btn mono ${help ? "on" : ""}`} onClick={() => setHelp(!help)} title="What do these words mean?">?</button>
       </div>
+      {help && (
+        <dl className="glossary">
+          <p>SHEPHERD watches all the robots. When something goes wrong it suggests what to do, in plain words. You say yes or no.</p>
+          {GLOSSARY.map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
+        </dl>
+      )}
       {open.map((p) => <ProposalCard key={p.id} p={p} />)}
-      {!open.length && <div className="plan-empty muted">SHEPHERD is monitoring the fleet. New proposals appear here when conditions change.</div>}
+      {!open.length && <div className="plan-empty muted">Nothing to decide. SHEPHERD is watching the fleet and will suggest what to do when something goes wrong.</div>}
+
+      {underway.length > 0 && (
+        <section className="decided-list">
+          <div className="label">IN PROGRESS <span className="muted">· what you approved, live</span></div>
+          {underway.map((d) => <DecidedIssue key={d.issue.id} {...d} />)}
+        </section>
+      )}
+      {finished.length > 0 && (
+        <section className="decided-list">
+          <div className="label">HISTORY <span className="muted">· {finished.length} decided · click to re-read</span></div>
+          {finished.slice(0, showAll ? undefined : 6).map((d) => <DecidedIssue key={d.issue.id} {...d} />)}
+          {finished.length > 6 && <button className="link-btn mono" onClick={() => setShowAll(!showAll)}>{showAll ? "SHOW LESS" : `SHOW ALL ${finished.length}`}</button>}
+        </section>
+      )}
 
       {plan.constraints.length > 0 && (
         <section className="constraints">
@@ -45,18 +73,6 @@ export function PlanPanel() {
 
       <TaskBoard tasks={plan.tasks} t={t} />
 
-      {closed.length > 0 && (
-        <section className="history">
-          <div className="label">DECIDED</div>
-          {closed.slice(0, 6).map((p) => (
-            <div key={p.id} className="hist-row mono">
-              <span>{p.label}</span>
-              <span className="muted">{p.changes.map((c) => c.status === "approved" ? "✓" : c.status === "overridden" ? "⟲" : c.status === "superseded" ? "–" : "✗").join(" ")}</span>
-              <span className="muted">{p.solveMs} ms</span>
-            </div>
-          ))}
-        </section>
-      )}
     </aside>
   );
 }
@@ -73,18 +89,19 @@ function ProposalCard({ p }: { p: Proposal }) {
         <div>
           <div className="p-label">{p.label}</div>
           <div className="mono muted p-meta">
-            {start ? zuluHm(simDate(start, p.createdT)) : ""} · {p.issues.length} problem{p.issues.length > 1 ? "s" : ""} · solved in <b>{p.solveMs} ms</b>
+            {p.issues.length} problem{p.issues.length > 1 ? "s" : ""} · best of {s.possiblePlans} possible plans · {p.solveMs} ms</div>
+          <div className="mono muted p-meta">{start ? zuluHm(simDate(start, p.createdT)) : ""}
           </div>
         </div>
-        {openIssues > 1 && <button className="btn approve" onClick={() => send({ type: "approve-all", proposalId: p.id })}>✓ APPROVE ALL</button>}
+        {openIssues > 1 && <button className="btn approve" onClick={() => send({ type: "approve-all", proposalId: p.id })}>✓ YES TO ALL</button>}
       </header>
-      <div className="p-trigger mono">TRIGGER · {p.triggers.join(" · ")}</div>
       {p.issues.map((i) => <IssueCard key={i.id} p={p} issue={i} />)}
       <button className="how mono" onClick={() => setHow(!how)}>
         {how ? "▾" : "▸"} HOW THIS PLAN WAS CHOSEN · optimal of {s.possiblePlans} plan{s.possiblePlans > 1 ? "s" : ""}{gain > 0 ? ` · ${gain}% better than greedy` : ""}
       </button>
       {how && (
         <div className="how-body">
+          <div><span className="label">TRIGGERED BY</span> {p.triggers.join(" · ")}</div>
           <div><span className="label">METHOD</span> {s.method}</div>
           <div><span className="label">DECISIONS</span> {s.needs} (who takes each delivery / relay, or leave it waiting)</div>
           <div><span className="label">SEARCH SPACE</span> {s.possiblePlans} complete plans · {s.nodes} nodes visited · {s.plansEvaluated} improved the best so far</div>
@@ -108,7 +125,9 @@ function issueStatus(p: Proposal, issue: Issue): Change["status"] {
 function IssueCard({ p, issue }: { p: Proposal; issue: Issue }) {
   const [steps, setSteps] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [details, setDetails] = useState(!issue.story);
   const setHover = useStore((s) => s.setHoverChange);
+  const showOnMap = useStore((s) => s.showOnMap);
   const status = issueStatus(p, issue);
   const changes = issue.changeIds.map((id) => p.changes.find((c) => c.id === id)!).filter(Boolean);
   const main = changes.find((c) => c.kind === "assign" || c.kind === "relay");
@@ -119,30 +138,47 @@ function IssueCard({ p, issue }: { p: Proposal; issue: Issue }) {
   return (
     <div className={`issue ${status} k-${issue.kind}`} onMouseEnter={() => setHover(issue.changeIds.join("|"))} onMouseLeave={() => setHover(null)}>
       {status !== "pending" && <span className={`ch-status mono ${status}`}>{status.toUpperCase()}</span>}
-      <div className="i-row problem"><span className="i-tag mono">PROBLEM</span><p>{issue.problem}</p></div>
-      <div className="i-row why"><span className="i-tag mono">WHY</span><p>{issue.cause}</p></div>
-      <div className="i-row solution"><span className="i-tag mono">SOLUTION</span><p>{issue.solution}</p></div>
+      {issue.story && <StoryView issue={issue} />}
+      {issue.story && status === "pending" && <Handoff changes={changes} />}
+      {details && (
+        <div className={issue.story ? "expert" : ""}>
+          <div className="i-row problem"><span className="i-tag mono">PROBLEM</span><p>{issue.problem}</p></div>
+          <div className="i-row why"><span className="i-tag mono">WHY</span><p>{issue.cause}</p></div>
+          <div className="i-row solution"><span className="i-tag mono">SOLUTION</span><p>{issue.solution}</p></div>
+          {status === "pending" && (
+            <>
+              {!issue.story && <Handoff changes={changes} />}
+              {main?.whyNot && <div className="i-row choice"><span className="i-tag mono">CHOICE</span><p>{main.whyNot}</p></div>}
+              <Timeline changes={changes} createdT={p.createdT} />
+            </>
+          )}
+        </div>
+      )}
       <div className="ch-actions">
         {status === "pending" && (
           <>
-            <button className="btn approve" onClick={() => decide("approve")}>✓ APPROVE</button>
+            <button className="btn approve" onClick={() => decide("approve")}>✓ {issue.story ? "YES, DO IT" : "APPROVE"}</button>
             <div className="reject-wrap">
-              <button className="btn reject" onClick={() => setMenu(!menu)}>✗ REJECT ▾</button>
+              <button className="btn reject" onClick={() => setMenu(!menu)}>✗ {issue.story ? "NO" : "REJECT"} ▾</button>
               {menu && (
                 <div className="reject-menu">
-                  <button onClick={() => decide("reject")}>Reject this solution</button>
+                  <button onClick={() => decide("reject")}>No, don't do this</button>
                   {main?.kind === "assign" && main.path && (
-                    <button onClick={() => decide("reject", "avoid-route")}>Route is under observation → re-plan around it</button>
+                    <button onClick={() => decide("reject", "avoid-route")}>That road is watched by the enemy → find another way</button>
                   )}
-                  {main && <button onClick={() => decide("reject", "exclude-vehicle")}>Don't use {main.vehicle} → re-plan</button>}
+                  {main && <button onClick={() => decide("reject", "exclude-vehicle")}>Don't use {main.vehicle} → pick another vehicle</button>}
                 </div>
               )}
             </div>
           </>
         )}
-        <button className="steps-toggle mono" onClick={() => setSteps(!steps)}>{steps ? "▾" : "▸"} STEPS ({changes.length})</button>
+        {issue.story && issue.story.focus.length > 0 && (
+          <button className="link-btn mono" onClick={() => { showOnMap(issue.story!.focus); setHover(issue.changeIds.join("|")); }} title="Zoom the map to this problem">◎ MAP</button>
+        )}
+        {issue.story && <button className="link-btn mono" onClick={() => setDetails(!details)}>{details ? "▾" : "▸"} DETAILS</button>}
+        {details && <button className="steps-toggle mono" onClick={() => setSteps(!steps)}>{steps ? "▾" : "▸"} STEPS ({changes.length})</button>}
       </div>
-      {steps && changes.map((c) => <ChangeCard key={c.id} p={p} c={c} />)}
+      {details && steps && changes.map((c) => <ChangeCard key={c.id} p={p} c={c} />)}
     </div>
   );
 }
@@ -176,23 +212,24 @@ function ChangeCard({ p, c }: { p: Proposal; c: Change }) {
               <li key={i} className={r.tone ?? ""}><span className="r-label">{r.label}</span><span className="r-value">{r.value}</span></li>
             ))}
           </ul>
-          {c.alternatives.length > 0 && (
-            <button className="alts-toggle mono" onClick={() => setAlts(!alts)}>
-              {alts ? "▾" : "▸"} ALTERNATIVES CONSIDERED ({c.alternatives.length})
-            </button>
-          )}
-          {alts && (
-            <ul className="alts">
-              {c.alternatives.map((a) => (
-                <li key={a.vehicle} className={a.feasible ? "" : "infeasible"}>
-                  <span className="mono a-veh">{a.vehicle}</span>
-                  <span className="a-note">{a.value !== "—" ? `${a.value} · ` : ""}{a.note}</span>
-                  {a.feasible && (c.kind === "assign" || c.kind === "relay") && (
-                    <button className="btn small" onClick={() => decide("approve", { alternative: a.vehicle })} title="Approve with this vehicle instead">USE</button>
-                  )}
-                </li>
-              ))}
-            </ul>
+          {c.cost !== undefined ? (
+            <Compare c={c} onUse={(vehicle) => decide("approve", { alternative: vehicle })} />
+          ) : c.alternatives.length > 0 && (
+            <>
+              <button className="alts-toggle mono" onClick={() => setAlts(!alts)}>
+                {alts ? "▾" : "▸"} ALTERNATIVES CONSIDERED ({c.alternatives.length})
+              </button>
+              {alts && (
+                <ul className="alts">
+                  {c.alternatives.map((a) => (
+                    <li key={a.vehicle} className={a.feasible ? "" : "infeasible"}>
+                      <span className="mono a-veh">{a.vehicle}</span>
+                      <span className="a-note">{a.value !== "—" ? `${a.value} · ` : ""}{a.note}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
           <div className="if-rejected"><span className="label">IF REJECTED</span> {c.ifRejected}</div>
           <div className="ch-actions">

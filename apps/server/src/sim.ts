@@ -78,9 +78,9 @@ export interface Vehicle {
 }
 
 /** How long external crews take. */
-const RECOVERY_GROUND_S = 20 * 60;
-const RECOVERY_AIR_S = 30 * 60;
-const PACK_SWAP_S = 15 * 60;
+export const RECOVERY_GROUND_S = 20 * 60;
+export const RECOVERY_AIR_S = 30 * 60;
+export const PACK_SWAP_S = 15 * 60;
 
 export class Simulation {
   t = 0;
@@ -283,6 +283,22 @@ export class Simulation {
     if (v.report.contact) this.report(v); else v.report = { ...v.report, order: v.state.order };
     this.emit(id, "info", "task", `Recovery crew requested · ${air ? "retrieval to FSP" : "recharge on site"} in ${Math.round((v.recoveryAt - this.t) / 60)} min`);
     this.planVersion++;
+  }
+
+  /** What the vehicle is currently on its way to do (for "abandoned" trajectories in plans). */
+  currentPath(id: string): { path: LonLat[]; label: string } | undefined {
+    const v = this.vehicle(id);
+    if (!v || v.depleted) return undefined;
+    const m = v.mode, s = v.state;
+    if (m.kind === "drive") {
+      const i = segmentAt(m.cum, m.progressM);
+      const path = [s.pos, ...m.route.path.slice(i + 1)];
+      return path.length > 1 ? { path, label: `→ ${this.siteName(m.leg.toName)}` } : undefined;
+    }
+    if (m.kind === "goto") return { path: [s.pos, m.target], label: m.label };
+    if (m.kind === "patrol") return { path: [s.pos, m.toB ? m.b : m.a], label: "patrol" };
+    if (m.kind === "waypoints") return { path: [s.pos, ...m.pts.slice(m.i)], label: "route" };
+    return undefined;
   }
 
   /** The FSP knows whether it already asked for recovery. */

@@ -44,6 +44,12 @@ interface State {
   /** change hovered in the plan panel (highlighted on the map) */
   hoverChange: string | null;
   setHoverChange: (id: string | null) => void;
+  /** an alternative vehicle hovered in a comparison: previewed on the map */
+  hoverAlt: { changeId: string; vehicle: string } | null;
+  /** ask the map to frame these points ("show me on the map") */
+  focusMap: { pts: [number, number][]; n: number } | null;
+  showOnMap: (pts: [number, number][]) => void;
+  setHoverAlt: (h: { changeId: string; vehicle: string } | null) => void;
   /** map zoom, for zoom-dependent layers */
   zoom: number;
   /** 3D terrain view on the main map */
@@ -78,9 +84,13 @@ export const useStore = create<State>((set) => ({
   tab: "plan",
   setTab: (tab) => set({ tab }),
   hoverChange: null,
+  hoverAlt: null,
+  focusMap: null,
   armed: null,
   setArmed: (armed) => set({ armed }),
   setHoverChange: (hoverChange) => set({ hoverChange }),
+  setHoverAlt: (hoverAlt) => set({ hoverAlt }),
+  showOnMap: (pts) => set((s) => ({ focusMap: { pts, n: (s.focusMap?.n ?? 0) + 1 } })),
   zoom: 9.7,
   vehicles: [],
   t: 0,

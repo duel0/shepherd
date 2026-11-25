@@ -58,7 +58,7 @@ function afterStep(force = false) {
     planner.run(["periodic check"]);
   }
   if (sim.t - lastPlanCheck >= 20) lastPlanCheck = sim.t;
-  const version = `${sim.planVersion}:${planner.version}`;
+  const version = `${sim.planVersion}:${planner.version}:${planner.progressKey()}`;
   if (force || version !== sentPlan) {
     sentPlan = version;
     broadcast({ type: "plan", plan: planner.state() });

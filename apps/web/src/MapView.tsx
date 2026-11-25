@@ -19,13 +19,92 @@ const GHOST: Record<Change["kind"], [number, number, number]> = {
   assign: [223, 184, 68], rtb: [255, 110, 110], recon: [80, 212, 119], relay: [96, 176, 255], recovery: [255, 176, 102],
 };
 
-/** Decision layers: jamming zones, operator constraints, and ghosts of pending changes. */
-function planLayers(zones: Zone[], constraints: Constraint[], pending: Change[], hover: string | null, vehiclePos: (id: string) => LL | undefined) {
+/** Cumulative distances along a path (cached per path array). */
+const cumCache = new WeakMap<LL[], number[]>();
+function cumOf(path: LL[]): number[] {
+  let c = cumCache.get(path);
+  if (!c) {
+    c = [0];
+    for (let i = 1; i < path.length; i++) {
+      const dx = (path[i][0] - path[i - 1][0]) * Math.cos((path[i][1] * Math.PI) / 180), dy = path[i][1] - path[i - 1][1];
+      c.push(c[i - 1] + Math.hypot(dx, dy));
+    }
+    cumCache.set(path, c);
+  }
+  return c;
+}
+/** Point at fraction f (0..1) along a path. */
+function along(path: LL[], f: number): LL {
+  const cum = cumOf(path), d = f * cum[cum.length - 1];
+  let i = 1;
+  while (i < cum.length - 1 && cum[i] < d) i++;
+  const t = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+  return [path[i - 1][0] + (path[i][0] - path[i - 1][0]) * t, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * t];
+}
+
+type Pending = Change & { createdT: number; step: number };
+type Label = { pos: LL; text: string; color: [number, number, number]; prio?: number };
+
+/** Keep the most important labels when they would overlap on screen (hovered > ETAs > the rest). */
+function declutter(labels: Label[], project: (p: LL) => [number, number] | null): Label[] {
+  const kept: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  const out: Label[] = [];
+  for (const l of [...labels].sort((a, b) => (b.prio ?? 0) - (a.prio ?? 0))) {
+    const p = project(l.pos);
+    if (!p) { out.push(l); continue; }
+    const w = l.text.length * 6.6 + 12, x0 = p[0] - w / 2, x1 = p[0] + w / 2, y1 = p[1] - 18, y0 = y1 - 17;
+    if (kept.some((k) => x0 < k.x1 && x1 > k.x0 && y0 < k.y1 && y1 > k.y0)) continue;
+    kept.push({ x0, x1, y0, y1 });
+    out.push(l);
+  }
+  return out;
+}
+
+/**
+ * Decision layers: jamming zones, operator constraints, and the proposed re-allocation:
+ * abandoned trajectories (red, crossed out), new trajectories (animated), step numbers,
+ * ETA / handoff labels, and a preview of an alternative vehicle's route on hover.
+ */
+function planLayers(
+  zones: Zone[], constraints: Constraint[], pending: Pending[], hover: string | null,
+  vehiclePos: (id: string) => LL | undefined, clock: (t: number) => string,
+  alt: { path: LL[]; vehicle: string; eta: string } | null, now: number,
+  project: (p: LL) => [number, number] | null,
+) {
   const withPath = pending.filter((c) => c.path && c.path.length > 1);
   const relays = pending.filter((c) => c.kind === "relay" && c.at);
+  const abandoned = pending.filter((c) => c.before && c.before.path.length > 1);
   const hovered = new Set(hover?.split("|") ?? []);
-  const w = (c: Change) => (hovered.has(c.id) ? 5 : 2.5);
-  const a = (c: Change) => (hover && !hovered.has(c.id) ? 90 : 230);
+  const focus = (c: Change) => !hover || hovered.has(c.id);
+  const w = (c: Change) => (hovered.has(c.id) ? 5 : 3);
+  const a = (c: Change) => (focus(c) ? 235 : 70);
+  // Comets running along each new trajectory: direction of travel at a glance.
+  const comets: { pos: LL; color: [number, number, number, number]; r: number }[] = [];
+  for (const c of withPath) {
+    const len = cumOf(c.path!).at(-1)!;
+    const n = Math.max(2, Math.min(7, Math.round(len / 0.04)));
+    const phase = (now / 4000) % 1;
+    for (let k = 0; k < n; k++) {
+      const f = (phase + k / n) % 1;
+      comets.push({ pos: along(c.path!, f), color: [...GHOST[c.kind], focus(c) ? 255 : 80], r: hovered.has(c.id) ? 5 : 3.5 });
+    }
+  }
+  const labels: Label[] = [];
+  for (const c of withPath) {
+    if (c.kind === "recon") continue;
+    const eta = c.etaS !== undefined ? clock(c.createdT + c.etaS) : "";
+    const lateBy = c.deadlineS !== undefined && c.etaS !== undefined ? c.etaS - c.deadlineS : undefined;
+    const tail = lateBy === undefined ? "" : lateBy > 0 ? ` · ${Math.round(lateBy / 60)} MIN LATE` : ` · ${Math.round(-lateBy / 60)} MIN EARLY`;
+    labels.push({ pos: c.path!.at(-1)!, text: `${c.vehicle} ${c.kind === "rtb" ? "BACK AT BASE" : "ARRIVES"} ${eta}${tail}`, color: c.kind === "rtb" ? [255, 140, 140] : [223, 184, 68], prio: (hovered.has(c.id) ? 10 : 0) + (c.kind === "assign" ? 4 : 3) });
+  }
+  for (const c of relays) labels.push({ pos: c.at!, text: `${c.vehicle} RELAYING RADIO FROM ${c.etaS !== undefined ? clock(c.createdT + c.etaS) : ""}`, color: [120, 180, 255], prio: (hovered.has(c.id) ? 10 : 0) + 3 });
+  for (const c of abandoned) labels.push({ pos: along(c.before!.path, 0.5), text: `✕ ${c.vehicle} STOPS GOING ${c.before!.label.replace("→ ", "TO ").replace("FSP", "BASE").toUpperCase()}`, color: [255, 120, 120], prio: (hovered.has(c.id) ? 10 : 0) + 1 });
+  for (const c of pending) if (c.handoff) {
+    const p = vehiclePos(c.handoff.from);
+    if (p) labels.push({ pos: p, text: `${c.handoff.what.toUpperCase()} GOES TO ${c.handoff.to}`, color: [223, 184, 68], prio: (hovered.has(c.id) ? 10 : 0) + 2 });
+  }
+  const steps = pending.map((c) => ({ c, pos: vehiclePos(c.vehicle) })).filter((x) => x.pos) as { c: Pending; pos: LL }[];
+  const mono = { fontFamily: "IBM Plex Mono, monospace", characterSet: "auto" as const };
   return [
     new ScatterplotLayer<Zone>({
       id: "jam-zones", data: zones.filter((z) => z.active), getPosition: (z) => z.center, getRadius: (z) => z.radiusM,
@@ -33,7 +112,7 @@ function planLayers(zones: Zone[], constraints: Constraint[], pending: Change[],
     }),
     new TextLayer<Zone>({
       id: "jam-labels", data: zones.filter((z) => z.active), getPosition: (z) => z.center, getText: () => "EW · GNSS/RF JAMMING",
-      getSize: 11, getColor: [255, 140, 140, 255], fontFamily: "IBM Plex Mono, monospace", fontWeight: 700,
+      getSize: 11, getColor: [255, 140, 140, 255], ...mono, fontWeight: 700,
       background: true, getBackgroundColor: [40, 8, 10, 220], backgroundPadding: [5, 2],
     }),
     new PathLayer<Constraint, PathStyleExtensionProps<Constraint>>({
@@ -42,26 +121,60 @@ function planLayers(zones: Zone[], constraints: Constraint[], pending: Change[],
     }),
     new TextLayer<Constraint>({
       id: "constraint-labels", data: constraints.filter((c) => c.path), getPosition: (c) => c.path![Math.floor(c.path!.length * 0.6)],
-      getText: () => "AVOID · UNDER OBSERVATION", getSize: 10, getColor: [240, 157, 36, 255], fontFamily: "IBM Plex Mono, monospace", fontWeight: 700,
+      getText: () => "AVOID · UNDER OBSERVATION", getSize: 10, getColor: [240, 157, 36, 255], ...mono, fontWeight: 700,
       background: true, getBackgroundColor: [13, 18, 21, 230], backgroundPadding: [4, 2],
     }),
-    new PathLayer<Change, PathStyleExtensionProps<Change>>({
-      id: "ghost-routes", data: withPath, getPath: (c) => c.path!, getColor: (c) => [...GHOST[c.kind], a(c)],
-      getWidth: w, widthUnits: "pixels", getDashArray: [6, 4], extensions: [dashExt], capRounded: true,
+    // What gets abandoned: the old trajectory, red and dotted.
+    new PathLayer<Pending, PathStyleExtensionProps<Pending>>({
+      id: "abandoned", data: abandoned, getPath: (c) => c.before!.path, getColor: (c) => [255, 100, 100, focus(c) ? 170 : 50],
+      getWidth: 3, widthUnits: "pixels", getDashArray: [1.5, 2.5], extensions: [dashExt], capRounded: true,
+      updateTriggers: { getColor: hover },
+    }),
+    // Alternative vehicle previewed from the comparison chart.
+    new PathLayer<{ path: LL[] }, PathStyleExtensionProps<{ path: LL[] }>>({
+      id: "alt-preview", data: alt ? [alt] : [], getPath: (d) => d.path, getColor: [200, 210, 215, 210],
+      getWidth: 3, widthUnits: "pixels", getDashArray: [4, 3], extensions: [dashExt],
+    }),
+    // New trajectories: soft glow + solid line + running comets.
+    new PathLayer<Pending>({
+      id: "ghost-glow", data: withPath, getPath: (c) => c.path!, getColor: (c) => [...GHOST[c.kind], focus(c) ? 45 : 12],
+      getWidth: (c) => w(c) + 8, widthUnits: "pixels", capRounded: true, jointRounded: true,
       updateTriggers: { getWidth: hover, getColor: hover },
     }),
-    new LineLayer<Change>({
+    new PathLayer<Pending>({
+      id: "ghost-routes", data: withPath, getPath: (c) => c.path!, getColor: (c) => [...GHOST[c.kind], a(c)],
+      getWidth: w, widthUnits: "pixels", capRounded: true, jointRounded: true,
+      updateTriggers: { getWidth: hover, getColor: hover },
+    }),
+    new ScatterplotLayer<(typeof comets)[number]>({
+      id: "ghost-comets", data: comets, getPosition: (d) => d.pos, getRadius: (d) => d.r, radiusUnits: "pixels",
+      getFillColor: (d) => d.color, stroked: true, getLineColor: [13, 18, 21, 255], lineWidthUnits: "pixels", getLineWidth: 1,
+    }),
+    new LineLayer<Pending>({
       id: "ghost-relay-legs", data: relays.filter((c) => vehiclePos(c.vehicle)), getSourcePosition: (c) => vehiclePos(c.vehicle)!, getTargetPosition: (c) => c.at!,
       getColor: (c) => [...GHOST.relay, a(c)], getWidth: w, widthUnits: "pixels", updateTriggers: { getWidth: hover, getColor: hover },
     }),
-    new ScatterplotLayer<Change>({
-      id: "ghost-relays", data: relays, getPosition: (c) => c.at!, getRadius: (c) => c.radiusM ?? 500,
+    new ScatterplotLayer<Pending>({
+      id: "ghost-relays", data: relays, getPosition: (c) => c.at!, getRadius: (c) => (c.radiusM ?? 500) * (1 + 0.25 * Math.sin(now / 300)),
       stroked: true, filled: true, getFillColor: [...GHOST.relay, 30], getLineColor: (c) => [...GHOST.relay, a(c)], lineWidthUnits: "pixels", getLineWidth: w,
       updateTriggers: { getLineWidth: hover, getLineColor: hover },
     }),
+    // Step numbers on the vehicles involved.
+    new TextLayer<{ c: Pending; pos: LL }>({
+      id: "step-numbers", data: steps, getPosition: (d) => d.pos, getText: (d) => String(d.c.step), getSize: 11,
+      getColor: [13, 18, 21, 255], ...mono, fontWeight: 700, getPixelOffset: [17, -17],
+      background: true, getBackgroundColor: (d) => [...GHOST[d.c.kind], focus(d.c) ? 255 : 90], backgroundPadding: [4, 1],
+      getBorderColor: [13, 18, 21, 255], getBorderWidth: 1, updateTriggers: { getBackgroundColor: hover },
+    }),
+    new TextLayer<Label>({
+      id: "plan-labels", data: declutter([...labels, ...(alt ? [{ pos: alt.path.at(-1)!, text: `IF ${alt.vehicle}: ARRIVES ${alt.eta}`, color: [200, 210, 215] as [number, number, number], prio: 20 }] : [])], project),
+      getPosition: (d) => d.pos, getText: (d) => d.text, getColor: (d) => [...d.color, 255], getSize: 10.5, ...mono, fontWeight: 700,
+      getPixelOffset: [0, -20], background: true, getBackgroundColor: [13, 18, 21, 225], backgroundPadding: [5, 2],
+      getTextAnchor: "middle", getAlignmentBaseline: "bottom",
+    }),
   ];
 }
-import { simDate, zuluHm } from "./time";
+import { localHms, simDate, zuluHm } from "./time";
 
 import { DEM_SOURCE, EXAGGERATION } from "./tiles";
 
@@ -175,8 +288,15 @@ export function MapView() {
   // Rebuild deck layers on every store change (10 Hz ticks).
   useEffect(() => {
     const render = () => {
-      const { vehicles, sites, routes, selectedId, select, setHover, t, terrain3d, scenario, graphics, zoom, layers, plan, hoverChange } = useStore.getState();
-      const pendingChanges = plan?.proposals.flatMap((p) => p.changes.filter((c) => c.status === "pending")) ?? [];
+      const { vehicles, sites, routes, selectedId, select, setHover, t, terrain3d, scenario, graphics, zoom, layers, plan, hoverChange, hoverAlt } = useStore.getState();
+      const pendingChanges: Pending[] = [];
+      for (const p of plan?.proposals ?? []) for (const c of p.changes) if (c.status === "pending") pendingChanges.push({ ...c, createdT: p.createdT, step: pendingChanges.length + 1 });
+      // Local time, like the big clock and the plain-language cards.
+      const clock = (st: number) => (scenario ? localHms(simDate(scenario.start, st)).slice(0, 5) : "");
+      const altC = hoverAlt ? pendingChanges.find((c) => c.id === hoverAlt.changeId) : undefined;
+      const altA = altC?.alternatives.find((x) => x.vehicle === hoverAlt?.vehicle);
+      const altPreview = altC && altA?.path && altA.path.length > 1
+        ? { path: altA.path, vehicle: altA.vehicle, eta: altA.etaS !== undefined ? clock(altC.createdT + altA.etaS) : "" } : null;
       const lkp = (v: VehicleState) => (scenario ? `LKP ${zuluHm(simDate(scenario.start, v.lastContact))}` : "LKP");
       const offline = vehicles.filter((v) => !v.contact);
       const z = (m: number) => (terrain3d ? m * EXAGGERATION : 0);
@@ -195,11 +315,13 @@ export function MapView() {
       };
       const pulse = (performance.now() / 1200) % 1;
       const routeData = Object.entries(routes).map(([id, path]) => ({ id, path, boat: byId.get(id)?.type === "usv.surface" }));
+      const planAll = planLayers(plan?.zones ?? [], plan?.constraints ?? [], pendingChanges, hoverChange, (id) => vehicles.find((v) => v.id === id)?.pos, clock, altPreview, performance.now(), (p) => { const m = map.current; if (!m) return null; const q = m.project(p as [number, number]); return [q.x, q.y]; });
+      const planBelow = planAll.slice(0, -2), planAbove = planAll.slice(-2); // step numbers + labels over the symbols
       overlay.current?.setProps({
         layers: [
           // Tactical graphics sit under everything (2D only: they are not draped on terrain).
           ...tacticalLayers(graphics, sites.find((s) => s.kind === "forward_support_point")?.pos, zoom, !terrain3d, layers),
-          ...planLayers(plan?.zones ?? [], plan?.constraints ?? [], pendingChanges, hoverChange, (id) => vehicles.find((v) => v.id === id)?.pos),
+          ...planBelow,
           new PathLayer<{ id: string; path: RoutePath; boat: boolean }>({
             id: "routes",
             data: routeData,
@@ -314,14 +436,38 @@ export function MapView() {
             onHover: (info) => setHover(info.object ? { id: info.object.id, x: info.x, y: info.y } : null),
             updateTriggers: { getIcon: [selectedId, t], getSize: [selectedId, t] }, // t: states change with ticks
           }),
+          ...planAbove,
         ],
         getCursor: ({ isHovering }) => (useStore.getState().armed ? "cell" : isHovering ? "pointer" : "crosshair"),
       });
     };
     render();
     symbolFontReady.then(render); // re-render once the monospace font is available
-    return useStore.subscribe(render);
+    // Animate proposed trajectories (~30 fps) while something awaits a decision.
+    let raf = 0, last = 0;
+    const loop = (ts: number) => {
+      raf = requestAnimationFrame(loop);
+      if (ts - last < 33) return;
+      last = ts;
+      if (useStore.getState().plan?.proposals.some((p) => p.changes.some((c) => c.status === "pending"))) render();
+    };
+    raf = requestAnimationFrame(loop);
+    const unsub = useStore.subscribe(render);
+    return () => { cancelAnimationFrame(raf); unsub(); };
   }, []);
+
+  // "Show me on the map": frame the places a problem involves.
+  useEffect(
+    () =>
+      useStore.subscribe((s, prev) => {
+        const f = s.focusMap;
+        if (!f || f === prev.focusMap || !map.current || !f.pts.length) return;
+        const xs = f.pts.map((p) => p[0]), ys = f.pts.map((p) => p[1]);
+        const pad = 0.02;
+        map.current.fitBounds([[Math.min(...xs) - pad, Math.min(...ys) - pad], [Math.max(...xs) + pad, Math.max(...ys) + pad]], { padding: 80, duration: 1200, maxZoom: 12.5 });
+      }),
+    [],
+  );
 
   // Fly to a vehicle when it is selected.
   useEffect(
