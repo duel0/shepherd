@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { ScenarioSchema, type Change, type Proposal } from "@shepherd/shared";
+import { haversineM, ScenarioSchema, type Change, type LonLat, type Proposal } from "@shepherd/shared";
 import { Roads } from "../src/roads";
 import { Dem } from "../src/dem";
 import { Simulation } from "../src/sim";
@@ -33,6 +33,8 @@ export class World {
   /** called after every planner run that may have produced something new */
   operator?: Operator;
   checks: ((w: World) => void)[] = [invariants];
+  /** last true position of each vehicle, for the no-teleport check */
+  lastPos = new Map<string, { pos: LonLat; t: number }>();
 
   /** Advance to sim time t, one second at a time, running the planner like the server does. */
   until(t: number) {
@@ -64,6 +66,16 @@ export function invariants(w: World) {
       assert.equal(v.report.contact, false, `${id} is off but reported in contact at t=${sim.t}`);
       assert.equal(s.taskId, null, `${id} is off but still holds task ${s.taskId} at t=${sim.t}`);
     }
+  }
+  // No teleporting: nothing moves faster than it can (km/h, with margin).
+  const MAX_KMH: Record<string, number> = { "ugv.tracked": 25, "uav.vtol": 70, "uav.multirotor": 50, "usv.surface": 25 };
+  for (const v of sim.vehicles) {
+    const prev = w.lastPos.get(v.spec.id);
+    if (prev && sim.t > prev.t) {
+      const d = haversineM(prev.pos, v.state.pos), lim = (MAX_KMH[v.spec.type] / 3.6) * (sim.t - prev.t) + 5;
+      assert.ok(d <= lim, `${v.spec.id} jumped ${Math.round(d)} m in ${(sim.t - prev.t).toFixed(1)} s (mode ${v.mode.kind}) at t=${sim.t}`);
+    }
+    w.lastPos.set(v.spec.id, { pos: v.state.pos, t: sim.t });
   }
   for (const t of sim.tasks.values()) {
     if (t.status === "assigned" && t.assignee) {

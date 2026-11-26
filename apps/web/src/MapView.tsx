@@ -42,6 +42,35 @@ function along(path: LL[], f: number): LL {
   return [path[i - 1][0] + (path[i][0] - path[i - 1][0]) * t, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * t];
 }
 
+/**
+ * Position updates that jump (a vehicle comes back into radio contact and its last known
+ * position is replaced by a fresh fix) glide on screen instead of popping.
+ */
+const GLIDE_MS = 1200;
+const GLIDE_MIN_M = 600; // above normal per-update movement even at 120× speed
+const lastFix = new Map<string, LL>();
+const glides = new Map<string, { from: LL; t0: number }>();
+let glideScenario: unknown = null;
+const metres = (a: LL, b: LL) => Math.hypot((a[0] - b[0]) * 111_320 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 110_540);
+function shownPos(id: string, pos: LL, now: number): LL {
+  const prev = lastFix.get(id);
+  const g = glides.get(id);
+  const ease = (f: number) => 1 - (1 - f) ** 3;
+  const current = (): LL => {
+    if (!g || !prev) return prev ?? pos;
+    const f = ease(Math.min(1, (now - g.t0) / GLIDE_MS));
+    return [g.from[0] + (prev[0] - g.from[0]) * f, g.from[1] + (prev[1] - g.from[1]) * f];
+  };
+  if (prev && metres(prev, pos) > GLIDE_MIN_M) glides.set(id, { from: current(), t0: now });
+  lastFix.set(id, pos);
+  const gg = glides.get(id);
+  if (!gg) return pos;
+  const f = (now - gg.t0) / GLIDE_MS;
+  if (f >= 1) { glides.delete(id); return pos; }
+  const e = ease(f);
+  return [gg.from[0] + (pos[0] - gg.from[0]) * e, gg.from[1] + (pos[1] - gg.from[1]) * e];
+}
+
 type Pending = Change & { createdT: number; step: number };
 type Label = { pos: LL; text: string; color: [number, number, number]; prio?: number };
 
@@ -288,7 +317,11 @@ export function MapView() {
   // Rebuild deck layers on every store change (10 Hz ticks).
   useEffect(() => {
     const render = () => {
-      const { vehicles, sites, routes, selectedId, select, setHover, t, terrain3d, scenario, graphics, zoom, layers, plan, hoverChange, hoverAlt } = useStore.getState();
+      const { vehicles: raw, sites, routes, selectedId, select, setHover, t, terrain3d, scenario, graphics, zoom, layers, plan, hoverChange, hoverAlt } = useStore.getState();
+      // A reset or a jump in time (new scenario object) is not a glide.
+      if (scenario !== glideScenario) { glideScenario = scenario; lastFix.clear(); glides.clear(); }
+      const nowMs = performance.now();
+      const vehicles = raw.map((v) => { const p = shownPos(v.id, v.pos, nowMs); return p === v.pos ? v : { ...v, pos: p }; });
       const pendingChanges: Pending[] = [];
       for (const p of plan?.proposals ?? []) for (const c of p.changes) if (c.status === "pending") pendingChanges.push({ ...c, createdT: p.createdT, step: pendingChanges.length + 1 });
       // Local time, like the big clock and the plain-language cards.
@@ -449,7 +482,7 @@ export function MapView() {
       raf = requestAnimationFrame(loop);
       if (ts - last < 33) return;
       last = ts;
-      if (useStore.getState().plan?.proposals.some((p) => p.changes.some((c) => c.status === "pending"))) render();
+      if (glides.size || useStore.getState().plan?.proposals.some((p) => p.changes.some((c) => c.status === "pending"))) render();
     };
     raf = requestAnimationFrame(loop);
     const unsub = useStore.subscribe(render);

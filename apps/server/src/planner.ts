@@ -272,15 +272,15 @@ export class Planner {
       const air = isAir(v.spec.type), id = v.spec.id;
       drafts.push({
         key, kind: "recovery", vehicle: id,
-        title: air ? `Recovery team retrieves ${id}` : `Recovery crew recharges ${id} on site`,
-        summary: air ? "Ground team collects the aircraft and brings it to the FSP for a new battery (~30 min)." : "A crew drives out with a charger and brings it back to 60% (~20 min).",
+        title: air ? `Recovery team swaps ${id}'s battery` : `Recovery crew recharges ${id} on site`,
+        summary: air ? "Ground team swaps the battery where it landed (~30 min); it then flies back to the FSP." : "A crew drives out with a charger and brings it back to 60% (~20 min).",
         reasons: [
           { label: "Battery", value: "0% · switched off", tone: "crit" },
           { label: "Last known position", value: `${km(haversineM(v.report.pos, this.sim.fsp))} from the FSP`, tone: "warn" },
         ],
         alternatives: [],
         ifRejected: `${id} stays off and out of every plan.`,
-        timeline: [{ label: air ? "retrieval to FSP" : "crew recharging", kind: "wait", startS: 0, endS: air ? RECOVERY_AIR_S : RECOVERY_GROUND_S }],
+        timeline: [{ label: air ? "crew swapping battery" : "crew recharging", kind: "wait", startS: 0, endS: air ? RECOVERY_AIR_S : RECOVERY_GROUND_S }],
         run: () => this.sim.cmdRecovery(id),
         check: () => { const x = this.sim.vehicle(id)!; return x.destroyed ? "destroyed" : !x.depleted ? "already back in service" : x.recoveryAt !== undefined ? "recovery already requested" : null; },
         alts: new Map(),
@@ -410,7 +410,7 @@ export class Planner {
         story: {
           headline: `${x.id} has a dead battery`,
           what: x.air ? "It ran out of power and made an emergency landing. It is switched off." : "Its battery is empty, so it is switched off: it can't move or use its radio.",
-          steps: [{ vehicle: x.id, d: x.draftIdx, text: x.air ? "is picked up by a ground team and brought to base for a new battery (about 30 min)" : "gets a repair crew, who drive out and recharge it where it is (about 20 min)" }],
+          steps: [{ vehicle: x.id, d: x.draftIdx, text: x.air ? "gets a ground team, who swap its battery where it landed; it then flies back to base (about 30 min)" : "gets a repair crew, who drive out and recharge it where it is (about 20 min)" }],
           result: `${x.id} is back in service in about ${x.air ? 30 : 20} min. Until then, no plan can use it.`,
           tone: "ok",
           focus: [this.posOf(x.id)!].filter(Boolean),
@@ -420,7 +420,7 @@ export class Planner {
           ? "Its battery ran flat and it made a forced landing. It can't fly, talk or take part in any plan until it is recovered."
           : "Its battery is at 0%. It can't drive, talk or take part in any plan until someone recharges it.",
         solution: x.air
-          ? `Send the recovery team: they bring ${x.id} back to the FSP and swap its battery (~30 min).`
+          ? `Send the recovery team: they swap ${x.id}'s battery where it landed (~30 min) and it flies back to the FSP.`
           : `Send the recovery crew with a charger: ${x.id} is back in service at 60% in ~20 min.`,
       });
     }

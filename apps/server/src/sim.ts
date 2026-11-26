@@ -281,7 +281,7 @@ export class Simulation {
     if (!v.depleted) { v.legs = []; v.mode = { kind: "hold" }; v.state.spd = 0; this.unassign(id, `${id} handed to recovery`); }
     v.state.order = `awaiting recovery crew (ETA ${Math.round((v.recoveryAt - this.t) / 60)} min)`;
     if (v.report.contact) this.report(v); else v.report = { ...v.report, order: v.state.order };
-    this.emit(id, "info", "task", `Recovery crew requested · ${air ? "retrieval to FSP" : "recharge on site"} in ${Math.round((v.recoveryAt - this.t) / 60)} min`);
+    this.emit(id, "info", "task", `Recovery crew requested · ${air ? "battery swap where it landed" : "recharge on site"} in ${Math.round((v.recoveryAt - this.t) / 60)} min`);
     this.planVersion++;
   }
 
@@ -324,11 +324,14 @@ export class Simulation {
       v.mode = { kind: "hold" };
       s.spd = 0;
       if (air) {
-        s.pos = this.fsp; s.energy = 1; s.status = "landed"; s.altMsl = s.ground; s.alt = 0; s.order = "recovered to FSP · ready";
+        // The ground team swaps the battery where it came down; it then flies itself home.
+        s.energy = 1;
+        v.mode = { kind: "goto", target: this.fsp, then: "land", label: "RTB" };
+        s.status = "rtb"; s.order = "recovered · flying back to base";
       } else {
         s.energy = Math.max(s.energy, 0.6); s.status = "holding"; s.order = "recharged by recovery crew · ready";
       }
-      this.emit(id, "info", "task", air ? "Recovered to the FSP, battery replaced: ready" : "Recovery crew recharged it to 60%: ready");
+      this.emit(id, "info", "task", air ? "Recovery team swapped its battery: flying back to base" : "Recovery crew recharged it to 60%: ready");
       this.updateLinks();
       if (s.link >= LINK_LOST) this.report(v);
       this.triggers.push(`${id} recovered`);
@@ -365,7 +368,9 @@ export class Simulation {
     });
     v.state.taskId = taskId;
     v.legs = [];
-    v.mode = { kind: "goto", target: at, then: { kind: "orbit", center: at, radiusM, angle: 0, relay: true }, label: "relay" };
+    // Fly to the near edge of the circle, then join the orbit there (no jump onto the circle).
+    const entry = bearingDeg(at, v.state.pos);
+    v.mode = { kind: "goto", target: destination(at, entry, radiusM), then: { kind: "orbit", center: at, radiusM, angle: entry, relay: true }, label: "relay" };
     v.state.order = "→ relay station";
     this.acknowledge(id);
   }
@@ -754,9 +759,19 @@ export class Simulation {
       s.status = "moving";
       this.drain(s, dt);
     } else if (m.kind === "orbit") {
-      m.angle = (m.angle + (((kmh / 3.6) * dt) / m.radiusM) * (180 / Math.PI)) % 360;
-      s.pos = destination(m.center, m.angle, m.radiusM);
-      s.hdg = (m.angle + 90) % 360;
+      const stepM = (kmh / 3.6) * dt;
+      const r = haversineM(m.center, s.pos);
+      if (Math.abs(r - m.radiusM) > stepM * 1.5) {
+        // Not on the circle yet: fly to it at normal speed, never snap.
+        if (r > 1) m.angle = bearingDeg(m.center, s.pos);
+        const target = destination(m.center, m.angle, m.radiusM);
+        s.hdg = bearingDeg(s.pos, target);
+        s.pos = destination(s.pos, s.hdg, Math.min(stepM, haversineM(s.pos, target)));
+      } else {
+        m.angle = (m.angle + (stepM / m.radiusM) * (180 / Math.PI)) % 360;
+        s.pos = destination(m.center, m.angle, m.radiusM);
+        s.hdg = (m.angle + 90) % 360;
+      }
       s.spd = kmh;
       s.status = "orbiting";
       this.drain(s, dt);
