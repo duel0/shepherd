@@ -9,8 +9,6 @@ const SAMPLE_EVERY = 5; // ticks (10 Hz → 2 samples per second)
 /** Telemetry history lives outside React state: it changes every tick and is read on render. */
 export const history = new Map<string, Sample[]>();
 let tickCount = 0;
-/** keys of the problems currently awaiting a decision */
-let seenIssues = new Set<string>();
 
 interface Hover { id: string; x: number; y: number }
 
@@ -27,6 +25,7 @@ export type LayerKey = keyof typeof LAYERS;
 
 interface State {
   connected: boolean;
+  lastTickAt: number | null;
   scenario: { id: string; name: string; start: string } | null;
   sites: Site[];
   routes: Record<string, RoutePath>;
@@ -74,6 +73,7 @@ interface State {
 
 export const useStore = create<State>((set) => ({
   connected: false,
+  lastTickAt: null,
   scenario: null,
   sites: [],
   routes: {},
@@ -109,17 +109,12 @@ export const useStore = create<State>((set) => ({
   apply: (m) => {
     if (m.type === "init") {
       history.clear();
-      seenIssues.clear();
-      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events, graphics: m.graphics, plan: m.plan });
+      tickCount = 0;
+      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events, graphics: m.graphics, plan: m.plan, vehicles: [], t: 0, lastTickAt: null });
     } else if (m.type === "routes") set({ routes: m.routes });
     else if (m.type === "plan") {
-      // Only a genuinely new problem pulls the operator to the PLAN tab (not a re-plan of one already shown).
-      set((s) => {
-        const pendingIssues = m.plan.proposals.flatMap((p) => p.issues.filter((i) => i.changeIds.some((id) => p.changes.find((c) => c.id === id)?.status === "pending")));
-        const fresh = pendingIssues.some((i) => !seenIssues.has(i.key));
-        seenIssues = new Set(pendingIssues.map((i) => i.key));
-        return { plan: m.plan, ...(fresh && s.tab !== "inject" ? { tab: "plan" as const } : {}) };
-      });
+      // The existing PLAN badge announces updates without replacing the current view.
+      set({ plan: m.plan });
     }
     else if (m.type === "events") set((s) => ({ events: [...s.events, ...m.events].slice(-200) }));
     else if (m.type === "tick") {
@@ -131,7 +126,7 @@ export const useStore = create<State>((set) => ({
           history.set(v.id, h);
         }
       }
-      set({ t: m.t, speed: m.speed, vehicles: m.vehicles });
+      set({ t: m.t, speed: m.speed, vehicles: m.vehicles, lastTickAt: performance.now() });
     }
   },
 }));

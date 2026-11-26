@@ -38,4 +38,12 @@ npm install
 npm run dev          # server on :8787, web app on http://localhost:5173
 ```
 
+Frontend connection reliability: a global banner appears while disconnected, waiting
+for data, or after 5 seconds without a tick. Freshness uses elapsed real time, so a
+paused simulation remains live while server ticks arrive. Commands are not sent
+until fresh ticks resume; they are never queued for replay. A connection without
+ticks is closed after 10 seconds and retried after one second. Reconnecting clears
+old telemetry history. Incoming proposals update the PLAN badge without switching
+the open panel. Run `npm run test:web` for frontend state and freshness checks.
+
 Road data for the Rūdninkai–Šalčininkai–Eišiškės corridor is pre-built in `data/roads.json` from OpenStreetMap (© OpenStreetMap contributors, ODbL). To rebuild it: `npm run fetch:roads && npm run build:roads`.

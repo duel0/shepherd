@@ -13,7 +13,8 @@
     "fetch:roads": "tsx scripts/fetch-roads.ts",
     "typecheck": "tsc -p packages/shared && tsc -p apps/server && tsc -p apps/web",
     "fetch:dem": "tsx scripts/fetch-dem.ts",
-    "test": "tsx --test apps/server/test/*.test.ts"
+    "test": "tsx --test apps/server/test/*.test.ts",
+    "test:web": "tsx --test apps/web/test/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

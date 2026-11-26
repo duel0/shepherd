@@ -10,6 +10,7 @@ import { InjectPanel } from "./InjectPanel";
 import { connect } from "./ws";
 import { useStore } from "./store";
 import { TwinGallery } from "./twin/Twin";
+import { ConnectionStatus } from "./ConnectionStatus";
 
 connect();
 
@@ -28,6 +29,7 @@ function App() {
   return (
     <div className="app">
       <TopBar />
+      <ConnectionStatus />
       <div className="main">
         <FleetPanel />
         <div className="center">

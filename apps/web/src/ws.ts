@@ -1,19 +1,52 @@
 import type { ClientMessage, ServerMessage } from "@shepherd/shared";
 import { useStore } from "./store";
+import { connectionState } from "./connection";
 
-const URL = `ws://${location.hostname}:8787/ws`;
+const URL = `${location.protocol === "https:" ? "wss" : "ws"}://${location.hostname}:8787/ws`;
 let socket: WebSocket | null = null;
+let retry: ReturnType<typeof setTimeout> | null = null;
 
 export function connect(): void {
-  socket = new WebSocket(URL);
-  socket.onopen = () => useStore.getState().setConnected(true);
-  socket.onmessage = (e) => useStore.getState().apply(JSON.parse(e.data) as ServerMessage);
-  socket.onclose = () => {
+  if (socket && socket.readyState !== WebSocket.CLOSED) return;
+  if (retry !== null) { clearTimeout(retry); retry = null; }
+  const current = new WebSocket(URL);
+  socket = current;
+  let lastUpdate = performance.now();
+  const watchdog = setInterval(() => {
+    if (performance.now() - lastUpdate >= 10_000) current.close();
+  }, 1_000);
+  current.onopen = () => {
+    if (socket !== current) return;
+    useStore.setState({ connected: true, lastTickAt: null });
+  };
+  current.onmessage = (e) => {
+    if (socket !== current) return;
+    try {
+      const message = JSON.parse(e.data) as ServerMessage;
+      if (!message || typeof message !== "object") return;
+      // A valid tick is the heartbeat, including while simulation time is paused.
+      if (message.type === "tick") {
+        if (!Number.isFinite(message.t) || !Number.isFinite(message.speed) || !Array.isArray(message.vehicles)) return;
+        lastUpdate = performance.now();
+      }
+      useStore.getState().apply(message);
+    } catch {
+      // A malformed packet must not break subsequent messages or reconnect handling.
+    }
+  };
+  current.onerror = () => current.close();
+  current.onclose = () => {
+    clearInterval(watchdog);
+    if (socket !== current) return;
+    socket = null;
     useStore.getState().setConnected(false);
-    setTimeout(connect, 1000); // keep trying: the server may restart during development
+    retry = setTimeout(connect, 1000);
   };
 }
 
 export function send(msg: ClientMessage): void {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+  const { connected, lastTickAt } = useStore.getState();
+  if (socket?.readyState === WebSocket.OPEN && connectionState(connected, lastTickAt, performance.now()) === "live") {
+    socket.send(JSON.stringify(msg));
+  }
 }
