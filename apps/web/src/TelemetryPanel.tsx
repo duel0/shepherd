@@ -35,6 +35,11 @@ export function TelemetryPanel() {
       </header>
 
       {!v.contact && <OfflineBanner v={v} />}
+      <div className="observation-meta muted">
+        <div>Source: simulated telemetry · {v.contact ? "received state" : "last known state"}</div>
+        <div>Health: {v.contact ? (v.faults.length ? "reported faults" : "nominal") : "current health unknown"} · Command link: {v.contact ? "available" : "unavailable"}</div>
+        <div>Assignment: {v.taskId ?? "none reported"} · Routes and arrival times are planned estimates.</div>
+      </div>
       <VehicleTwin v={v} />
 
       <div className="tele-order">
@@ -96,7 +101,7 @@ function OfflineBanner({ v }: { v: VehicleState }) {
   return (
     <div className="offline-banner">
       <div className="ob-title">OFFLINE · NO CONTACT</div>
-      <div className="mono">{OFFLINE_REASON[v.status] ?? "Signal lost"}</div>
+      <div className="mono">Last reported: {OFFLINE_REASON[v.status] ?? v.status}</div>
       <div className="mono muted">
         last data {start ? zuluHms(simDate(start, v.lastContact)) : ""} · {ago(t - v.lastContact)} ago · values below are frozen
       </div>

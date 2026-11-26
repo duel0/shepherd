@@ -38,11 +38,12 @@ export function TopBar() {
   const d = scenario ? simDate(scenario.start, t) : null;
   const vehicles = useStore((s) => s.vehicles);
   const nextT = useStore((s) => s.plan?.nextScriptT);
-  const r = { FMC: 0, PMC: 0, NMC: 0 };
+  const tasks = useStore((s) => s.plan?.tasks);
+  const r = { FMC: 0, PMC: 0, NMC: 0, UNKNOWN: 0 };
   for (const v of vehicles) r[readiness(v)]++;
   const linked = vehicles.filter((v) => v.contact).length;
-  const logpacs = vehicles.filter((v) => v.type === "ugv.tracked" && v.payload);
-  const delivered = logpacs.filter((v) => v.contact && v.status === "arrived").length;
+  const logpacs = tasks?.filter((task) => task.type === "deliver") ?? [];
+  const delivered = logpacs.filter((task) => task.status === "done").length;
   return (
     <header className="topbar">
       <div className="brand">
@@ -61,6 +62,7 @@ export function TopBar() {
         <span className="fmc">FMC {r.FMC}</span>
         <span className="pmc">PMC {r.PMC}</span>
         <span className="nmc">NMC {r.NMC}</span>
+        {r.UNKNOWN > 0 && <span className="muted">UNKNOWN {r.UNKNOWN}</span>}
         <span className="div" />
         <span>COMMS {linked}/{vehicles.length}</span>
         <span>LOGPAC {delivered}/{logpacs.length}</span>

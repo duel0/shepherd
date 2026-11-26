@@ -63,7 +63,7 @@ export function PlanPanel() {
           <div className="label">YOUR CONSTRAINTS</div>
           {plan.constraints.map((c) => (
             <div key={c.id} className="constraint">
-              <span className="c-kind mono">{c.kind === "avoid-route" ? "AVOID" : "EXCLUDE"}</span>
+              <span className="c-kind mono">{c.kind === "avoid-route" ? "PREFER AVOID" : c.kind === "block-route" ? "FORBID" : "EXCLUDE"}</span>
               <span>{c.label}</span>
               <button title="Lift this constraint" onClick={() => send({ type: "remove-constraint", id: c.id })}>✕</button>
             </div>
@@ -71,7 +71,6 @@ export function PlanPanel() {
         </section>
       )}
 
-      <TaskBoard tasks={plan.tasks} t={t} />
 
     </aside>
   );
@@ -131,7 +130,7 @@ function IssueCard({ p, issue }: { p: Proposal; issue: Issue }) {
   const status = issueStatus(p, issue);
   const changes = issue.changeIds.map((id) => p.changes.find((c) => c.id === id)!).filter(Boolean);
   const main = changes.find((c) => c.kind === "assign" || c.kind === "relay");
-  const decide = (action: "approve" | "reject", override?: "avoid-route" | "exclude-vehicle") => {
+  const decide = (action: "approve" | "reject", override?: "avoid-route" | "block-route" | "exclude-vehicle") => {
     setMenu(false);
     send({ type: "decide-issue", proposalId: p.id, issueId: issue.id, action, override });
   };
@@ -164,7 +163,10 @@ function IssueCard({ p, issue }: { p: Proposal; issue: Issue }) {
                 <div className="reject-menu">
                   <button onClick={() => decide("reject")}>No, don't do this</button>
                   {main?.kind === "assign" && main.path && (
-                    <button onClick={() => decide("reject", "avoid-route")}>That road is watched by the enemy → find another way</button>
+                    <>
+                    <button onClick={() => decide("reject", "avoid-route")}>Prefer another route (soft preference)</button>
+                    <button onClick={() => decide("reject", "block-route")}>Forbid this route (hard constraint)</button>
+                    </>
                   )}
                   {main && <button onClick={() => decide("reject", "exclude-vehicle")}>Don't use {main.vehicle} → pick another vehicle</button>}
                 </div>
@@ -189,7 +191,7 @@ function ChangeCard({ p, c }: { p: Proposal; c: Change }) {
   const setHover = useStore((s) => s.setHoverChange);
   const select = useStore((s) => s.select);
   const decided = c.status !== "pending";
-  const decide = (action: "approve" | "reject", extra: { override?: "avoid-route" | "exclude-vehicle"; alternative?: string } = {}) => {
+  const decide = (action: "approve" | "reject", extra: { override?: "avoid-route" | "block-route" | "exclude-vehicle"; alternative?: string } = {}) => {
     setMenu(false);
     send({ type: "decide", proposalId: p.id, changeId: c.id, action, ...extra });
   };
@@ -240,7 +242,10 @@ function ChangeCard({ p, c }: { p: Proposal; c: Change }) {
                 <div className="reject-menu">
                   <button onClick={() => decide("reject")}>Reject this change</button>
                   {c.kind === "assign" && c.path && (
-                    <button onClick={() => decide("reject", { override: "avoid-route" })}>Override: route is under observation → re-plan</button>
+                    <>
+                    <button onClick={() => decide("reject", { override: "avoid-route" })}>Prefer avoiding this route</button>
+                    <button onClick={() => decide("reject", { override: "block-route" })}>Forbid this route</button>
+                    </>
                   )}
                   <button onClick={() => decide("reject", { override: "exclude-vehicle" })}>Override: don't use {c.vehicle} → re-plan</button>
                 </div>
@@ -255,7 +260,7 @@ function ChangeCard({ p, c }: { p: Proposal; c: Change }) {
 
 const STATUS_ORDER: Record<Task["status"], number> = { pending: 0, assigned: 1, done: 2, failed: 3 };
 
-function TaskBoard({ tasks, t }: { tasks: Task[]; t: number }) {
+export function TaskBoard({ tasks, t }: { tasks: Task[]; t: number }) {
   const vehicles = useStore((s) => s.vehicles);
   const start = useStore((s) => s.scenario?.start);
   const select = useStore((s) => s.select);
@@ -265,17 +270,21 @@ function TaskBoard({ tasks, t }: { tasks: Task[]; t: number }) {
       <div className="label">TASKS <span className="muted">{tasks.filter((x) => x.status !== "done").length} open · {tasks.filter((x) => x.status === "done").length} done</span></div>
       {sorted.map((task) => {
         const v = task.assignee ? vehicles.find((x) => x.id === task.assignee) : undefined;
-        const eta = v?.contact && v.etaS !== undefined && task.type === "deliver" && task.status === "assigned" ? t + v.etaS : undefined;
+        const eta = v?.contact && task.type === "deliver" && task.status === "assigned"
+          ? v.activity === "unload" ? v.activityUntilT : v.activity === "load" ? undefined : v.etaS !== undefined ? t + v.etaS + 120 : undefined
+          : undefined;
         const late = eta !== undefined && task.deadline !== undefined && eta > task.deadline;
         return (
           <div key={task.id} className={`task ${task.status}`} title={`Completion: ${task.completion}`}>
             <span className={`prio p${task.priority}`}>P{task.priority}</span>
             <div className="task-body">
               <div className="task-label">{task.label}</div>
+              <div className="muted">Completion: {task.completion}</div>
               <div className="mono muted task-meta">
                 <span className={`t-status ${task.status}`}>{task.status.toUpperCase()}</span>
                 {task.assignee && <button className="t-veh" onClick={() => select(task.assignee!)}>{task.assignee}</button>}
-                {eta !== undefined && start && <span className={late ? "crit" : ""}> · ETA {zuluHm(simDate(start, eta))}</span>}
+                {v?.contact && v.activity && <span> · {v.activity === "load" ? "loading" : "unloading"}</span>}
+                {eta !== undefined && start && <span className={late ? "crit" : ""}> · completion estimate {zuluHm(simDate(start, eta))}</span>}
                 {task.deadline !== undefined && start && <span> · due {zuluHm(simDate(start, task.deadline))}</span>}
                 {task.status === "done" && task.doneT !== undefined && <span> · done {ago(t - task.doneT)} ago</span>}
                 {v && !v.contact && <span className="crit"> · NO CONTACT</span>}

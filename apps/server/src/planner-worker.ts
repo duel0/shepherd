@@ -1,0 +1,45 @@
+import { parentPort } from "node:worker_threads";
+import { createWorld } from "./world";
+import { Planner } from "./planner";
+import type { PlannerRequest, PlannerReply, Intent } from "./planner-protocol";
+
+const { sim } = createWorld();
+const planner = new Planner(sim);
+let intents: Intent[] = [];
+let awaiting: string[] = [];
+
+const rtb = sim.cmdRtb.bind(sim), deliver = sim.cmdDeliver.bind(sim), relay = sim.cmdRelay.bind(sim), recon = sim.cmdRecon.bind(sim), recovery = sim.cmdRecovery.bind(sim);
+sim.cmdRtb = (vehicle, reason, factor) => { intents.push({ kind: "rtb", vehicle, reason, factors: factor ? sim.roads.g.edges.map((_, i) => factor(i)) : undefined }); rtb(vehicle, reason, factor); };
+sim.cmdDeliver = (vehicle, task, factor) => {
+  intents.push({ kind: "assign", vehicle, task, factors: sim.roads.g.edges.map((_, i) => factor?.(i) ?? 1) });
+  deliver(vehicle, task, factor);
+};
+sim.cmdRelay = (vehicle, at, radius, label) => { intents.push({ kind: "relay", vehicle, at, radius, label }); relay(vehicle, at, radius, label); };
+sim.cmdRecon = (vehicle, path, label) => { intents.push({ kind: "recon", vehicle, path, label }); recon(vehicle, path, label); };
+sim.cmdRecovery = (vehicle) => { intents.push({ kind: "recovery", vehicle }); recovery(vehicle); };
+
+parentPort!.on("message", (request: PlannerRequest) => {
+  sim.loadObservedFrame(request.frame);
+  sim.events.length = 0;
+  intents = [];
+  if (request.checkpoint) { planner.restore(request.checkpoint); planner.run(["worker recovered"]); }
+  if (request.receipt) {
+    for (const p of planner.proposals) for (const c of p.changes) if (awaiting.includes(c.id)) {
+      c.execution = { state: request.receipt.ok ? "confirmed" : "failed", updatedT: sim.t, detail: request.receipt.detail };
+      if (!request.receipt.ok) c.progress = { state: "failed", text: request.receipt.detail ?? "Command rejected" };
+    }
+    awaiting = [];
+  }
+  if (request.triggers.length) planner.run(request.triggers);
+  const m = request.decision;
+  if (m?.type === "decide") planner.decide(m.proposalId, m.changeId, m.action, m.override, m.alternative);
+  if (m?.type === "decide-issue") planner.decideIssue(m.proposalId, m.issueId, m.action, m.override);
+  if (m?.type === "approve-all") planner.approveAll(m.proposalId);
+  if (m?.type === "remove-constraint") planner.removeConstraint(m.id);
+  if (intents.length) {
+    awaiting = planner.proposals.flatMap((p) => p.changes.filter((c) => c.execution?.state === "approved").map((c) => c.id));
+    for (const p of planner.proposals) for (const c of p.changes) if (awaiting.includes(c.id)) c.execution = { state: "sent", updatedT: sim.t };
+  }
+  const reply: PlannerReply = { id: request.id, plan: planner.state(), events: sim.events, intents, checkpoint: planner.checkpoint() };
+  parentPort!.postMessage(reply);
+});

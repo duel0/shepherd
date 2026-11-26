@@ -41,7 +41,7 @@ export const SCOUT_FRESH_S = 30 * 60;
 
 type Leg = { to: LonLat; toName: string; action: "load" | "deliver" | "home" | null; edgeFactor?: (e: number) => number };
 
-type Mode =
+export type Mode =
   | { kind: "drive"; leg: Leg; route: Route; cum: number[]; progressM: number }
   | { kind: "patrol"; a: LonLat; b: LonLat; toB: boolean }
   | { kind: "waypoints"; pts: LonLat[]; i: number; dir: 1 | -1 }
@@ -77,6 +77,14 @@ export interface Vehicle {
   maintenanceAt?: number;
 }
 
+export interface ObservedFrame {
+  t: number;
+  vehicles: { spec: VehicleSpec; report: VehicleState; mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number; recoveryAt?: number }[];
+  tasks: Task[];
+  zones: Zone[];
+  coverage: [string, number][];
+}
+
 /** How long external crews take. */
 export const RECOVERY_GROUND_S = 20 * 60;
 export const RECOVERY_AIR_S = 30 * 60;
@@ -98,6 +106,8 @@ export class Simulation {
   private coverage = new Map<string, number>();
   private fired = new Set<number>();
   private scriptT: number[];
+  private observedModes = new Map<string, { mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number }>();
+  private knownTasks = new Map<string, Task>();
 
   constructor(readonly scenario: Scenario, readonly roads: Roads, private dem: Dem, private waterways: Map<string, LonLat[]> = new Map()) {
     this.sites = new Map(scenario.sites.map((s) => [s.id, s]));
@@ -107,6 +117,7 @@ export class Simulation {
     for (const spec of scenario.vehicles) this.vehicles.push(this.spawn(spec));
     this.updateLinks();
     for (const v of this.vehicles) this.report(v);
+    for (const task of this.tasks.values()) this.knownTasks.set(task.id, structuredClone(task));
   }
 
   // ------------------------------------------------------------------ helpers
@@ -137,11 +148,15 @@ export class Simulation {
   }
 
   emit(vehicle: string, severity: Severity, code: SimEvent["code"], text: string) {
-    this.events.push({ id: this.events.length + 1, t: Math.round(this.t), vehicle, severity, code, text });
+    const v = this.vehicle(vehicle);
+    const source = vehicle === "OPERATOR" ? "operator" : vehicle === "SHEPHERD" ? "assessment"
+      : v && (!v.report.contact || v.state.link < LINK_LOST) && code !== "link-lost" && code !== "link-restored" ? "simulation" : "telemetry";
+    this.events.push({ id: this.events.length + 1, t: Math.round(this.t), vehicle, severity, code, text, source });
   }
 
   private addTask(task: Task) {
     this.tasks.set(task.id, task);
+    this.knownTasks.set(task.id, structuredClone(task));
     this.planVersion++;
   }
 
@@ -222,14 +237,14 @@ export class Simulation {
   }
 
   /** UGV: return to the FSP. Aircraft: fly home and land. */
-  cmdRtb(id: string, reason: string) {
+  cmdRtb(id: string, reason: string, edgeFactor?: (edge: number) => number) {
     const v = this.vehicle(id)!;
     v.legs = [];
     if (isAir(v.spec.type)) {
       v.mode = { kind: "goto", target: this.fsp, then: "land", label: "RTB" };
       v.state.order = `RTB · ${reason}`;
     } else {
-      this.startDrive(v, { to: this.fsp, toName: "FSP", action: "home" });
+      this.startDrive(v, { to: this.fsp, toName: "FSP", action: "home", edgeFactor });
       v.state.order = `RTB · ${reason}`;
     }
     this.unassign(id);
@@ -585,8 +600,12 @@ export class Simulation {
     v.state.lastContact = this.t;
     v.report = {
       ...v.state, pos: [round6(v.state.pos[0]), round6(v.state.pos[1])],
+      activity: v.mode.kind === "dwell" ? (v.mode.action === "load" ? "load" : "unload") : undefined,
+      activityUntilT: v.mode.kind === "dwell" ? v.mode.untilT : undefined,
       imu: { ...v.state.imu }, gnss: { ...v.state.gnss }, power: { ...v.state.power }, faults: [...v.state.faults],
     };
+    // Strip callbacks from routes: only received facts cross the worker boundary.
+    this.observedModes.set(v.spec.id, JSON.parse(JSON.stringify({ mode: v.mode, depleted: v.depleted, destroyed: v.destroyed, epoch: v.epoch })));
   }
 
   bingo(s: VehicleState, from: LonLat = s.pos): number {
@@ -863,6 +882,7 @@ export class Simulation {
   private cellKey(p: LonLat) { return `${Math.floor(p[0] / CELL_LON)},${Math.floor(p[1] / CELL_LAT)}`; }
 
   private scout(v: Vehicle) {
+    if (!v.report.contact || v.state.link < LINK_LOST) return;
     if (!v.spec.capabilities.includes("recon.eo_ir") || !isAir(v.spec.type) || v.depleted || v.state.status === "landed" || v.state.faults.includes("sensor")) return;
     const i = Math.floor(v.state.pos[0] / CELL_LON), j = Math.floor(v.state.pos[1] / CELL_LAT);
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) this.coverage.set(`${i + di},${j + dj}`, this.t);
@@ -889,6 +909,33 @@ export class Simulation {
     return this.vehicles.map((v) => v.report);
   }
 
+  /** An immutable operator picture, never a copy of the simulator's hidden state. */
+  observedFrame(): ObservedFrame {
+    for (const task of this.tasks.values()) {
+      const previous = this.knownTasks.get(task.id);
+      const carrier = task.assignee ?? previous?.assignee;
+      if (!previous || !carrier || this.vehicle(carrier)?.report.contact) this.knownTasks.set(task.id, structuredClone(task));
+    }
+    return structuredClone({
+      t: this.t,
+      vehicles: this.vehicles.map((v) => ({ spec: v.spec, report: v.report, ...this.observedModes.get(v.spec.id)!, recoveryAt: v.recoveryAt })),
+      tasks: [...this.knownTasks.values()], zones: this.zones, coverage: [...this.coverage],
+    });
+  }
+
+  /** Worker mirror: it is never advanced and contains only received observations. */
+  loadObservedFrame(frame: ObservedFrame) {
+    this.t = frame.t;
+    for (const item of frame.vehicles) {
+      const v = this.vehicle(item.spec.id)!;
+      Object.assign(v, item, { state: structuredClone(item.report), legs: [] });
+    }
+    this.tasks.clear();
+    for (const task of frame.tasks) this.tasks.set(task.id, task);
+    this.zones.splice(0, this.zones.length, ...frame.zones);
+    this.coverage = new Map(frame.coverage);
+  }
+
   private routeElev = new WeakMap<object, RoutePath>();
   private elevated(key: object, path: LonLat[]): RoutePath {
     let p = this.routeElev.get(key);
@@ -902,8 +949,9 @@ export class Simulation {
   routes(): Record<string, RoutePath> {
     const out: Record<string, RoutePath> = {};
     for (const v of this.vehicles) {
-      if (v.mode.kind === "river") out[v.spec.id] = this.elevated(v.mode.path, v.mode.path);
-      else if (v.mode.kind === "drive") out[v.spec.id] = this.elevated(v.mode.route, v.mode.route.path);
+      const mode = this.observedModes.get(v.spec.id)?.mode;
+      if (mode?.kind === "river") out[v.spec.id] = this.elevated(mode.path, mode.path);
+      else if (mode?.kind === "drive") out[v.spec.id] = this.elevated(mode.route, mode.route.path);
     }
     return out;
   }

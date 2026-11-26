@@ -27,9 +27,9 @@ export function connect(): void {
       // A valid tick is the heartbeat, including while simulation time is paused.
       if (message.type === "tick") {
         if (!Number.isFinite(message.t) || !Number.isFinite(message.speed) || !Array.isArray(message.vehicles)) return;
-        lastUpdate = performance.now();
       }
       useStore.getState().apply(message);
+      if (message.type === "tick" && (message.session === undefined || message.session === useStore.getState().session) && (message.seq === undefined || message.seq === useStore.getState().sequence)) lastUpdate = performance.now();
     } catch {
       // A malformed packet must not break subsequent messages or reconnect handling.
     }
@@ -47,6 +47,7 @@ export function connect(): void {
 export function send(msg: ClientMessage): void {
   const { connected, lastTickAt } = useStore.getState();
   if (socket?.readyState === WebSocket.OPEN && connectionState(connected, lastTickAt, performance.now()) === "live") {
-    socket.send(JSON.stringify(msg));
+    useStore.setState({ serverError: null });
+    socket.send(JSON.stringify({ ...msg, session: useStore.getState().session }));
   }
 }

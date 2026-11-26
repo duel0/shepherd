@@ -2,10 +2,11 @@
 import type { SimEvent, VehicleState } from "@shepherd/shared";
 
 /** Equipment readiness: Fully / Partially / Not Mission Capable. */
-export type Readiness = "FMC" | "PMC" | "NMC";
+export type Readiness = "FMC" | "PMC" | "NMC" | "UNKNOWN";
 
 export function readiness(v: VehicleState): Readiness {
-  if (!v.contact || v.status === "stranded" || v.status === "down" || v.energy < 0.1) return "NMC";
+  if (!v.contact) return "UNKNOWN";
+  if (v.status === "stranded" || v.status === "down" || v.energy < 0.1) return "NMC";
   if (v.faults.includes("motor") || v.faults.includes("radio")) return "NMC";
   if (v.faults.length || v.energy < 0.3 || v.link < 0.4 || v.status === "rtb" || v.status === "lost-link" || v.status === "landed") return "PMC";
   return "FMC";

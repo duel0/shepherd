@@ -86,17 +86,49 @@ export class Planner {
   /** problems already put to the operator, with the state they were in at the time */
   private handled = new Map<string, string>();
   private avoidEdges = new Set<number>();
+  private blockedEdges = new Set<number>();
   private constraintEdges = new Map<string, number[]>();
   private overriddenTasks = new Set<string>();
   private seq = 0;
   private letter = 0;
   private carry: string[] = [];
   private reported = new Set<string>();
+  private constraintSeq = 0;
+  private constraintRevision = 0;
+  private proposalConstraintRevision = -1;
 
   constructor(private sim: Simulation) {}
 
+  checkpoint() {
+    return { proposals: this.proposals, constraints: this.constraints, version: this.version,
+      handled: [...this.handled], unsolved: [...this.unsolved], constraintEdges: [...this.constraintEdges],
+      overriddenTasks: [...this.overriddenTasks], seq: this.seq, letter: this.letter, constraintSeq: this.constraintSeq, constraintRevision: this.constraintRevision };
+  }
+
+  restore(raw: unknown) {
+    const saved = raw as ReturnType<Planner["checkpoint"]>;
+    this.proposals = saved.proposals;
+    this.constraints = saved.constraints;
+    this.version = saved.version + 1;
+    this.handled = new Map(saved.handled);
+    this.unsolved = new Map(saved.unsolved);
+    this.constraintEdges = new Map(saved.constraintEdges);
+    this.avoidEdges = new Set([...this.constraintEdges.values()].flat());
+    this.blockedEdges = new Set(this.constraints.filter((c) => c.kind === "block-route").flatMap((c) => this.constraintEdges.get(c.id) ?? []));
+    this.overriddenTasks = new Set(saved.overriddenTasks);
+    this.seq = saved.seq; this.letter = saved.letter; this.constraintSeq = saved.constraintSeq;
+    this.constraintRevision = saved.constraintRevision;
+    for (const p of this.proposals) {
+      for (const c of p.changes) {
+        if (c.status === "pending") c.status = "superseded";
+        if (c.execution?.state === "sent") c.execution = { state: "unknown", updatedT: this.sim.t, detail: "Worker restarted before receipt" };
+      }
+      for (const issue of p.issues) this.handled.delete(issue.key);
+    }
+  }
+
   /** Travel-time multiplier per road edge from operator constraints (A* edge cost). */
-  edgeFactor = (e: number) => (this.avoidEdges.has(e) ? 25 : 1);
+  edgeFactor = (e: number) => this.blockedEdges.has(e) ? Infinity : this.avoidEdges.has(e) ? 25 : 1;
 
   /** Current state of a problem: if it changes, the problem is looked at again. */
   private sig(key: string): string {
@@ -235,7 +267,7 @@ export class Planner {
             { label: "→ FSP", kind: "drive", startS: 0, endS: home?.etaS ?? 0 },
             ...(r.faults.includes("battery") ? [{ label: "pack swap", kind: "wait" as const, startS: home?.etaS ?? 0, endS: (home?.etaS ?? 0) + PACK_SWAP_S }] : []),
           ],
-          run: () => this.sim.cmdRtb(r.id, why),
+          run: () => this.sim.cmdRtb(r.id, why, this.edgeFactor),
           check: () => {
             const x = this.sim.vehicle(r.id)!.report;
             const m = this.sim.roads.route(x.pos, this.sim.fsp, this.edgeFactor)?.lengthM ?? haversineM(x.pos, this.sim.fsp) * ROAD_FACTOR;
@@ -506,7 +538,7 @@ export class Planner {
     // Same steps as what the operator is already looking at? Then keep that proposal: no churn.
     const pendingNow = this.proposals.flatMap((p) => p.changes.filter((c) => c.status === "pending"));
     const stepSig = (xs: { kind: string; vehicle: string; task?: string }[]) => xs.map((c) => `${c.kind}:${c.vehicle}:${c.task ?? ""}`).sort().join("|");
-    if (pendingNow.length && stepSig(pendingNow) === stepSig(drafts)) {
+    if (pendingNow.length && this.proposalConstraintRevision === this.constraintRevision && stepSig(pendingNow) === stepSig(drafts)) {
       this.carry = causes.slice(-6);
       return null;
     }
@@ -536,7 +568,7 @@ export class Planner {
       const { key, run, check, alts, edges, covers, ...rest } = d;
       this.actions.set(id, { run, check, issue: key, alts, edges, covers });
       this.markHandled(key);
-      return { ...rest, id, status: "pending" };
+      return { ...rest, id, verifies: covers, status: "pending" };
     });
     const proposal: Proposal = {
       id: pid,
@@ -554,6 +586,7 @@ export class Planner {
       search,
     };
     this.proposals.push(proposal);
+    this.proposalConstraintRevision = this.constraintRevision;
     this.version++;
     this.sim.emit("SHEPHERD", "warn", "plan", `${proposal.label}: ${proposal.issues.map((x) => x.problem).join(" ")} (optimal of ${search.possiblePlans} plans, ${proposal.solveMs} ms)`);
     return proposal;
@@ -598,7 +631,7 @@ export class Planner {
       const atFsp = haversineM(r.pos, this.sim.fsp) < 400;
       const plan = this.routePlan(r.pos, dest, hasCargo || atFsp, p <= 2);
       if (!plan) { out.push(no("no road route")); continue; }
-      const etaS = plan.etaS + (hasCargo ? 0 : 60);
+      const etaS = plan.etaS + (hasCargo ? 0 : 60) + 120; // completion includes unloading
       const backM = haversineM(dest, this.sim.fsp) * ROAD_FACTOR;
       const after = r.energy - ((plan.lengthM + backM) / 1000) * UGV_ENERGY_PER_KM;
       if (after < RESERVE) { out.push(no(`battery ${pct(r.energy)} too low for ${km(plan.lengthM + backM)}`, `ETA ${mins(etaS)}`)); continue; }
@@ -613,13 +646,13 @@ export class Planner {
       const cost = breakdown.reduce((n, x) => n + x.value, 0);
       const load = hasCargo ? null : plan.firstS;
       const timeline: Phase[] = load === null
-        ? [{ label: `→ ${destName}`, kind: "drive", startS: 0, endS: etaS }]
+        ? [{ label: `→ ${destName}`, kind: "drive", startS: 0, endS: etaS - 120 }]
         : [
             ...(load > 0 ? [{ label: "→ FSP", kind: "drive" as const, startS: 0, endS: load }] : []),
             { label: "load", kind: "load", startS: load, endS: load + 60 },
-            { label: `→ ${destName}`, kind: "drive", startS: load + 60, endS: etaS },
+            { label: `→ ${destName}`, kind: "drive", startS: load + 60, endS: etaS - 120 },
           ];
-      timeline.push({ label: "unload", kind: "unload", startS: etaS, endS: etaS + 120 });
+      timeline.push({ label: "unload", kind: "unload", startS: etaS - 120, endS: etaS });
       const sc = this.sim.scouted(plan.path);
       const why = atFsp ? `ready at the FSP with ${pct(r.energy)} battery` : hasCargo ? `already carrying ${task.cargo?.kind}` : preempt ? `dropping ${preempt.label}` : `free, ${km(haversineM(r.pos, this.sim.fsp))} from the FSP`;
       const timing = task.deadline !== undefined
@@ -799,14 +832,43 @@ export class Planner {
     return { p, c: p?.changes.find((x) => x.id === changeId) };
   }
 
-  decide(proposalId: string, changeId: string, action: "approve" | "reject", override?: "avoid-route" | "exclude-vehicle", alternative?: string, replan = true) {
+  private freshOption(c: Change, vehicle = c.vehicle): Option | undefined {
+    if (c.kind === "assign") {
+      const task = this.sim.tasks.get(c.task!);
+      if (!task || task.status === "done" || task.status === "failed") return undefined;
+      return this.deliveryOptions(task, new Set()).find((o) => o.vehicle === vehicle && o.feasible);
+    }
+    if (c.kind === "relay" && c.at) return this.relayOptions(c.at, this.actions.get(c.id)?.covers ?? [], new Set()).find((o) => o.vehicle === vehicle && o.feasible);
+    return undefined;
+  }
+
+  private approvalProblem(c: Change, alternative?: string): string | null {
+    const vehicle = alternative ?? c.vehicle;
+    if (alternative && this.proposals.some((p) => p.changes.some((other) => other.id !== c.id && other.status === "pending" && other.vehicle === vehicle))) return "reserved by another pending step";
+    if (c.kind === "assign" || c.kind === "relay") return this.freshOption(c, vehicle) ? null : "no longer feasible with current data and constraints";
+    if (c.kind !== "recovery" && !this.sim.vehicle(vehicle)?.report.contact) return "no radio contact";
+    return this.actions.get(c.id)?.check() ?? null;
+  }
+
+  private preflight(steps: Change[]): boolean {
+    const bad = steps.map((c) => ({ c, why: this.approvalProblem(c) })).find((x) => x.why);
+    if (!bad) return true;
+    this.sim.emit("SHEPHERD", "warn", "plan", `Nothing executed: ${bad.c.vehicle} ${bad.why}. Re-planning.`);
+    for (const c of steps) { c.status = "superseded"; const a = this.actions.get(c.id); if (a) this.handled.delete(a.issue); }
+    this.run(["approval preflight failed"]);
+    this.version++;
+    return false;
+  }
+
+  decide(proposalId: string, changeId: string, action: "approve" | "reject", override?: "avoid-route" | "block-route" | "exclude-vehicle", alternative?: string, replan = true) {
     const { c } = this.find(proposalId, changeId);
     const a = this.actions.get(changeId);
     if (!c || !a || c.status !== "pending") return;
     if (action === "approve") {
-      const run = alternative ? a.alts.get(alternative) : a.run;
+      const fresh = c.kind === "assign" || c.kind === "relay" ? this.freshOption(c, alternative ?? c.vehicle) : undefined;
+      const run = fresh?.run ?? (alternative ? a.alts.get(alternative) : a.run);
       if (!run) return;
-      const why = alternative ? this.unusable(alternative) : a.check();
+      const why = this.approvalProblem(c, alternative);
       if (why) {
         this.sim.emit("SHEPHERD", "warn", "plan", `Not executed, plan out of date: ${c.title} (${alternative ?? c.vehicle} ${why}). Re-planning.`);
         this.validate();
@@ -815,26 +877,30 @@ export class Planner {
         return;
       }
       run();
+      if (fresh?.draft) Object.assign(c, fresh.draft);
       c.status = "approved";
+      c.execution = { state: "approved", updatedT: this.sim.t };
       c.decidedT = this.sim.t;
       if (alternative) { c.title = `${c.title} (changed by you to ${alternative})`; c.vehicle = alternative; }
       this.sim.emit("OPERATOR", "info", "decision", `APPROVED${alternative ? ` with ${alternative} instead` : ""}: ${c.title}`);
     } else {
       c.status = override ? "overridden" : "rejected";
       c.decidedT = this.sim.t;
-      if (override === "avoid-route" && c.path) {
+      if ((override === "avoid-route" || override === "block-route") && c.path) {
         const edges = a.edges ?? [];
         for (const e of edges) this.avoidEdges.add(e);
-        const id = `C${this.constraints.length + 1}`;
+        if (override === "block-route") for (const e of edges) this.blockedEdges.add(e);
+        const id = `C${++this.constraintSeq}`;
         this.constraintEdges.set(id, edges);
-        this.constraints.push({ id, kind: "avoid-route", label: `Avoid ${c.vehicle}'s proposed route (under observation)`, createdT: this.sim.t, path: c.path });
+        this.constraints.push({ id, kind: override, label: `${override === "block-route" ? "Forbid" : "Prefer avoiding"} ${c.vehicle}'s proposed route`, createdT: this.sim.t, path: c.path });
         if (c.task) this.overriddenTasks.add(c.task);
       } else if (override === "exclude-vehicle") {
-        this.constraints.push({ id: `C${this.constraints.length + 1}`, kind: "exclude-vehicle", label: `Do not use ${c.vehicle}`, createdT: this.sim.t, vehicle: c.vehicle });
+        this.constraints.push({ id: `C${++this.constraintSeq}`, kind: "exclude-vehicle", label: `Do not use ${c.vehicle}`, createdT: this.sim.t, vehicle: c.vehicle });
       }
       this.sim.emit("OPERATOR", override ? "warn" : "info", "decision",
-        override ? `OVERRIDE (${override === "avoid-route" ? "route under observation" : `don't use ${c.vehicle}`}): ${c.title}` : `REJECTED: ${c.title}`);
+        override ? `OVERRIDE (${override === "avoid-route" ? "route preference" : override === "block-route" ? "route prohibited" : `don't use ${c.vehicle}`}): ${c.title}` : `REJECTED: ${c.title}`);
       if (override) {
+        this.constraintRevision++;
         this.handled.delete(a.issue);
         if (replan) this.run([`your override on ${c.vehicle}`]);
       }
@@ -865,12 +931,13 @@ export class Planner {
   }
 
   /** Approve or reject a whole solution. Overrides apply to its main delivery/relay step. */
-  decideIssue(proposalId: string, issueId: string, action: "approve" | "reject", override?: "avoid-route" | "exclude-vehicle") {
+  decideIssue(proposalId: string, issueId: string, action: "approve" | "reject", override?: "avoid-route" | "block-route" | "exclude-vehicle") {
     const p = this.proposals.find((x) => x.id === proposalId);
     const issue = p?.issues.find((x) => x.id === issueId);
     if (!p || !issue) return;
     const steps = issue.changeIds.map((id) => p.changes.find((c) => c.id === id)!).filter((c) => c?.status === "pending");
     if (action === "approve") {
+      if (!this.preflight(steps)) return;
       for (const c of [...steps].sort((a, b) => Number(b.kind === "rtb" || b.kind === "recovery") - Number(a.kind === "rtb" || a.kind === "recovery"))) this.decide(p.id, c.id, "approve");
       return;
     }
@@ -882,6 +949,7 @@ export class Planner {
   approveAll(proposalId: string) {
     const p = this.proposals.find((x) => x.id === proposalId);
     if (!p) return;
+    if (!this.preflight(p.changes.filter((c) => c.status === "pending"))) return;
     for (const i of p.issues) this.decideIssue(p.id, i.id, "approve");
   }
 
@@ -889,19 +957,29 @@ export class Planner {
     const c = this.constraints.find((x) => x.id === id);
     if (!c) return;
     this.constraints = this.constraints.filter((x) => x.id !== id);
-    if (c.kind === "avoid-route") {
+    if (c.kind === "avoid-route" || c.kind === "block-route") {
       this.constraintEdges.delete(id);
       this.avoidEdges = new Set([...this.constraintEdges.values()].flat());
+      this.blockedEdges = new Set(this.constraints.filter((x) => x.kind === "block-route").flatMap((x) => this.constraintEdges.get(x.id) ?? []));
     }
     this.sim.emit("OPERATOR", "info", "decision", `Constraint lifted: ${c.label}`);
     this.version++;
+    this.constraintRevision++;
+    this.unsolved.clear();
+    for (const task of this.sim.tasks.values()) if (task.status === "pending") this.handled.delete(`task:${task.id}`);
+    this.run(["constraint lifted"]);
   }
 
   /** How an approved step is going, from the vehicle's and task's current state. */
   private progressOf(c: Change): Change["progress"] {
     const v = this.sim.vehicle(c.vehicle);
     if (!v) return undefined;
-    const r = v.state;
+    if (c.execution?.state === "completed" && c.kind !== "relay" && c.progress?.state === "done") return c.progress;
+    if (c.execution?.state === "failed") return { state: "failed", text: c.execution.detail ?? "Command rejected" };
+    if (c.execution?.state === "sent") return { state: "unknown", text: "Waiting for command receipt" };
+    const r = v.report;
+    if (c.execution?.state === "unknown" && !(r.contact && c.kind === "assign" && this.sim.tasks.get(c.task!)?.status === "done")) return { state: "unknown", text: c.execution.detail ?? "Command receipt is unknown" };
+    if (!r.contact && (c.kind !== "recovery" || v.recoveryAt === undefined)) return { state: "unknown", text: "No telemetry: execution cannot be verified" };
     const task = c.task ? this.sim.tasks.get(c.task) : undefined;
     if (v.destroyed) return { state: "failed", text: "Vehicle destroyed" };
     switch (c.kind) {
@@ -915,7 +993,12 @@ export class Planner {
         if (this.sim.atFsp(v) && v.mode.kind !== "drive" && v.mode.kind !== "goto") return { state: "done", text: r.faults.includes("battery") ? "Back at base · battery being replaced" : "Back at base" };
         return { state: "underway", text: "Driving back to base" };
       case "relay":
-        if (v.mode.kind === "orbit" && v.mode.relay) return { state: "done", text: "In position, relaying radio" };
+        if (v.mode.kind === "orbit" && v.mode.relay) {
+          const covers = c.verifies ?? this.actions.get(c.id)?.covers ?? [];
+          return covers.length && covers.every((id) => this.sim.vehicle(id)?.report.contact)
+            ? { state: "done", text: "In position; supported contacts verified" }
+            : { state: "underway", text: "In position; waiting to verify supported contacts" };
+        }
         if (v.mode.kind === "goto" && v.mode.label === "relay") return { state: "underway", text: "Flying to position" };
         return { state: "failed", text: r.status === "rtb" ? "Had to return to base (battery)" : "Left the relay position" };
       case "recon":
@@ -940,7 +1023,10 @@ export class Planner {
   }
 
   state(): PlanState {
-    for (const p of this.proposals) for (const c of p.changes) if (c.status === "approved") c.progress = this.progressOf(c);
+    for (const p of this.proposals) for (const c of p.changes) if (c.status === "approved") {
+      c.progress = this.progressOf(c);
+      if (c.progress?.state === "done" && (c.execution?.state === "confirmed" || c.execution?.state === "unknown")) c.execution = { state: "completed", updatedT: this.sim.t };
+    }
     // Keep everything the operator decided (to re-read later); drop proposals that were only ever replaced.
     const kept = this.proposals.filter((p) => p.changes.some((c) => c.status !== "superseded"));
     return {

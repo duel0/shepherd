@@ -78,12 +78,12 @@ export function phaseOf(p: Proposal, issue: Issue): Phase {
   const cs = issue.changeIds.map((id) => p.changes.find((c) => c.id === id)).filter(Boolean) as Change[];
   if (cs.some((c) => c.status === "pending")) return "pending";
   const approved = cs.filter((c) => c.status === "approved");
-  if (approved.length) return approved.some((c) => c.progress?.state === "underway") ? "underway" : "done";
+  if (approved.length) return approved.some((c) => !c.progress || c.progress.state === "underway" || c.progress.state === "unknown") ? "underway" : "done";
   if (cs.some((c) => c.status === "rejected" || c.status === "overridden")) return "declined";
   return "hidden";
 }
 
-const STEP_ICON: Record<string, string> = { underway: "⏳", done: "✓", failed: "✕" };
+const STEP_ICON: Record<string, string> = { underway: "⏳", done: "✓", failed: "✕", unknown: "?" };
 
 /** A decided problem: what you decided, and how each step is going. Expand to re-read the full story. */
 export function DecidedIssue({ p, issue, phase }: { p: Proposal; issue: Issue; phase: Phase }) {

@@ -1,129 +1,166 @@
-// SHEPHERD server: runs the simulation and streams state to browsers over WebSocket.
-import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+﻿// Simulation and monitoring stay responsive while planning runs in a worker.
+import { randomUUID } from "node:crypto";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
 import type { WebSocket } from "ws";
-import { ScenarioSchema, type ClientMessage, type ServerMessage } from "@shepherd/shared";
-import { Roads } from "./roads";
+import type { ClientMessage, MonitorState, PlanState, ServerMessage, ServerPayload } from "@shepherd/shared";
 import { Simulation } from "./sim";
-import { Dem } from "./dem";
 import { buildGraphics } from "./graphics";
-import { Planner } from "./planner";
+import { createWorld, dataDir } from "./world";
+import { PlannerHost } from "./planner-host";
+import type { DecisionMessage } from "./planner-protocol";
+import { executeBatch } from "./commands";
+import { Monitor } from "./monitor";
+import { ClientSchema } from "./client-schema";
 
 const PORT = Number(process.env.PORT ?? 8787);
-const TICK_HZ = 10;
-const dataDir = fileURLToPath(new URL("../../../data/", import.meta.url));
-const scenarioFile = process.env.SCENARIO ?? "scenarios/lt-brigade45-0310.json";
-
-const roads = new Roads(`${dataDir}roads.json`);
-const dem = new Dem(`${dataDir}dem`);
-const waterways = new Map<string, [number, number][]>(
-  readdirSync(`${dataDir}water`).filter((f) => f.endsWith(".json"))
-    .map((f) => { const w = JSON.parse(readFileSync(`${dataDir}water/${f}`, "utf8")); return [w.name, w.path]; }),
-);
-const scenario = ScenarioSchema.parse(JSON.parse(readFileSync(`${dataDir}${scenarioFile}`, "utf8")));
-let sim = new Simulation(scenario, roads, dem, waterways);
-let planner = new Planner(sim);
+const { scenario, roads, dem, waterways, sim: initialSim } = createWorld();
+let sim = initialSim;
+let host = new PlannerHost();
+let monitor = new Monitor();
+let session = randomUUID();
+let seq = 0, mutation = 0;
+let busy = false;
+let plannerStatus: MonitorState["planner"] = { state: "idle" };
+let plan: PlanState = { tasks: [], proposals: [], constraints: [], zones: [], nextScriptT: sim.nextScriptT() };
+let triggers = new Set<string>();
+let decisions: DecisionMessage[] = [];
+let receipt: { ok: boolean; detail?: string } | undefined;
+let lastPlanCheck = 0, lastRefresh = 0, sentEvents = 0;
+let seeking = false, sentMonitor = "";
+let lastSummary = 0;
 const graphics = buildGraphics(scenario, roads, `${dataDir}graphics/frontier.json`);
-
 const clients = new Set<WebSocket>();
-const send = (ws: WebSocket, msg: ServerMessage) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
-const broadcast = (msg: ServerMessage) => {
-  const data = JSON.stringify(msg);
+function envelope(payload: ServerPayload): ServerMessage { return { ...payload, session, seq: ++seq }; }
+function send(ws: WebSocket, payload: ServerPayload) { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(envelope(payload))); }
+function broadcast(payload: ServerPayload) {
+  const data = JSON.stringify(envelope(payload));
   for (const ws of clients) if (ws.readyState === ws.OPEN) ws.send(data);
-};
-const initMessage = (): ServerMessage => ({
-  type: "init",
-  scenario: { id: scenario.id, name: scenario.name, start: scenario.start },
-  sites: scenario.sites,
-  routes: sim.routes(),
-  waterways: Object.fromEntries(waterways),
-  events: sim.events.slice(-50),
-  graphics,
-  plan: planner.state(),
-});
-
-/** Run the planner on whatever changed; broadcast plan/routes/events if anything moved. */
-let lastPlanCheck = 0;
-let sentPlan = "";
-let sentEvents = 0;
-function afterStep(force = false) {
-  if (sim.triggers.length) {
-    const triggers = sim.triggers;
-    sim.triggers = [];
-    planner.run(triggers);
-  } else if (sim.t - lastPlanCheck >= 20) {
-    planner.run(["periodic check"]);
-  }
-  if (sim.t - lastPlanCheck >= 20) lastPlanCheck = sim.t;
-  const version = `${sim.planVersion}:${planner.version}:${planner.progressKey()}`;
-  if (force || version !== sentPlan) {
-    sentPlan = version;
-    broadcast({ type: "plan", plan: planner.state() });
+}
+function currentPlan(): PlanState {
+  const frame = sim.observedFrame();
+  return { ...plan, tasks: frame.tasks, zones: frame.zones, nextScriptT: sim.nextScriptT() };
+}
+function monitoring(): MonitorState { return { anomalies: monitor.state(), planner: plannerStatus }; }
+function initMessage(): ServerPayload {
+  return { type: "init", scenario: { id: scenario.id, name: scenario.name, start: scenario.start },
+    sites: scenario.sites, routes: sim.routes(), waterways: Object.fromEntries(waterways),
+    events: sim.events.filter((e) => e.source !== "simulation").slice(-50), graphics, plan: currentPlan(),
+    t: sim.t, speed: sim.speed, vehicles: sim.snapshot(), monitor: monitoring() };
+}
+function pumpPlanner() {
+  if (busy || seeking || plannerStatus.state === "error") return;
+  if (!triggers.size && !decisions.length && !receipt && performance.now() - lastRefresh < 500) return;
+  const generation = session, epoch = mutation, requestHost = host;
+  const causes = [...triggers]; triggers.clear();
+  const acknowledgment = receipt; receipt = undefined;
+  const decision = acknowledgment ? undefined : decisions.shift();
+  busy = true;
+  plannerStatus = { ...plannerStatus, state: "busy", detail: undefined };
+  lastRefresh = performance.now();
+  void requestHost.request({ frame: sim.observedFrame(), triggers: causes, decision, receipt: acknowledgment }).then((reply) => {
+    if (session !== generation) return;
+    if (mutation !== epoch && !reply.intents.length) { triggers.add("state changed during calculation"); return; }
+    plan = reply.plan;
+    for (const event of reply.events) if (event.vehicle === "SHEPHERD" || event.vehicle === "OPERATOR") sim.emit(event.vehicle, event.severity, event.code, event.text);
+    if (reply.intents.length) {
+      receipt = mutation !== epoch
+        ? { ok: false, detail: "World changed during decision review; request a fresh proposal" }
+        : executeBatch(sim, reply.intents);
+      if (!receipt.ok) { sim.emit("SHEPHERD", "warn", "decision", receipt.detail ?? "Command rejected"); triggers.add("command dispatch failed"); }
+      else for (const intent of reply.intents) monitor.manage(intent.vehicle, sim.t);
+      mutation++;
+    }
+    plannerStatus = { state: "idle", lastCompletedAt: Date.now() };
+    broadcast({ type: "plan", plan: currentPlan() });
     broadcast({ type: "routes", routes: sim.routes() });
-  }
+  }).catch((error: Error) => {
+    if (session !== generation) return;
+    plannerStatus = { state: "error", detail: error.message };
+    decisions = [];
+    sim.emit("SHEPHERD", "warn", "plan", error.message);
+  }).finally(() => {
+    if (session !== generation) return;
+    busy = false;
+    if (receipt || triggers.size || decisions.length) pumpPlanner();
+  });
+}
+function afterStep() {
+  for (const trigger of sim.triggers.splice(0)) triggers.add(trigger);
+  if (sim.t - lastPlanCheck >= 20) { triggers.add("periodic check"); lastPlanCheck = sim.t; }
+  monitor.update(sim.snapshot(), sim.t);
+  const state = monitoring(), key = JSON.stringify(state);
+  if (key !== sentMonitor) { sentMonitor = key; broadcast({ type: "monitor", monitor: state }); }
   if (sim.events.length > sentEvents) {
-    broadcast({ type: "events", events: sim.events.slice(sentEvents) });
+    broadcast({ type: "events", events: sim.events.slice(sentEvents).filter((e) => e.source !== "simulation") });
     sentEvents = sim.events.length;
   }
+  if (performance.now() - lastSummary >= 500) {
+    lastSummary = performance.now();
+    broadcast({ type: "plan", plan: currentPlan() });
+  }
+  pumpPlanner();
 }
-
 const app = Fastify({ logger: { level: "warn" } });
 await app.register(cors, { origin: true });
-await app.register(websocket);
-
-app.get("/api/health", async () => ({ ok: true, t: sim.t, vehicles: sim.snapshot().length }));
-
+await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
+app.get("/api/health", async () => ({ ok: true, session, t: sim.t, vehicles: sim.snapshot().length, planner: plannerStatus }));
 app.register(async (f) => {
   f.get("/ws", { websocket: true }, (socket) => {
     clients.add(socket);
     send(socket, initMessage());
-    socket.on("message", (raw) => {
-      let msg: ClientMessage;
-      try { msg = JSON.parse(String(raw)); } catch { return; }
-      if (msg.type === "setSpeed") sim.speed = Math.max(0, Math.min(120, msg.speed));
-      if (msg.type === "reset") {
-        const speed = sim.speed;
-        sim = new Simulation(scenario, roads, dem, waterways);
-        planner = new Planner(sim);
-        sim.speed = speed;
-        sentEvents = 0;
-        lastPlanCheck = 0;
-        broadcast(initMessage());
-        sentEvents = sim.events.length;
-      }
-      if (msg.type === "seek" && msg.t > sim.t) {
-        // Step in one-second increments so every scripted event and failsafe fires in order.
-        while (sim.t < msg.t) {
-          sim.seek(Math.min(msg.t, sim.t + 1));
-          if (sim.triggers.length) { const tr = sim.triggers; sim.triggers = []; planner.run(tr); lastPlanCheck = sim.t; }
-          else if (sim.t - lastPlanCheck >= 20) { planner.run(["periodic check"]); lastPlanCheck = sim.t; }
+    socket.on("message", async (raw) => {
+      let parsed: ReturnType<typeof ClientSchema.safeParse>;
+      try { parsed = ClientSchema.safeParse(JSON.parse(String(raw))); } catch { send(socket, { type: "error", message: "Invalid JSON" }); return; }
+      if (!parsed.success) { send(socket, { type: "error", message: "Invalid command" }); return; }
+      if (parsed.data.session !== session) { send(socket, { type: "error", message: "Session changed. Review the current state." }); return; }
+      const msg = parsed.data as ClientMessage;
+      try {
+        if (msg.type === "setSpeed") sim.speed = msg.speed;
+        if (msg.type === "reset") {
+          const speed = sim.speed;
+          host.close(); host = new PlannerHost();
+          sim = new Simulation(scenario, roads, dem, waterways); sim.speed = speed;
+          monitor = new Monitor(); session = randomUUID(); seq = 0; mutation++;
+          busy = false; seeking = false; receipt = undefined; decisions = []; triggers = new Set(["reset"]);
+          plannerStatus = { state: "idle" }; plan = { tasks: [], proposals: [], constraints: [], zones: [], nextScriptT: sim.nextScriptT() };
+          lastPlanCheck = 0; sentEvents = sim.events.length;
+          broadcast(initMessage());
         }
-        broadcast(initMessage());
-        sentEvents = sim.events.length;
-        afterStep(true);
-      }
-      if (msg.type === "decide") planner.decide(msg.proposalId, msg.changeId, msg.action, msg.override, msg.alternative);
-      if (msg.type === "approve-all") planner.approveAll(msg.proposalId);
-      if (msg.type === "decide-issue") planner.decideIssue(msg.proposalId, msg.issueId, msg.action, msg.override);
-      if (msg.type === "inject") { sim.inject(msg.injection); afterStep(true); }
-      if (msg.type === "remove-constraint") planner.removeConstraint(msg.id);
-      if (msg.type === "decide" || msg.type === "approve-all" || msg.type === "decide-issue" || msg.type === "remove-constraint") afterStep(true);
+        if (msg.type === "seek" && msg.t > sim.t) {
+          if (seeking) return;
+          seeking = true; mutation++;
+          const generation = session;
+          while (session === generation && sim.t < msg.t) {
+            sim.seek(Math.min(msg.t, sim.t + 30));
+            await new Promise<void>((resolve) => setImmediate(resolve));
+          }
+          if (session !== generation) return;
+          seeking = false; mutation++; triggers.add("fast-forward completed");
+          broadcast(initMessage());
+        }
+        if (msg.type === "inject") { sim.inject(msg.injection); mutation++; }
+        if (msg.type === "acknowledge-anomaly") monitor.acknowledge(msg.id, sim.t);
+        if (msg.type === "retry-planner") { plannerStatus = { state: "idle" }; triggers.add("worker restarted"); }
+        if (["decide", "approve-all", "decide-issue", "remove-constraint"].includes(msg.type)) {
+          if (decisions.length >= 16 || plannerStatus.state === "error" || seeking) { send(socket, { type: "error", message: "Planner unavailable. Review again after recovery." }); return; }
+          decisions.push(msg as DecisionMessage);
+        }
+        afterStep();
+      } catch (error) { send(socket, { type: "error", message: error instanceof Error ? error.message : "Command failed" }); }
     });
     socket.on("close", () => clients.delete(socket));
   });
 });
-
 let last = performance.now();
-setInterval(() => {
+const timer = setInterval(() => {
   const now = performance.now();
-  sim.step((now - last) / 1000);
+  if (!seeking) sim.step(Math.min((now - last) / 1000, 1));
   last = now;
   broadcast({ type: "tick", t: sim.t, speed: sim.speed, vehicles: sim.snapshot() });
   afterStep();
-}, 1000 / TICK_HZ);
-
-await app.listen({ port: PORT, host: "0.0.0.0" });
-console.log(`SHEPHERD server on http://localhost:${PORT}  (ws: /ws)  scenario: ${scenario.name}`);
+}, 100);
+app.addHook("onClose", async () => { clearInterval(timer); host.close(); });
+const address = await app.listen({ port: PORT, host: "0.0.0.0" });
+console.log(`SHEPHERD game on ${address} (ws: /ws)`);

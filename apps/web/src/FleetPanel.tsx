@@ -22,7 +22,7 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
     return (
       <button className={`row offline ${selected ? "selected" : ""}`} onClick={onClick}>
         <div className="row-top">
-          <span className="callsign">{v.id} <span className="rdy NMC">NMC</span></span>
+          <span className="callsign">{v.id} <span className="rdy UNKNOWN">UNKNOWN</span></span>
           <span className="mono tag crit">NO CONTACT</span>
         </div>
         <div className="row-order muted">{v.status === "stranded" ? "battery depleted" : v.status === "down" ? "forced landing" : "signal lost"} · LKP {ago(t - v.lastContact)} ago</div>
@@ -57,6 +57,7 @@ export function FleetPanel() {
   return (
     <aside className="panel fleet">
       <div className="scenario-name mono">{scenario?.name ?? "connecting…"}</div>
+      <div className="mono muted">SIMULATION · SYNTHETIC DATA</div>
       <h2>Fleet <span className="muted">{vehicles.length}</span></h2>
       {GROUPS.map((g) => (
         <section key={g.title}>

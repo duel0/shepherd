@@ -160,6 +160,8 @@ export interface VehicleState {
   taskId: string | null;
   /** subsystems with an injected fault (shown red on the twin) */
   faults: Fault[];
+  activity?: "load" | "unload";
+  activityUntilT?: number;
 }
 
 export type Fault = "battery" | "radio" | "motor" | "sensor" | "gnss";
@@ -249,7 +251,9 @@ export interface Change {
   /** sim time the operator decided */
   decidedT?: number;
   /** after approval: how it is going */
-  progress?: { state: "underway" | "done" | "failed"; text: string };
+  progress?: { state: "underway" | "done" | "failed" | "unknown"; text: string };
+  execution?: { state: "approved" | "sent" | "confirmed" | "completed" | "failed" | "unknown"; updatedT: number; detail?: string };
+  verifies?: string[];
   /** a task moving from one vehicle to another */
   handoff?: { from: string; to: string; what: string };
   status: ChangeStatus;
@@ -317,7 +321,7 @@ export interface Proposal {
 
 export interface Constraint {
   id: string;
-  kind: "avoid-route" | "exclude-vehicle";
+  kind: "avoid-route" | "block-route" | "exclude-vehicle";
   label: string;
   createdT: number;
   path?: LonLat[];
@@ -333,6 +337,24 @@ export interface PlanState {
   nextScriptT: number | null;
 }
 
+export interface Anomaly {
+  id: string;
+  vehicle: string;
+  kind: "telemetry" | "energy" | "fault";
+  text: string;
+  severity: "warn" | "crit";
+  state: "open" | "acknowledged" | "in-progress" | "resolved";
+  openedT: number;
+  updatedT: number;
+  acknowledgedT?: number;
+  resolvedT?: number;
+}
+
+export interface MonitorState {
+  anomalies: Anomaly[];
+  planner: { state: "idle" | "busy" | "error"; detail?: string; lastCompletedAt?: number };
+}
+
 export type Severity = "info" | "warn" | "crit";
 export interface SimEvent {
   id: number;
@@ -345,6 +367,7 @@ export interface SimEvent {
     | "link-lost" | "link-restored" | "landed" | "arrived"
     | "battery-fault" | "jamming" | "new-task" | "plan" | "decision" | "delivered" | "task" | "fault";
   text: string;
+  source?: "telemetry" | "operator" | "assessment" | "simulation";
 }
 
 /** APP-6 control measures sent to the client. */
@@ -358,7 +381,7 @@ export interface TacticalGraphics {
 
 // ---------------------------------------------------------------- wire protocol
 export type RoutePath = [number, number, number][];
-export type ServerMessage =
+export type ServerPayload =
   | {
       type: "init";
       scenario: { id: string; name: string; start: string };
@@ -371,13 +394,24 @@ export type ServerMessage =
       events: SimEvent[];
       graphics: TacticalGraphics;
       plan: PlanState;
+      t?: number;
+      speed?: number;
+      vehicles?: VehicleState[];
+      monitor?: MonitorState;
     }
   | { type: "plan"; plan: PlanState }
   | { type: "tick"; t: number; speed: number; vehicles: VehicleState[] }
   | { type: "events"; events: SimEvent[] }
+  | { type: "monitor"; monitor: MonitorState }
+  | { type: "error"; message: string }
   | { type: "routes"; routes: Record<string, RoutePath> };
 
+/** Session and monotonic sequence identify coherent server updates across reset/reconnect. */
+export type ServerMessage = ServerPayload & { session?: string; seq?: number };
+
 export type ClientMessage =
+  | { type: "acknowledge-anomaly"; id: string }
+  | { type: "retry-planner" }
   | { type: "setSpeed"; speed: number }
   | { type: "reset" }
   /** jump the simulation forward to sim time t (seconds) */
@@ -388,12 +422,12 @@ export type ClientMessage =
       changeId: string;
       action: "approve" | "reject";
       /** reject with a reason the planner must respect from now on */
-      override?: "avoid-route" | "exclude-vehicle";
+      override?: "avoid-route" | "block-route" | "exclude-vehicle";
       /** approve, but with this alternative vehicle instead ("modify") */
       alternative?: string;
     }
   | { type: "approve-all"; proposalId: string }
   /** approve or reject every step of one issue's solution */
-  | { type: "decide-issue"; proposalId: string; issueId: string; action: "approve" | "reject"; override?: "avoid-route" | "exclude-vehicle" }
+  | { type: "decide-issue"; proposalId: string; issueId: string; action: "approve" | "reject"; override?: "avoid-route" | "block-route" | "exclude-vehicle" }
   | { type: "remove-constraint"; id: string }
   | { type: "inject"; injection: Injection };

@@ -1,0 +1,12 @@
+import type { ClientMessage, LonLat, PlanState, SimEvent } from "@shepherd/shared";
+import type { ObservedFrame } from "./sim";
+
+export type DecisionMessage = Extract<ClientMessage, { type: "decide" | "decide-issue" | "approve-all" | "remove-constraint" }>;
+export type Intent =
+  | { kind: "rtb"; vehicle: string; reason: string; factors?: number[] }
+  | { kind: "assign"; vehicle: string; task: string; factors: number[] }
+  | { kind: "relay"; vehicle: string; at: LonLat; radius: number; label: string }
+  | { kind: "recon"; vehicle: string; path: LonLat[]; label: string }
+  | { kind: "recovery"; vehicle: string };
+export interface PlannerRequest { id: number; frame: ObservedFrame; triggers: string[]; decision?: DecisionMessage; receipt?: { ok: boolean; detail?: string }; checkpoint?: unknown }
+export interface PlannerReply { id: number; plan: PlanState; events: SimEvent[]; intents: Intent[]; checkpoint: unknown }

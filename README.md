@@ -33,6 +33,10 @@ Mission completion, replanning speed, resource efficiency, human-control design,
 
 Requires Node 22+. See [SPEC.md](SPEC.md) for the full specification and [docs/ALGORITHMS.md](docs/ALGORITHMS.md) for how the planner decides (A*, greedy vs. branch and bound, references).
 
+This is a local simulation game with synthetic telemetry and virtual vehicles.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for state ownership, the independent
+monitor, planning worker, command receipts, protocol and regression checks.
+
 ```bash
 npm install
 npm run dev          # server on :8787, web app on http://localhost:5173

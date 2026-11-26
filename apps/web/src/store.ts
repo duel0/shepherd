@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { LonLat, PlanState, RoutePath, ServerMessage, SimEvent, Site, TacticalGraphics, VehicleState } from "@shepherd/shared";
+import type { LonLat, MonitorState, PlanState, RoutePath, ServerMessage, SimEvent, Site, TacticalGraphics, VehicleState } from "@shepherd/shared";
 
 export interface Sample { t: number; energy: number; spd: number; link: number; alt: number; altMsl: number; ground: number; pos: LonLat }
 
@@ -26,6 +26,10 @@ export type LayerKey = keyof typeof LAYERS;
 interface State {
   connected: boolean;
   lastTickAt: number | null;
+  session: string | null;
+  sequence: number;
+  monitor: MonitorState | null;
+  serverError: string | null;
   scenario: { id: string; name: string; start: string } | null;
   sites: Site[];
   routes: Record<string, RoutePath>;
@@ -35,8 +39,8 @@ interface State {
   graphics: TacticalGraphics | null;
   plan: PlanState | null;
   /** right panel tab */
-  tab: "plan" | "vehicle" | "inject";
-  setTab: (t: "plan" | "vehicle" | "inject") => void;
+  tab: "plan" | "vehicle" | "inject" | "monitor" | "missions";
+  setTab: (t: State["tab"]) => void;
   /** a jamming zone waiting for a map click to be placed */
   armed: { radiusM: number; effects: ("gnss" | "radio")[] } | null;
   setArmed: (a: State["armed"]) => void;
@@ -71,9 +75,13 @@ interface State {
   setHover: (h: Hover | null) => void;
 }
 
-export const useStore = create<State>((set) => ({
+export const useStore = create<State>((set, get) => ({
   connected: false,
   lastTickAt: null,
+  session: null,
+  sequence: -1,
+  monitor: null,
+  serverError: null,
   scenario: null,
   sites: [],
   routes: {},
@@ -81,7 +89,7 @@ export const useStore = create<State>((set) => ({
   events: [],
   graphics: null,
   plan: null,
-  tab: "plan",
+  tab: "monitor",
   setTab: (tab) => set({ tab }),
   hoverChange: null,
   hoverAlt: null,
@@ -107,11 +115,21 @@ export const useStore = create<State>((set) => ({
   select: (selectedId) => set(selectedId ? { selectedId, tab: "vehicle" } : { selectedId }),
   setHover: (hover) => set({ hover }),
   apply: (m) => {
+    if (m.session !== undefined && m.seq !== undefined) {
+      const s = get();
+      if (m.type !== "init" && s.session !== m.session) return;
+      if (s.session === m.session && m.seq <= s.sequence) return;
+      set({ session: m.session, sequence: m.seq });
+    }
     if (m.type === "init") {
       history.clear();
       tickCount = 0;
-      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events, graphics: m.graphics, plan: m.plan, vehicles: [], t: 0, lastTickAt: null });
+      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events, graphics: m.graphics, plan: m.plan,
+        vehicles: m.vehicles ?? [], t: m.t ?? 0, speed: m.speed ?? 1, lastTickAt: null,
+        monitor: m.monitor ?? null, serverError: null, hover: null, hoverChange: null, hoverAlt: null, focusMap: null, armed: null });
     } else if (m.type === "routes") set({ routes: m.routes });
+    else if (m.type === "monitor") set({ monitor: m.monitor });
+    else if (m.type === "error") set({ serverError: m.message });
     else if (m.type === "plan") {
       // The existing PLAN badge announces updates without replacing the current view.
       set({ plan: m.plan });
