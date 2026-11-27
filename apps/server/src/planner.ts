@@ -14,12 +14,14 @@ import {
   haversineM, isAir,
   type Alternative, type Authority, type Change, type Constraint, type CostPart, type Phase, type Issue, type LonLat, type PlanState, type Proposal,
   type SearchStats, type Story, type StoryStep, type Task, type VehicleState,
+  energyForMetres, loadSpeedFactor, type VehicleProfile,
 } from "@shepherd/shared";
-import { ENERGY_PER_MIN, PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, RANGE_AIR_M, RANGE_HOP_M, SCOUT_FRESH_S, SPEED_KMH, UGV_ENERGY_PER_KM, type Simulation } from "./sim";
+import { PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, type Simulation } from "./sim";
 
 const RESERVE = 0.03; // UGV energy kept back on arrival
 const ROAD_FACTOR = 1.35; // straight line → road distance estimate
-const JAMMED_HOP_M = RANGE_HOP_M * 0.22; // relay reach to a jammed ground radio
+/** Relay reach to a ground radio inside jamming (same factor as the simulation's ground receivers). */
+const JAM_GROUND = 0.22;
 const LOST_DEBOUNCE_S = 20; // wait for simultaneous losses before planning a relay
 const MIN_ON_STATION_MIN = 20;
 
@@ -74,7 +76,9 @@ type Need =
 interface Action { run: () => void; check: () => string | null; issue: string; alts: Map<string, () => void>; edges?: number[]; covers?: string[] }
 
 /** Energy left after driving `m` metres (UGV). */
-const afterDrive = (energy: number, m: number) => energy - (m / 1000) * UGV_ENERGY_PER_KM;
+const afterDrive = (p: VehicleProfile, energy: number, m: number, kg = 0) => energy - energyForMetres(p, m, kg);
+/** Speed factor of a ground vehicle vs the 20 km/h reference the road graph's times assume. */
+const groundFactor = (p: VehicleProfile, kg = 0) => (p.cruiseKmh / 20) * loadSpeedFactor(p, kg);
 /** Below this a vehicle is never planned for, only recovered. */
 const FLAT = 0.05;
 /** A UGV is sent home only if it arrives with at least this much. */
@@ -260,21 +264,23 @@ export class Planner {
       const delivering = task && task.type === "deliver" && task.status === "assigned" && task.assignee === r.id && task.to ? task : undefined;
       const homeBound = r.status === "rtb" || (v.mode.kind === "drive" && v.mode.leg.action === "home");
       const atFsp = this.sim.atFsp(v);
+      const pf = this.sim.profile(r.id), kg = r.payload?.kg ?? 0;
       let remM = 0, backM = 0, required: number;
       if (delivering) {
         remM = r.remainingM ?? 0;
         backM = haversineM(this.sim.site(delivering.to!), this.sim.fsp) * ROAD_FACTOR;
-        required = ((remM + backM) / 1000) * UGV_ENERGY_PER_KM + RESERVE;
+        required = energyForMetres(pf, remM, kg) + energyForMetres(pf, backM, 0) + RESERVE; // back empty after unloading
       } else if (!atFsp && (r.energy < 0.2 || r.faults.includes("battery"))) {
         required = Infinity; // idle away from home with a weak battery: bring it in
       } else continue;
       if (r.energy >= required) continue;
       const home = atFsp ? null : this.sim.roads.route(r.pos, this.sim.fsp, this.edgeFactor);
       const homeM = atFsp ? 0 : home?.lengthM ?? haversineM(r.pos, this.sim.fsp) * ROAD_FACTOR;
-      const arriveHome = afterDrive(r.energy, homeM);
+      const arriveHome = afterDrive(pf, r.energy, homeM, kg);
+      const homeS = (home?.etaS ?? 0) / groundFactor(pf, kg);
       if (homeBound && arriveHome >= HOME_MARGIN) continue; // already on its way home and will make it
       const canGoHome = arriveHome >= HOME_MARGIN;
-      const reachDest = afterDrive(r.energy, remM);
+      const reachDest = afterDrive(pf, r.energy, remM, kg);
       const why = r.faults.includes("battery") ? "battery fault" : "low battery";
       const reasons = [
         { label: "Battery", value: `${pct(r.energy)}${r.faults.includes("battery") ? " · cell failure" : ""}`, tone: "crit" as const },
@@ -291,17 +297,17 @@ export class Planner {
           summary: delivering ? `Battery ${pct(r.energy)} is not enough to finish and come back.` : `Battery ${pct(r.energy)}: bring it home to recharge.`,
           reasons,
           alternatives: delivering ? [{ vehicle: `${r.id} continues`, value: reachDest > 0 ? `arrives with ${pct(reachDest)}` : "runs flat en route", note: `then cannot drive back ${km(backM)}`, feasible: false }] : [],
-          ifRejected, path: home?.path, etaS: home?.etaS,
+          ifRejected, path: home?.path, etaS: home ? homeS : undefined,
           before: delivering ? this.sim.currentPath(r.id) : undefined,
           timeline: [
-            { label: "→ FSP", kind: "drive", startS: 0, endS: home?.etaS ?? 0 },
-            ...(r.faults.includes("battery") ? [{ label: "pack swap", kind: "wait" as const, startS: home?.etaS ?? 0, endS: (home?.etaS ?? 0) + PACK_SWAP_S }] : []),
+            { label: "→ FSP", kind: "drive", startS: 0, endS: homeS },
+            ...(r.faults.includes("battery") ? [{ label: "pack swap", kind: "wait" as const, startS: homeS, endS: homeS + PACK_SWAP_S }] : []),
           ],
           run: () => this.sim.cmdRtb(r.id, why, this.edgeFactor),
           check: () => {
             const x = this.sim.vehicle(r.id)!.report;
             const m = this.sim.roads.route(x.pos, this.sim.fsp, this.edgeFactor)?.lengthM ?? haversineM(x.pos, this.sim.fsp) * ROAD_FACTOR;
-            return this.unusable(r.id) ?? (afterDrive(x.energy, m) < 0 ? "no longer has the energy to get home" : null);
+            return this.unusable(r.id) ?? (afterDrive(pf, x.energy, m, x.payload?.kg ?? 0) < 0 ? "no longer has the energy to get home" : null);
           },
           alts: new Map(),
         });
@@ -311,7 +317,7 @@ export class Planner {
           title: `${r.id} stops and calls the recovery crew`,
           summary: `Too little battery to get home (${pct(r.energy)} for ${km(homeM)}): it stops safely and the recovery crew recharges it on site.`,
           reasons,
-          alternatives: [{ vehicle: `${r.id} drives home`, value: "runs flat on the way", note: `needs ${pct((homeM / 1000) * UGV_ENERGY_PER_KM)}`, feasible: false }],
+          alternatives: [{ vehicle: `${r.id} drives home`, value: "runs flat on the way", note: `needs ${pct(energyForMetres(pf, homeM, kg))}`, feasible: false }],
           ifRejected,
           before: this.sim.currentPath(r.id),
           timeline: [{ label: "stop · crew en route", kind: "wait", startS: 0, endS: RECOVERY_GROUND_S }],
@@ -672,9 +678,15 @@ export class Planner {
       const atFsp = haversineM(r.pos, this.sim.fsp) < 400;
       const plan = this.routePlan(r.pos, dest, hasCargo || atFsp, p <= 2);
       if (!plan) { out.push(no("no road route")); continue; }
-      const etaS = plan.etaS + (hasCargo ? 0 : 60) + 120; // completion includes unloading
+      // Times and energy for this vehicle: its cruise speed and load (empty or current cargo to base, task cargo after).
+      const pf = this.sim.profile(r.id), curKg = r.payload?.kg ?? 0, taskKg = task.cargo?.kg ?? 0;
+      const firstS = plan.firstS / groundFactor(pf, curKg);
+      const driveS = hasCargo ? plan.etaS / groundFactor(pf, curKg) : firstS + (plan.etaS - plan.firstS) / groundFactor(pf, taskKg);
+      const etaS = driveS + (hasCargo ? 0 : 60) + 120; // completion includes unloading
       const backM = haversineM(dest, this.sim.fsp) * ROAD_FACTOR;
-      const after = r.energy - ((plan.lengthM + backM) / 1000) * UGV_ENERGY_PER_KM;
+      const after = r.energy
+        - (hasCargo ? energyForMetres(pf, plan.lengthM, curKg) : energyForMetres(pf, plan.firstM, curKg) + energyForMetres(pf, plan.lengthM - plan.firstM, taskKg))
+        - energyForMetres(pf, backM, 0);
       if (after < RESERVE) { out.push(no(`battery ${pct(r.energy)} too low for ${km(plan.lengthM + backM)}`, `ETA ${mins(etaS)}`)); continue; }
       const arrive = this.sim.t + etaS;
       const lateS = task.deadline !== undefined ? Math.max(0, arrive - task.deadline) : 0;
@@ -685,7 +697,7 @@ export class Planner {
         ["Low battery margin", after < 0.1 ? 30 : 0],
       ]);
       const cost = breakdown.reduce((n, x) => n + x.value, 0);
-      const load = hasCargo ? null : plan.firstS;
+      const load = hasCargo ? null : firstS;
       const timeline: Phase[] = load === null
         ? [{ label: `→ ${destName}`, kind: "drive", startS: 0, endS: etaS - 120 }]
         : [
@@ -746,7 +758,7 @@ export class Planner {
       const a = direct ? null : this.sim.roads.route(from, this.sim.fsp, f);
       const b = this.sim.roads.route(direct ? from : this.sim.fsp, dest, f);
       if (!b || (!direct && !a)) return null;
-      return { path: [...(a?.path ?? []), ...b.path], lengthM: (a?.lengthM ?? 0) + b.lengthM, etaS: (a?.etaS ?? 0) + b.etaS, firstS: a?.etaS ?? 0, edges: [...(a?.edges ?? []), ...b.edges], factor: f };
+      return { path: [...(a?.path ?? []), ...b.path], lengthM: (a?.lengthM ?? 0) + b.lengthM, etaS: (a?.etaS ?? 0) + b.etaS, firstS: a?.etaS ?? 0, firstM: a?.lengthM ?? 0, edges: [...(a?.edges ?? []), ...b.edges], factor: f };
     };
     const fastest = leg(base);
     if (!fastest) return null;
@@ -781,10 +793,11 @@ export class Planner {
       if (onRelay || (v.mode.kind === "goto" && v.mode.label === "relay")) { out.push(no("already relaying for other units")); continue; }
       const own = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
       const transitM = haversineM(r.pos, at);
-      const transitS = (transitM / 1000 / SPEED_KMH[r.type]) * 3600;
-      const rate = ENERGY_PER_MIN[r.type];
+      const pf = this.sim.profile(r.id);
+      const transitS = (transitM / 1000 / pf.cruiseKmh) * 3600;
+      const rate = pf.energyPerMin;
       const onStation = (r.energy - (transitS / 60) * rate - this.sim.bingo(r, at)) / rate;
-      const fspLink = 1 - (haversineM(at, this.sim.fsp) / (RANGE_AIR_M * 0.85)) ** 2;
+      const fspLink = 1 - (haversineM(at, this.sim.fsp) / (pf.radioRangeM * 0.85)) ** 2;
       if (onStation < MIN_ON_STATION_MIN) { out.push(no(`could stay only ${Math.max(0, Math.round(onStation))} min`, `${mins(transitS)} away`)); continue; }
       if (fspLink < 0.15) { out.push(no("relay point out of FSP radio range")); continue; }
       const breakdown = parts([
@@ -800,7 +813,7 @@ export class Planner {
         plain: `${r.status === "landed" ? "takes off from base and" : own ? "stops its scouting job and" : ""} flies above them to pass their radio messages along (a flying "relay")`.trim(),
         value: `on station in ${mins(transitS)}`,
         note: `${km(transitM)} · can stay ~${Math.round(onStation)} min · ${leaving}`,
-        phrase: `${r.id} ${leaving.replace(/^is free$/, "is free and")} flies ${km(transitM)} (${mins(transitS)}) to orbit over them as a radio relay, within ${km(JAMMED_HOP_M)} of each; it can stay ~${Math.round(onStation)} min before returning to swap batteries`,
+        phrase: `${r.id} ${leaving.replace(/^is free$/, "is free and")} flies ${km(transitM)} (${mins(transitS)}) to orbit over them as a radio relay, within ${km(pf.relayRangeM * JAM_GROUND)} of each; it can stay ~${Math.round(onStation)} min before returning to swap batteries`,
         run: () => this.sim.cmdRelay(r.id, at, 300, `Keep radio link for ${list(covers)}`),
         draft: {
           kind: "relay", vehicle: r.id,
@@ -808,7 +821,7 @@ export class Planner {
           summary: `Fly to their last known positions and orbit as a relay.`,
           reasons: [
             { label: "Restores link to", value: list(covers), tone: "crit" },
-            { label: "On station", value: `in ${mins(transitS)} (${km(transitM)} at ${SPEED_KMH[r.type]} km/h)`, tone: "ok" },
+            { label: "On station", value: `in ${mins(transitS)} (${km(transitM)} at ${pf.cruiseKmh} km/h)`, tone: "ok" },
             { label: "Can stay", value: `~${Math.round(onStation)} min, then back to the FSP`, tone: onStation > 40 ? "ok" : "warn" },
             { label: "What it gives up", value: leaving, tone: own ? "warn" : "ok" },
           ],
@@ -838,7 +851,7 @@ export class Planner {
       const own = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
       if (own && own.priority <= 2) continue;
       if (r.energy - this.sim.bingo(r, opt.path[Math.floor(opt.path.length / 2)]) < 0.2) continue;
-      const transitS = (haversineM(r.pos, opt.path[0]) / 1000 / SPEED_KMH[r.type]) * 3600;
+      const transitS = (haversineM(r.pos, opt.path[0]) / 1000 / this.sim.profile(r.id).cruiseKmh) * 3600;
       if (!best || transitS < best.transitS) best = { r, transitS, own };
     }
     if (!best) return null;
@@ -860,7 +873,7 @@ export class Planner {
       before: this.sim.currentPath(r.id),
       timeline: [
         { label: "→ route", kind: "fly", startS: 0, endS: transitS },
-        { label: "scan route", kind: "scan", startS: transitS, endS: transitS + (pathLength(path) / 1000 / SPEED_KMH[r.type]) * 3600 },
+        { label: "scan route", kind: "scan", startS: transitS, endS: transitS + (pathLength(path) / 1000 / this.sim.profile(r.id).cruiseKmh) * 3600 },
       ],
       run: () => this.sim.cmdRecon(r.id, path, `Scout ahead of ${opt.vehicle}`),
       check: () => this.stillAble(r.id),

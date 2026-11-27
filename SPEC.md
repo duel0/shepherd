@@ -293,6 +293,42 @@ A scenario is one JSON file: the area, sites, vehicles, tasks, threat zones, and
 - **Decision:** proposal and change id, verdict (approve, modify or reject), an optional constraint, the operator, and a timestamp.
 - **Command:** vehicle id, command, parameters, the decision it came from, acknowledgement state.
 
+### Vehicle planning profile
+
+Every number the simulation and the planner use about a vehicle comes from its **planning profile**
+(`packages/shared/src/profile.ts`). Each field has a per-type default; any vehicle can override any field directly on
+its entry in the scenario JSON (see `data/scenarios/lt-brigade45-0310.json`).
+
+**Fixed per vehicle (scenario):**
+
+| Field | Unit | Meaning | Defaults (UGV · VTOL UAV · multirotor · USV) |
+|---|---|---|---|
+| `type` | | ugv.tracked, uav.vtol, uav.multirotor, usv.surface | |
+| `capabilities` | | cargo, recon.eo_ir, recon.radar, relay, search | |
+| `capacityKg` | kg | maximum payload (0 = carries nothing) | 800 · 0 · 0 · 0 |
+| `cargoKinds` | | cargo it may carry (e.g. only some UGVs carry medical or fuel) | all · none · none · none |
+| `cruiseKmh` | km/h | speed on the best surface; UGVs scale the road-class speeds by `cruiseKmh / 20` | 20 · 60 · 40 · 18 |
+| `energyPerKm` | battery fraction per km | ground travel cost | 0.01 · 0 · 0 · 0 |
+| `energyPerMin` | battery fraction per minute | flight / sailing cost | 0 · 1/90 · 1/90 · 1/240 |
+| `radioRangeM` | m | range to the FSP radio | 12 000 · 30 000 · 30 000 · 12 000 |
+| `relayRangeM` | m | relay aircraft: reach to the ground units it relays for (×0.22 inside jamming) | 0 · 18 000 · 18 000 · 18 000 |
+| `homeBase` | site id | where it returns, reloads and recharges | FSP |
+| `sensorSwathM` | m | sensor footprint width for recon and search | 0 · 1 500 · 800 · 3 000 |
+| `loadSpeedPenalty` | fraction | speed lost at full load, linear in between | 0.15 · 0 · 0 · 0 |
+| `loadEnergyPenalty` | fraction | extra energy at full load, linear in between | 0.20 · 0 · 0 · 0 |
+
+**Live, observed** (from the last report that reached the FSP, never ground truth): position, `energy` (0–1),
+`contact` and data age (now − `lastContact`), `status`, `faults` (health), `taskId`, `availableAt` (sim time the vehicle
+is free of its current one-off job: now if idle, after delivery + unload, after the drive home, after a recovery crew
+or pack swap; undefined while on a continuous job such as a patrol or relay orbit), `payload` kind **and kg**.
+
+**Derived by the planner:** range left with reserve, can-get-home (energy to the home base with a margin), time on
+station (aircraft: energy minus transit and bingo fuel), availability, and (planned) an uncertainty margin that grows
+with data age.
+
+**Load effect (UGVs):** speed × (1 − `loadSpeedPenalty` × load/capacity); energy per km × (1 + `loadEnergyPenalty` ×
+load/capacity). A full rover is 15 % slower and uses 20 % more battery per km; it drives back empty after unloading.
+
 ## Scalability: 12 to 200 vehicles
 
 As the fleet grows, the operator stops managing vehicles and starts managing exceptions. The demo proves this by switching sizes live while the decision rate stays on screen.

@@ -1,6 +1,6 @@
 import type { Intent } from "./planner-protocol";
-import { Simulation, UGV_ENERGY_PER_KM, SPEED_KMH, ENERGY_PER_MIN } from "./sim";
-import { haversineM, isAir } from "@shepherd/shared";
+import { Simulation } from "./sim";
+import { energyForMetres, haversineM, isAir } from "@shepherd/shared";
 
 /** Preflight the complete batch before mutating the authoritative game world. */
 export function executeBatch(sim: Simulation, intents: Intent[]): { ok: boolean; detail?: string } {
@@ -18,11 +18,11 @@ export function executeBatch(sim: Simulation, intents: Intent[]): { ok: boolean;
     if (!v.report.contact || v.depleted || v.recoveryAt !== undefined || v.report.faults.includes("motor")) return { ok: false, detail: `${intent.vehicle}: state changed before dispatch` };
     if (intent.kind === "rtb" && !isAir(v.spec.type)) {
       const route = sim.roads.route(v.report.pos, sim.fsp, intent.factors ? (e) => intent.factors![e] : undefined);
-      if (!route || v.report.energy < (route.lengthM / 1000) * UGV_ENERGY_PER_KM) return { ok: false, detail: "Return route no longer feasible" };
+      if (!route || v.report.energy < energyForMetres(v.profile, route.lengthM, v.report.payload?.kg ?? 0)) return { ok: false, detail: "Return route no longer feasible" };
     }
     if (intent.kind === "relay") {
-      const transitMinutes = haversineM(v.report.pos, intent.at) / 1000 / SPEED_KMH[v.spec.type] * 60;
-      if (!v.spec.capabilities.includes("relay") || v.report.faults.includes("radio") || v.report.energy - transitMinutes * ENERGY_PER_MIN[v.spec.type] - sim.bingo(v.report, intent.at) < 20 * ENERGY_PER_MIN[v.spec.type]) return { ok: false, detail: "Relay state changed before dispatch" };
+      const transitMinutes = haversineM(v.report.pos, intent.at) / 1000 / v.profile.cruiseKmh * 60;
+      if (!v.spec.capabilities.includes("relay") || v.report.faults.includes("radio") || v.report.energy - transitMinutes * v.profile.energyPerMin - sim.bingo(v.report, intent.at) < 20 * v.profile.energyPerMin) return { ok: false, detail: "Relay state changed before dispatch" };
     }
     if (intent.kind === "recon" && (!v.spec.capabilities.includes("recon.eo_ir") || v.report.faults.includes("sensor"))) return { ok: false, detail: "Sensor unavailable before dispatch" };
     if (intent.kind === "assign") {
@@ -34,7 +34,11 @@ export function executeBatch(sim: Simulation, intents: Intent[]): { ok: boolean;
       const a = direct ? null : sim.roads.route(v.report.pos, sim.fsp, (e) => intent.factors[e]);
       const b = sim.roads.route(direct ? v.report.pos : sim.fsp, sim.site(task.to!), (e) => intent.factors[e]);
       const back = haversineM(sim.site(task.to!), sim.fsp) * 1.35;
-      if ((!direct && !a) || !b || v.report.energy - (((a?.lengthM ?? 0) + (b?.lengthM ?? 0) + back) / 1000) * UGV_ENERGY_PER_KM < 0.03) return { ok: false, detail: "Route or energy changed before dispatch" };
+      const curKg = v.report.payload?.kg ?? 0, taskKg = task.cargo?.kg ?? 0;
+      const need = direct && v.report.payload?.kind === task.cargo?.kind
+        ? energyForMetres(v.profile, b?.lengthM ?? 0, curKg)
+        : energyForMetres(v.profile, a?.lengthM ?? 0, curKg) + energyForMetres(v.profile, b?.lengthM ?? 0, taskKg);
+      if ((!direct && !a) || !b || v.report.energy - need - energyForMetres(v.profile, back, 0) < 0.03) return { ok: false, detail: "Route or energy changed before dispatch" };
     }
   }
   for (const intent of intents) {

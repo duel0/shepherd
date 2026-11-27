@@ -8,7 +8,7 @@ export const VehicleType = z.enum(["ugv.tracked", "uav.vtol", "uav.multirotor", 
 export const isAir = (t: VehicleType) => t.startsWith("uav");
 export type VehicleType = z.infer<typeof VehicleType>;
 
-export const Capability = z.enum(["cargo", "recon.eo_ir", "recon.radar", "relay"]);
+export const Capability = z.enum(["cargo", "recon.eo_ir", "recon.radar", "relay", "search"]);
 export type Capability = z.infer<typeof Capability>;
 
 export const SiteSchema = z.object({
@@ -27,6 +27,18 @@ export const VehicleSpecSchema = z.object({
   /** 0..1 */
   energy: z.number().min(0).max(1),
   payload: z.object({ kind: z.string(), kg: z.number() }).optional(),
+  // ---- vehicle planning profile: optional overrides of the per-type defaults (profile.ts, SPEC.md)
+  capacityKg: z.number().min(0).optional(),
+  cargoKinds: z.array(z.string()).optional(),
+  cruiseKmh: z.number().positive().optional(),
+  energyPerKm: z.number().min(0).optional(),
+  energyPerMin: z.number().min(0).optional(),
+  radioRangeM: z.number().positive().optional(),
+  relayRangeM: z.number().min(0).optional(),
+  homeBase: z.string().optional(),
+  sensorSwathM: z.number().min(0).optional(),
+  loadSpeedPenalty: z.number().min(0).max(0.9).optional(),
+  loadEnergyPenalty: z.number().min(0).optional(),
   /** initial order */
   order: z
     .discriminatedUnion("kind", [
@@ -158,6 +170,8 @@ export interface VehicleState {
   jammed: boolean;
   /** task currently assigned */
   taskId: string | null;
+  /** sim time this vehicle will be free of its current one-off job (now if idle; undefined while on a continuous job) */
+  availableAt?: number;
   /** subsystems with an injected fault (shown red on the twin) */
   faults: Fault[];
   activity?: "load" | "unload";

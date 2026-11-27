@@ -59,7 +59,7 @@ At 03:17 a P1 medical request → plan "ROVER-6 delivers, before the deadline". 
 Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `apps/server/test/planner.test.ts`,
 `apps/server/test/harness.ts`, `apps/web/src/MapView.tsx`, `apps/web/src/symbols.ts`.
 
-- [ ] **0. Vehicle planning profile** (P1, do first: everyone else uses these names). Define once in
+- [x] **0. Vehicle planning profile** (P1, do first: everyone else uses these names). Define once in
       `packages/shared/src/types.ts`, document in [SPEC.md](SPEC.md), set in the scenario JSON. Today's per-type constants
       in `sim.ts` (`SPEED_KMH`, `ENERGY_PER_MIN`, `UGV_ENERGY_PER_KM`, `RANGE_*`) become **defaults that each vehicle can override**.
   - **Fixed per vehicle (scenario):** `type`, `capabilities` (cargo, recon.eo_ir, recon.radar, relay, search),

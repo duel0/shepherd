@@ -6,20 +6,22 @@ import {
   type LonLat, type RoutePath, type Scenario, type ScriptEvent, type Severity, type SimEvent, type Site,
   type Injection, type Task, type TaskSpec, type VehicleSpec, type VehicleState, type Zone,
   type TruthVehicle, type ScriptItem,
+  PROFILE_DEFAULTS, profileOf, loadSpeedFactor, energyForMetres, energyForMinutes, type VehicleProfile,
 } from "@shepherd/shared";
 import type { Roads, Route } from "./roads";
 import type { Dem } from "./dem";
 import { CRUISE_MSL, updateSensors, type Prev } from "./sensors";
 
-/** Energy use. UGV: share of battery per km; others: share per minute under way. */
-export const UGV_ENERGY_PER_KM = 0.01; // ≈ 100 km per charge (hybrid tracked UGV)
-export const ENERGY_PER_MIN: Record<string, number> = { "uav.vtol": 1 / 90, "uav.multirotor": 1 / 90, "usv.surface": 1 / 240 };
-export const SPEED_KMH: Record<string, number> = { "uav.vtol": 60, "uav.multirotor": 40, "usv.surface": 18 };
-
-/** Radio ranges in metres (line of sight not modelled). */
-export const RANGE_GROUND_M = 12_000; // UGV ↔ FSP
-export const RANGE_HOP_M = 18_000; // UGV ↔ relay aircraft
-export const RANGE_AIR_M = 30_000; // aircraft ↔ FSP
+/**
+ * Per-type defaults, kept for code that has no vehicle at hand. Planning and simulation read each
+ * vehicle's own profile (`Vehicle.profile`, see packages/shared/src/profile.ts) instead.
+ */
+export const UGV_ENERGY_PER_KM = PROFILE_DEFAULTS["ugv.tracked"].energyPerKm;
+export const ENERGY_PER_MIN: Record<string, number> = { "uav.vtol": PROFILE_DEFAULTS["uav.vtol"].energyPerMin, "uav.multirotor": PROFILE_DEFAULTS["uav.multirotor"].energyPerMin, "usv.surface": PROFILE_DEFAULTS["usv.surface"].energyPerMin };
+export const SPEED_KMH: Record<string, number> = { "uav.vtol": PROFILE_DEFAULTS["uav.vtol"].cruiseKmh, "uav.multirotor": PROFILE_DEFAULTS["uav.multirotor"].cruiseKmh, "usv.surface": PROFILE_DEFAULTS["usv.surface"].cruiseKmh };
+export const RANGE_GROUND_M = PROFILE_DEFAULTS["ugv.tracked"].radioRangeM; // UGV ↔ FSP
+export const RANGE_HOP_M = PROFILE_DEFAULTS["uav.vtol"].relayRangeM; // UGV ↔ relay aircraft
+export const RANGE_AIR_M = PROFILE_DEFAULTS["uav.vtol"].radioRangeM; // aircraft ↔ FSP
 /** Range multiplier inside an active jamming zone (ground receivers suffer most). */
 const JAM_GROUND = 0.22;
 const JAM_AIR = 0.85;
@@ -54,6 +56,8 @@ export type Mode =
 
 export interface Vehicle {
   spec: VehicleSpec;
+  /** resolved planning profile: scenario overrides on top of the per-type defaults */
+  profile: VehicleProfile;
   /** ground truth */
   state: VehicleState;
   mode: Mode;
@@ -178,7 +182,7 @@ export class Simulation {
       rssi: -50, contact: true, lastContact: 0, jammed: false, taskId: null, faults: [],
     };
     const v: Vehicle = {
-      spec, state, mode: { kind: "hold" }, legs: [], prev: { hdg: 0, spd: 0, altMsl },
+      spec, profile: profileOf(spec.type, spec), state, mode: { kind: "hold" }, legs: [], prev: { hdg: 0, spd: 0, altMsl },
       report: state, depleted: false, lostLink: false, lostAt: 0, announced: new Set(), epoch: 0,
     };
     const o = spec.order;
@@ -599,6 +603,7 @@ export class Simulation {
   private report(v: Vehicle) {
     v.state.contact = true;
     v.state.lastContact = this.t;
+    v.state.availableAt = this.availableAt(v);
     v.report = {
       ...v.state, pos: [round6(v.state.pos[0]), round6(v.state.pos[1])],
       activity: v.mode.kind === "dwell" ? (v.mode.action === "load" ? "load" : "unload") : undefined,
@@ -609,9 +614,35 @@ export class Simulation {
     this.observedModes.set(v.spec.id, JSON.parse(JSON.stringify({ mode: v.mode, depleted: v.depleted, destroyed: v.destroyed, epoch: v.epoch })));
   }
 
+  /** Energy an aircraft must keep to fly home from `from` (with reserve): below it, it returns. */
   bingo(s: VehicleState, from: LonLat = s.pos): number {
-    const minutes = (haversineM(from, this.fsp) / 1000 / SPEED_KMH[s.type]) * 60;
-    return Math.max(UAV_RTB_AT, minutes * ENERGY_PER_MIN[s.type] + UAV_RTB_RESERVE);
+    const p = this.vehicle(s.id)?.profile ?? PROFILE_DEFAULTS[s.type];
+    const minutes = (haversineM(from, this.fsp) / 1000 / p.cruiseKmh) * 60;
+    return Math.max(UAV_RTB_AT, energyForMinutes(p, minutes) + UAV_RTB_RESERVE);
+  }
+
+  /**
+   * When a vehicle will be free of its current one-off job: now if idle, end of delivery (+ unload) or of the
+   * drive home; undefined while it holds a continuous job (patrol, relay orbit, river patrol, recon run).
+   */
+  private availableAt(v: Vehicle): number | undefined {
+    const s = v.state, m = v.mode;
+    if (v.depleted || v.destroyed) return undefined;
+    if (v.recoveryAt !== undefined) return v.recoveryAt;
+    if (v.maintenanceAt !== undefined) return v.maintenanceAt;
+    const task = s.taskId ? this.tasks.get(s.taskId) : undefined;
+    if (m.kind === "dwell") return m.untilT + (m.action === "load" ? (s.etaS ?? 0) + UNLOAD_S : 0);
+    if (m.kind === "drive") return this.t + (s.etaS ?? 0) + (m.leg.action === "deliver" || v.legs.some((l) => l.action === "deliver") ? UNLOAD_S : 0);
+    if (task && task.type !== "deliver") return undefined; // continuous job
+    if (m.kind === "patrol" || m.kind === "river" || m.kind === "waypoints" || (m.kind === "orbit" && m.relay)) return undefined;
+    if (m.kind === "goto" && m.then !== "land") return undefined;
+    return this.t + (m.kind === "goto" ? (haversineM(s.pos, m.target) / 1000 / v.profile.cruiseKmh) * 3600 : 0);
+  }
+
+  /** Resolved planning profile of a vehicle (per-type defaults for unknown ids). */
+  profile(id: string): VehicleProfile {
+    const v = this.vehicle(id);
+    return v ? v.profile : PROFILE_DEFAULTS["ugv.tracked"];
   }
 
   private consequences(v: Vehicle) {
@@ -694,24 +725,27 @@ export class Simulation {
     if (!isAir(s.type) && m.kind === "hold" && this.atFsp(v) && s.energy < 1) {
       s.energy = Math.min(1, s.energy + (dt / 60) * UGV_CHARGE_PER_MIN);
     }
-    const kmh = SPEED_KMH[s.type];
+    const p = v.profile, kg = s.payload?.kg ?? 0;
+    const kmh = p.cruiseKmh;
     if (m.kind === "drive") {
       const { route, cum } = m;
+      // road-class speeds are for a 20 km/h reference vehicle: scale by this vehicle's cruise speed and load
+      const gf = (p.cruiseKmh / 20) * loadSpeedFactor(p, kg);
       const total = cum.at(-1)!;
       const i0 = segmentAt(cum, m.progressM);
       const before = m.progressM;
-      m.progressM = Math.min(total, m.progressM + (route.segSpeed[i0] / 3.6) * dt);
-      s.energy = Math.max(0, s.energy - ((m.progressM - before) / 1000) * UGV_ENERGY_PER_KM);
+      m.progressM = Math.min(total, m.progressM + ((route.segSpeed[i0] * gf) / 3.6) * dt);
+      s.energy = Math.max(0, s.energy - energyForMetres(p, m.progressM - before, kg));
       const i = segmentAt(cum, m.progressM);
       const a = route.path[i], b = route.path[i + 1] ?? a;
       s.pos = lerp(a, b, (m.progressM - cum[i]) / (cum[i + 1] - cum[i] || 1));
       if (a !== b) s.hdg = bearingDeg(a, b);
       const done = m.progressM >= total;
-      s.spd = done ? 0 : route.segSpeed[i];
+      s.spd = done ? 0 : route.segSpeed[i] * gf;
       // distance/ETA to the final destination across remaining legs
       let rem = total - m.progressM;
-      let eta = (cum[i + 1] - m.progressM) / (route.segSpeed[i] / 3.6);
-      for (let k = i + 1; k < route.segSpeed.length; k++) eta += (cum[k + 1] - cum[k]) / (route.segSpeed[k] / 3.6);
+      let eta = (cum[i + 1] - m.progressM) / ((route.segSpeed[i] * gf) / 3.6);
+      for (let k = i + 1; k < route.segSpeed.length; k++) eta += (cum[k + 1] - cum[k]) / ((route.segSpeed[k] * gf) / 3.6);
       for (const l of v.legs) { const d = haversineM(m.leg.to, l.to) * 1.3; rem += d; eta += d / (15 / 3.6) + LOAD_S; }
       s.remainingM = Math.round(rem);
       s.etaS = Math.round(eta);
@@ -739,7 +773,7 @@ export class Simulation {
       s.pos = stepM >= d ? target : destination(s.pos, s.hdg, stepM);
       s.spd = kmh;
       s.status = m.kind === "goto" && m.then === "land" ? "rtb" : "moving";
-      this.drain(s, dt);
+      this.drain(v, dt);
       if (stepM >= d) {
         if (m.kind === "patrol") m.toB = !m.toB;
         else if (m.then === "land") {
@@ -761,7 +795,7 @@ export class Simulation {
       s.pos = stepM >= d ? target : destination(s.pos, s.hdg, stepM);
       s.spd = kmh;
       s.status = "moving";
-      this.drain(s, dt);
+      this.drain(v, dt);
       if (stepM >= d) {
         if (m.i + m.dir < 0 || m.i + m.dir >= m.pts.length) m.dir = m.dir === 1 ? -1 : 1;
         m.i += m.dir;
@@ -777,7 +811,7 @@ export class Simulation {
       s.hdg = m.forward ? bearingDeg(a, b) : bearingDeg(b, a);
       s.spd = kmh;
       s.status = "moving";
-      this.drain(s, dt);
+      this.drain(v, dt);
     } else if (m.kind === "orbit") {
       const stepM = (kmh / 3.6) * dt;
       const r = haversineM(m.center, s.pos);
@@ -794,7 +828,7 @@ export class Simulation {
       }
       s.spd = kmh;
       s.status = "orbiting";
-      this.drain(s, dt);
+      this.drain(v, dt);
     } else {
       s.spd = 0;
       if (s.status !== "landed") s.status = isAir(s.type) ? "holding" : s.status === "arrived" ? "arrived" : "holding";
@@ -835,8 +869,8 @@ export class Simulation {
     this.planVersion++;
   }
 
-  private drain(s: VehicleState, dt: number) {
-    s.energy = Math.max(0, s.energy - (dt / 60) * ENERGY_PER_MIN[s.type]);
+  private drain(v: Vehicle, dt: number) {
+    v.state.energy = Math.max(0, v.state.energy - energyForMinutes(v.profile, dt / 60));
   }
 
   // ------------------------------------------------------------------ comms & EW
@@ -863,12 +897,12 @@ export class Simulation {
       const air = isAir(s.type);
       const jam = this.jamFactor(s.pos, air);
       s.jammed = jam < 1;
-      let best = q(haversineM(s.pos, this.fsp), (air ? RANGE_AIR_M : RANGE_GROUND_M) * jam);
+      let best = q(haversineM(s.pos, this.fsp), v.profile.radioRangeM * jam);
       let via: string | null = "FSP";
       let to: LonLat | null = this.fsp;
       if (!air) {
         for (const r of relays) {
-          const hop = Math.min(r.state.link, q(haversineM(s.pos, r.state.pos), RANGE_HOP_M * jam));
+          const hop = Math.min(r.state.link, q(haversineM(s.pos, r.state.pos), r.profile.relayRangeM * jam));
           if (hop > best) { best = hop; via = r.spec.id; to = r.state.pos; }
         }
       }

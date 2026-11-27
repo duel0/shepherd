@@ -174,3 +174,28 @@ test("a decided problem moves from IN PROGRESS to HISTORY once and never back", 
   w.until(at("05:00"));
   assert.ok(finished.size >= 3, "several problems were completed");
 });
+
+test("vehicle profile: per-vehicle overrides and load change speed and energy", async () => {
+  const { profileOf, loadSpeedFactor, loadEnergyFactor, energyForMetres, PROFILE_DEFAULTS } = await import("@shepherd/shared");
+  const ugv = profileOf("ugv.tracked");
+  assert.deepEqual(ugv, PROFILE_DEFAULTS["ugv.tracked"], "no overrides = per-type defaults");
+  const slow = profileOf("ugv.tracked", { cruiseKmh: 10, capacityKg: 400 });
+  assert.equal(slow.cruiseKmh, 10); assert.equal(slow.capacityKg, 400); assert.equal(slow.energyPerKm, ugv.energyPerKm);
+  assert.equal(loadSpeedFactor(ugv, 0), 1);
+  assert.ok(Math.abs(loadSpeedFactor(ugv, ugv.capacityKg) - (1 - ugv.loadSpeedPenalty)) < 1e-9, "full load is slower");
+  assert.ok(loadEnergyFactor(ugv, ugv.capacityKg) > 1, "full load costs more energy");
+  assert.ok(energyForMetres(ugv, 10_000, 800) > energyForMetres(ugv, 10_000, 0));
+
+  // In the simulation: a loaded rover drives slower and drains faster than the same rover empty.
+  const w = new World();
+  const r1 = w.v("ROVER-1"); // 700 kg of ammo on board
+  assert.equal(r1.profile.capacityKg, 800, "the scenario sets the profile");
+  const e0 = r1.state.energy;
+  w.for(60);
+  const usedLoaded = e0 - r1.state.energy;
+  assert.ok(r1.state.spd < 20 * 1.0001, "loaded speed is at most the 20 km/h reference");
+  assert.ok(usedLoaded > 0, "it used energy while driving");
+  assert.ok(r1.state.availableAt !== undefined && r1.state.availableAt > w.sim.t, "a delivering rover is busy until it arrives and unloads");
+  const idle = w.v("ROVER-5");
+  assert.equal(idle.state.availableAt, w.sim.t, "an idle rover is available now");
+});
