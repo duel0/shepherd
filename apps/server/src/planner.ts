@@ -7,8 +7,8 @@
 //      the OPTIONS: each vehicle that could do it, with a cost (priority-weighted arrival time
 //      and lateness, what it has to drop, energy risk). Routes come from A* on the road graph.
 //   3. BRANCH AND BOUND over every combination of options (plus "leave unserved") finds the
-//      plan with the lowest total cost: provably optimal under the cost model. A greedy plan
-//      is scored too, so the gain is visible.
+//      plan with the lowest total cost when search finishes. Optional bounded search
+//      reports its proof status explicitly. A greedy baseline is scored too.
 //   4. Explain each problem in plain language: problem → why → solution, with the steps.
 import {
   haversineM, isAir,
@@ -20,6 +20,7 @@ import {
   DEFAULT_OBJECTIVE, type Objective,
 } from "@shepherd/shared";
 import { PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, SEARCH_DONE, lawnmower, segmentAt, type Simulation } from "./sim";
+import { anytimeAssignment, type SearchBudget } from "./integration/anytime-assignment";
 
 const RESERVE = 0.03; // UGV energy kept back on arrival
 const ROAD_FACTOR = 1.35; // straight line → road distance estimate
@@ -124,7 +125,8 @@ export class Planner {
   private constraintRevision = 0;
   private proposalConstraintRevision = -1;
 
-  constructor(private sim: Simulation) {}
+  constructor(private sim: Simulation, private searchBudget?: SearchBudget) {}
+  setSearchBudget(budget?: SearchBudget) { this.searchBudget = budget; }
 
   setAuthority(level: Authority) {
     if (level === this.authority) return;
@@ -542,7 +544,8 @@ export class Planner {
     // ---- 4. choose: exact optimum by branch and bound (vehicles used at most once), or a baseline
     // branch and bound proves the optimum and shows its search; past the node budget (large fleets with many
     // near-identical vehicles) the Hungarian algorithm gives the same exact optimum in polynomial time
-    const bbRun = branchAndBound(options, unserved, NODE_BUDGET);
+    // optional time-limited search (Vincenzo): feasible plan first, improved until the budget, labelled honestly
+    const bbRun = this.searchBudget ? { ...anytimeAssignment(options, unserved, this.searchBudget), aborted: false } : branchAndBound(options, unserved, NODE_BUDGET);
     const bb = bbRun.aborted ? { ...bbRun, ...hungarianChoice(options, unserved), hungarian: true } : { ...bbRun, hungarian: false };
     const greedyPick = greedyChoice(options, unserved);
     const result = this.strategy === "greedy" ? { ...bb, choice: greedyPick.choice }
@@ -844,10 +847,15 @@ export class Planner {
     }
     this.carry = [];
 
+    // baselines are feasible plans, not optimal ones; the exact methods (branch and bound, Hungarian) prove optimality
+    const quality: NonNullable<SearchStats["quality"]> = this.strategy !== "optimal" ? "feasible" : "quality" in bb ? bb.quality : "proven-optimal";
+    const qualityLabel = { feasible: "Feasible assignment", "best-within-budget": "Best assignment found within search budget", "proven-optimal": "Proven optimal assignment under the cost model" }[quality];
     const search: SearchStats = {
       method: this.strategy === "optimal"
-        ? `${bb.hungarian ? "Hungarian algorithm (exact assignment; branch and bound stopped at its node budget)" : "Branch and bound over all vehicle assignments"}, ranked: ${obj.order.join(" → ")} · A* road routing`
+        ? this.searchBudget ? `${qualityLabel}, ranked: ${obj.order.join(" → ")} · A* road routing` : `${bb.hungarian ? "Hungarian algorithm (exact assignment; branch and bound stopped at its node budget)" : "Branch and bound over all vehicle assignments"}, ranked: ${obj.order.join(" → ")} · A* road routing`
         : this.strategy === "greedy" ? "Greedy baseline: most valuable need first, best free vehicle" : "Priority rule baseline: highest priority first, soonest vehicle",
+      quality,
+      ...("firstFeasibleMs" in bb ? { firstFeasibleMs: bb.firstFeasibleMs, searchMs: bb.searchMs } : {}),
       needs: needs.length, plansEvaluated: result.plans, nodes: result.nodes,
       possiblePlans: options.reduce((n, o) => n * (o.filter((x) => x.feasible).length + 1), 1),
       cost: Math.round(chosenOutcome.cost), greedyCost: Math.round(greedyOutcome.cost),
@@ -881,7 +889,7 @@ export class Planner {
     this.proposals.push(proposal);
     this.proposalConstraintRevision = this.constraintRevision;
     this.version++;
-    this.sim.emit("SHEPHERD", "warn", "plan", `${proposal.label}: ${proposal.issues.map((x) => x.problem).join(" ")} (optimal of ${search.possiblePlans} plans, ${proposal.solveMs} ms)`);
+    this.sim.emit("SHEPHERD", "warn", "plan", `${proposal.label}: ${proposal.issues.map((x) => x.problem).join(" ")} (${qualityLabel}; ${search.possiblePlans} possible plans, ${proposal.solveMs} ms)`);
     return proposal;
   }
 

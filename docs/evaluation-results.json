@@ -1,0 +1,398 @@
+{
+  "schema": "shepherd.evaluation/v1",
+  "harness": "apps/server/test/harness.ts",
+  "inputAndEngineSha256": "728d8aa04d1822e52b06ed1cb4c51ab2551f8b0814aa8613db240360edc63269",
+  "set": "evaluation",
+  "repetitions": 2,
+  "conditions": "Same scenario data, scripted disturbances, ask-all authority and immediate approval policy. Strategies lead to different subsequent observations through their own actions.",
+  "timingCaveat": "Reported compute time sums proposal solveMs. The current harness planner also runs branch and bound for baseline strategies. These timings do not establish isolated solver speed or live worker latency.",
+  "rows": [
+    {
+      "metrics": {
+        "scenario": "eval-blackout-wind",
+        "set": "evaluation",
+        "strategy": "priority-rule",
+        "authority": "ask-all",
+        "deliveriesDone": 4,
+        "deliveriesTotal": 6,
+        "deadlinesMet": 0,
+        "deadlinesMissed": 2,
+        "primaryMet": 0,
+        "primaryMissed": 1,
+        "valueDelivered": 130,
+        "energyUsed": 9.747,
+        "reassignments": 0,
+        "strandedVehicles": 0,
+        "plans": 12,
+        "computeMs": 90.8
+      },
+      "reportedComputeMs": [
+        90.8,
+        76.5
+      ],
+      "wallMs": [
+        6126.5159,
+        5694.4661
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-blackout-wind",
+        "set": "evaluation",
+        "strategy": "greedy",
+        "authority": "ask-all",
+        "deliveriesDone": 4,
+        "deliveriesTotal": 6,
+        "deadlinesMet": 0,
+        "deadlinesMissed": 2,
+        "primaryMet": 0,
+        "primaryMissed": 1,
+        "valueDelivered": 130,
+        "energyUsed": 9.995,
+        "reassignments": 0,
+        "strandedVehicles": 1,
+        "plans": 10,
+        "computeMs": 60.7
+      },
+      "reportedComputeMs": [
+        60.7,
+        57.6
+      ],
+      "wallMs": [
+        5401.0157,
+        5423.4725
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-blackout-wind",
+        "set": "evaluation",
+        "strategy": "optimal",
+        "authority": "ask-all",
+        "deliveriesDone": 4,
+        "deliveriesTotal": 6,
+        "deadlinesMet": 0,
+        "deadlinesMissed": 2,
+        "primaryMet": 0,
+        "primaryMissed": 1,
+        "valueDelivered": 130,
+        "energyUsed": 9.995,
+        "reassignments": 0,
+        "strandedVehicles": 1,
+        "plans": 10,
+        "computeMs": 62.7
+      },
+      "reportedComputeMs": [
+        62.7,
+        57.6
+      ],
+      "wallMs": [
+        5318.486399999998,
+        5249.983500000002
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-mass-casualty",
+        "set": "evaluation",
+        "strategy": "priority-rule",
+        "authority": "ask-all",
+        "deliveriesDone": 5,
+        "deliveriesTotal": 8,
+        "deadlinesMet": 2,
+        "deadlinesMissed": 2,
+        "primaryMet": 2,
+        "primaryMissed": 2,
+        "valueDelivered": 230,
+        "energyUsed": 9.259,
+        "reassignments": 3,
+        "strandedVehicles": 0,
+        "plans": 12,
+        "computeMs": 447.2
+      },
+      "reportedComputeMs": [
+        447.2,
+        428.2
+      ],
+      "wallMs": [
+        9718.376300000004,
+        9541.790399999998
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-mass-casualty",
+        "set": "evaluation",
+        "strategy": "greedy",
+        "authority": "ask-all",
+        "deliveriesDone": 5,
+        "deliveriesTotal": 8,
+        "deadlinesMet": 2,
+        "deadlinesMissed": 2,
+        "primaryMet": 2,
+        "primaryMissed": 2,
+        "valueDelivered": 230,
+        "energyUsed": 9.259,
+        "reassignments": 3,
+        "strandedVehicles": 0,
+        "plans": 12,
+        "computeMs": 420.4
+      },
+      "reportedComputeMs": [
+        420.4,
+        434.5
+      ],
+      "wallMs": [
+        9495.906000000003,
+        9485.303699999997
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-mass-casualty",
+        "set": "evaluation",
+        "strategy": "optimal",
+        "authority": "ask-all",
+        "deliveriesDone": 5,
+        "deliveriesTotal": 8,
+        "deadlinesMet": 2,
+        "deadlinesMissed": 2,
+        "primaryMet": 2,
+        "primaryMissed": 2,
+        "valueDelivered": 230,
+        "energyUsed": 9.118,
+        "reassignments": 3,
+        "strandedVehicles": 0,
+        "plans": 11,
+        "computeMs": 439.9
+      },
+      "reportedComputeMs": [
+        439.9,
+        424
+      ],
+      "wallMs": [
+        9530.50420000001,
+        9327.630699999994
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-swarm-failure",
+        "set": "evaluation",
+        "strategy": "priority-rule",
+        "authority": "ask-all",
+        "deliveriesDone": 3,
+        "deliveriesTotal": 7,
+        "deadlinesMet": 1,
+        "deadlinesMissed": 2,
+        "primaryMet": 1,
+        "primaryMissed": 1,
+        "valueDelivered": 120,
+        "energyUsed": 11.566,
+        "reassignments": 6,
+        "strandedVehicles": 0,
+        "plans": 14,
+        "computeMs": 218.6
+      },
+      "reportedComputeMs": [
+        218.6,
+        265.6
+      ],
+      "wallMs": [
+        6864.435100000002,
+        7948.085800000001
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-swarm-failure",
+        "set": "evaluation",
+        "strategy": "greedy",
+        "authority": "ask-all",
+        "deliveriesDone": 3,
+        "deliveriesTotal": 7,
+        "deadlinesMet": 1,
+        "deadlinesMissed": 2,
+        "primaryMet": 1,
+        "primaryMissed": 1,
+        "valueDelivered": 120,
+        "energyUsed": 11.566,
+        "reassignments": 6,
+        "strandedVehicles": 0,
+        "plans": 14,
+        "computeMs": 259.5
+      },
+      "reportedComputeMs": [
+        259.5,
+        223.2
+      ],
+      "wallMs": [
+        7286.210500000001,
+        6779.124299999996
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-swarm-failure",
+        "set": "evaluation",
+        "strategy": "optimal",
+        "authority": "ask-all",
+        "deliveriesDone": 3,
+        "deliveriesTotal": 7,
+        "deadlinesMet": 1,
+        "deadlinesMissed": 2,
+        "primaryMet": 1,
+        "primaryMissed": 1,
+        "valueDelivered": 120,
+        "energyUsed": 11.568,
+        "reassignments": 6,
+        "strandedVehicles": 0,
+        "plans": 15,
+        "computeMs": 243.3
+      },
+      "reportedComputeMs": [
+        243.3,
+        224.1
+      ],
+      "wallMs": [
+        6874.544999999998,
+        6846.350500000015
+      ]
+    }
+  ],
+  "tiny": [
+    {
+      "name": "scarce vehicle",
+      "referenceLeaves": 5,
+      "results": [
+        {
+          "strategy": "priority-rule",
+          "choice": [
+            0,
+            -1
+          ],
+          "score": [
+            0,
+            40,
+            5010
+          ]
+        },
+        {
+          "strategy": "greedy",
+          "choice": [
+            0,
+            -1
+          ],
+          "score": [
+            0,
+            40,
+            5010
+          ]
+        },
+        {
+          "strategy": "cost-only optimum",
+          "choice": [
+            1,
+            0
+          ],
+          "score": [
+            0,
+            0,
+            32
+          ]
+        },
+        {
+          "strategy": "ranked planner",
+          "choice": [
+            1,
+            0
+          ],
+          "score": [
+            0,
+            0,
+            32
+          ]
+        },
+        {
+          "strategy": "exhaustive reference",
+          "choice": [
+            1,
+            0
+          ],
+          "score": [
+            0,
+            0,
+            32
+          ]
+        }
+      ]
+    },
+    {
+      "name": "deadline versus cheap late plan",
+      "referenceLeaves": 7,
+      "results": [
+        {
+          "strategy": "priority-rule",
+          "choice": [
+            0,
+            1
+          ],
+          "score": [
+            1,
+            0,
+            4
+          ]
+        },
+        {
+          "strategy": "greedy",
+          "choice": [
+            1,
+            0
+          ],
+          "score": [
+            0,
+            0,
+            102
+          ]
+        },
+        {
+          "strategy": "cost-only optimum",
+          "choice": [
+            0,
+            1
+          ],
+          "score": [
+            1,
+            0,
+            4
+          ]
+        },
+        {
+          "strategy": "ranked planner",
+          "choice": [
+            1,
+            0
+          ],
+          "score": [
+            0,
+            0,
+            102
+          ]
+        },
+        {
+          "strategy": "exhaustive reference",
+          "choice": [
+            1,
+            0
+          ],
+          "score": [
+            0,
+            0,
+            102
+          ]
+        }
+      ]
+    }
+  ],
+  "isolationCaveat": "These are in-process harness runs. The harness constructs the planner on the authoritative Simulation, unlike the live worker mirror. Results do not establish observed-only isolation or live-path equivalence."
+}

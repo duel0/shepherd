@@ -138,19 +138,48 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
   - Port the 03:10 storyline test to the live path (worker + command batch); the original tests run the planner in-process.
   - Relay status: a receipt can read "COMPLETED" above "waiting to verify supported contacts"; align states and wording.
   - *Done when:* the full demo runs with Wi-Fi off and the new tests pass.
+  - Vincenzo progress: event replay after seek fixed; live WebSocket/worker/batch storyline, separate route-override,
+    and relay receipt regressions pass. Offline PMTiles basemap/terrain and local camera fallback are implemented;
+    both frontend builds pass. **Not done:** fresh-cache visual/offline rehearsal is blocked because browser access
+    is unavailable (native Chrome access approval timed out); Cemre's external-font task is also still pending.
+    Frontend changes remain uncommitted until the required browser check is possible.
+  - Additional reliability fix: a reproduced structured-clone failure no longer leaves the planner host busy.
+    Startup failures, malformed worker replies, worker exits, wrong IDs and concurrent requests now have
+    recovery regressions; failed replies preserve the last good checkpoint. This does not replace offline/UI acceptance.
 - [ ] **2. Integration** (P1, challenge deliverable, currently missing).
   - CoT export for ATAK / TAK: vehicles (APP-6 type), last known positions and approved routes as Cursor-on-Target over UDP/TCP.
   - Documented JSON / WebSocket API (read fleet, plans, tasks; send decisions) with a short example client.
   - `docs/INTEGRATION.md`: C2 feed, STANAG 4586 / MAVLink vehicle adapters, where human approval sits, what stays on the vehicle; one diagram.
   - *Done when:* the fleet shows live in ATAK or WinTAK during a test run.
+  - Vincenzo progress: opt-in CoT UDP/TCP exporter, observed-state read APIs, decision example client and
+    `docs/INTEGRATION.md` implemented with loopback/live-server tests. **Not done:** a real ATAK/WinTAK receiver
+    endpoint is needed for rendering acceptance; do not claim a demonstrated vehicle adapter.
 - [ ] **3. Evaluation** (P1, needs Francesco's task 2).
   - Strategy comparison on identical information: simple priority rule · current planner · new planner · exhaustive
     reference on tiny cases. Metrics: objectives done, deadlines met, energy, reassignments, compute time.
   - Greedy vs optimal on a stress scenario where they differ.
   - *Done when:* one command prints a comparison table; numbers go to Cemre for the slides.
+  - Vincenzo progress: Francesco's harness is now published at `088ae43` and has been exercised in an isolated
+    checkout. `scripts/evaluate.ts` prints the three available rollout strategies plus cost-only/ranked/exhaustive
+    tiny references. Two repetitions agree; numbers and caveats are in `docs/evaluation-results.md` and
+    `docs/EVALUATION.md`. **Not done:** the harness is not integrated on main and is in-process on authoritative
+    simulation state; an identical-observation old/new production comparison still needs a common observed-frame runner.
 - [ ] **4. After-action view** (P2): timeline of the night (events, plans, decisions), ending on Cemre's scoreboard.
+  - Vincenzo progress: `/api/after-action` now archives visible events, proposals, decisions, execution transitions
+    and observed task results, with reset isolation and explicit retention limits. Unit and live-path tests cover it.
+    **Not done:** timeline renderer and Cemre scoreboard integration; browser verification remains unavailable.
 - [ ] **5. Later** (P2): anytime planning (feasible plan fast, improved within the time limit, labelled "feasible /
       best within time / proven optimal"); explicit re-plan conditions (deadline threatened, resource freed, big improvement).
+  - Pending coordination with Francesco: streaming improved solutions and claiming optimality require changes to
+    the solver in his `planner.ts`; do not label the current worker output with unimplemented quality guarantees.
+  - Vincenzo progress: additional observed-state triggers now detect resources becoming free and threatened
+    delivery deadlines (including unloading), once per episode. Missing telemetry does not create a fresh ETA claim.
+    Periodic/event planning and the approval gate remain in place. A budgeted assignment search is now implemented
+    and checked against an independent exhaustive reference on 120 scalar/ranked cases; the real worker exposes
+    explicit feasible / best-within-budget / proven-optimal metadata through an opt-in internal request.
+    The default live path remains exact until the local proof-label UI update can be visually checked and committed.
+    Intermediate proposal streaming, material-improvement thresholds and integration with Francesco's newer planner
+    are still pending; this task is not complete.
 
 ---
 
