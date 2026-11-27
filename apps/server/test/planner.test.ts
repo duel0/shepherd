@@ -285,3 +285,34 @@ test("evaluation: runScenario is deterministic and reports the outcome", async (
   assert.equal(a.primaryMissed, 0, "the medical request is on time in the storyline");
   assert.ok(a.deliveriesDone >= 4);
 });
+
+test("Hungarian assignment equals brute force on random ranked instances (the large-problem fallback)", async () => {
+  const { hungarianChoice, branchAndBound } = await import("../src/planner");
+  const r = rng(7);
+  for (let k = 0; k < 300; k++) {
+    const needs = 1 + Math.floor(r() * 4), vehicles = ["A", "B", "C", "D", "E"].slice(0, 1 + Math.floor(r() * 5));
+    const options = Array.from({ length: needs }, () => vehicles.map((v) => {
+      const feasible = r() < 0.7;
+      const vec = [r() < 0.2 ? 1 : 0, r() < 0.3 ? 10 : 0, Math.round(r() * 1000) / 10];
+      return { vehicle: v, feasible, cost: vec[2], vec, value: "", note: "", run: () => {} };
+    }));
+    const unserved = Array.from({ length: needs }, () => [r() < 0.5 ? 1 : 0, 40, 50 + Math.round(r() * 2000) / 10]);
+    const exact = branchAndBound(options as never, unserved);
+    const h = hungarianChoice(options as never, unserved);
+    assert.deepEqual(h.costVec.map((x) => Math.round(x * 1e6)), exact.costVec.map((x) => Math.round(x * 1e6)), `instance ${k}`);
+  }
+});
+
+test("scale: with 200 vehicles the storyline still plans, each plan in well under the worker's 5 s limit", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { ScenarioSchema } = await import("@shepherd/shared");
+  const sc = ScenarioSchema.parse(JSON.parse(readFileSync(new URL("../../../data/scenarios/lt-brigade45-0310-x200.json", import.meta.url), "utf8")));
+  assert.equal(sc.vehicles.length, 200);
+  const w = new World(sc);
+  w.checks = []; // speed: the invariants run on the 14-vehicle tests
+  w.until(at("03:18"));
+  assert.ok(w.planner.proposals.some((p) => p.issues.some((i) => i.key === "energy:ROVER-3")), "03:10 battery plan");
+  assert.ok(w.planner.proposals.some((p) => p.changes.some((c) => c.task === "T-MED")), "03:17 medical plan");
+  for (const p of w.planner.proposals) assert.ok(p.solveMs < 1500, `${p.label} took ${p.solveMs} ms`);
+  for (const c of w.planner.proposals.flatMap((p) => p.changes)) assert.ok(c.alternatives.length <= 30, `${c.title}: ${c.alternatives.length} alternatives listed (should be summarised)`);
+});

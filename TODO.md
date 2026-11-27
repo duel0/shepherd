@@ -109,7 +109,7 @@ Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `ap
   - **Note for Vincenzo (first results):** on these 6 scenarios optimal, greedy and priority-rule give almost the same
     outcome (6 rovers, few simultaneous problems: little competition for vehicles). To show what optimisation buys,
     the stress scenario needs scarcity: fewer free vehicles than urgent tasks, vehicles in different places, tight deadlines.
-- [ ] **3. Scale** (P1, challenge deliverable: "show how the workflow changes as the fleet grows").
+- [x] **3. Scale** (P1, challenge deliverable: "show how the workflow changes as the fleet grows").
   - Scenarios with 50 and 200 vehicles built from the real one, selectable at reset (and from the Injector Engine).
   - Faster re-planning: cache road routes, skip far-away vehicles. Today 1.2 s worst case at 200 vehicles; *target* under 300 ms.
   - Browser: redraw a map symbol only when that vehicle changes (today every symbol redraws 10× per second).

@@ -493,7 +493,8 @@ export type ClientMessage =
   | { type: "fire-script"; index: number }
   | { type: "set-authority"; level: Authority }
   | { type: "setSpeed"; speed: number }
-  | { type: "reset" }
+  /** restart; optionally with another scenario (file name in data/scenarios, e.g. "lt-brigade45-0310-x200") */
+  | { type: "reset"; scenario?: string }
   /** jump the simulation forward to sim time t (seconds) */
   | { type: "seek"; t: number }
   | {

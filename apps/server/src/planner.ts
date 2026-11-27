@@ -27,6 +27,10 @@ const ROAD_FACTOR = 1.35; // straight line → road distance estimate
 const JAM_GROUND = 0.22;
 const LOST_DEBOUNCE_S = 20; // wait for simultaneous losses before planning a relay
 const MIN_ON_STATION_MIN = 20;
+/** branch and bound gives up after this many search nodes and hands over to the Hungarian algorithm */
+const NODE_BUDGET = 150_000;
+/** only this many nearest candidates per delivery (and relay) are fully routed and costed */
+const CANDIDATES = 12;
 
 // ---------------------------------------------------------------- cost model (minutes-equivalent)
 /** weight of each minute of travel, by priority */
@@ -69,6 +73,8 @@ interface Option {
   dropsPriority?: number;
   /** ranked cost in the scenario's objective order (set by run) */
   vec?: number[];
+  /** not fully evaluated because closer candidates exist: summarised as "+N more" on the card */
+  hidden?: boolean;
 }
 
 /** A story whose steps still point at draft indices (turned into change ids at the end). */
@@ -174,6 +180,22 @@ export class Planner {
   /** Travel-time multiplier per road edge from operator constraints (A* edge cost). */
   edgeFactor = (e: number) => (this.blockedEdges.has(e) ? Infinity : this.avoidEdges.has(e) ? 25 : 1) * this.envFactor(e);
 
+  // ---- route cache for one planning pass: the same road legs are asked for many times (e.g. base → 2nd Company
+  // for every rover waiting at base, the way back from a destination for every candidate)
+  private routeCache = new Map<string, ReturnType<Simulation["roads"]["route"]>>();
+  private fnIds = new WeakMap<object, number>();
+  private fnSeq = 0;
+  private rt(from: LonLat, to: LonLat, f: (e: number) => number = this.edgeFactor) {
+    let id = this.fnIds.get(f);
+    if (id === undefined) this.fnIds.set(f, (id = ++this.fnSeq));
+    const key = `${id}|${from[0].toFixed(5)},${from[1].toFixed(5)}|${to[0].toFixed(5)},${to[1].toFixed(5)}`;
+    if (!this.routeCache.has(key)) this.routeCache.set(key, this.sim.roads.route(from, to, f));
+    return this.routeCache.get(key)!;
+  }
+  private readonly anyRoad = () => 1;
+  /** "prefer recently scouted roads" factor, rebuilt each planning pass (scouting changes over time) */
+  private scoutedFactor: ((e: number) => number) | undefined;
+
   /** Known weather and road damage on an edge, as an A* time multiplier (Infinity = known blocked). */
   private envCache = new Map<number, ReturnType<typeof roadEffect>>();
   private envKey = "";
@@ -231,7 +253,7 @@ export class Planner {
   /** Real road route from a site back to a vehicle's home base, with known conditions; null if none. */
   private backRoute(from: LonLat, pf: VehicleProfile) {
     const home = this.sim.sites.get(pf.homeBase)?.pos ?? this.sim.fsp;
-    return this.sim.roads.route(from, home, this.edgeFactor);
+    return this.rt(from, home, this.edgeFactor);
   }
 
   /** Is this vehicle off, broken or waiting for a crew? Then no plan may use it. */
@@ -288,6 +310,7 @@ export class Planner {
   // ================================================================== run
   run(triggers: string[]): Proposal | null {
     const t0 = performance.now();
+    this.routeCache.clear(); this.scoutedFactor = undefined;
     // Comms problems are closed once everyone is back in contact.
     for (const k of [...this.handled.keys()]) {
       if (k.startsWith("comms:") && k.slice(6).split(",").every((id) => this.sim.vehicle(id)?.report.contact)) this.handled.delete(k);
@@ -492,7 +515,10 @@ export class Planner {
     const unserved = unservedCanon.map(toVec);
 
     // ---- 4. choose: exact optimum by branch and bound (vehicles used at most once), or a baseline
-    const bb = branchAndBound(options, unserved);
+    // branch and bound proves the optimum and shows its search; past the node budget (large fleets with many
+    // near-identical vehicles) the Hungarian algorithm gives the same exact optimum in polynomial time
+    const bbRun = branchAndBound(options, unserved, NODE_BUDGET);
+    const bb = bbRun.aborted ? { ...bbRun, ...hungarianChoice(options, unserved), hungarian: true } : { ...bbRun, hungarian: false };
     const greedyPick = greedyChoice(options, unserved);
     const result = this.strategy === "greedy" ? { ...bb, choice: greedyPick.choice }
       : this.strategy === "priority-rule" ? { ...bb, choice: priorityRuleChoice(options, needs.map((n) => (n.kind === "deliver" ? n.task.priority : 2))).choice }
@@ -522,7 +548,10 @@ export class Planner {
         whyNot: runnerUp ? whyNot(o, runnerUp, usedFor(runnerUp.vehicle, i)) : `Only ${o.vehicle} can do it right now.`,
         handoff: need.kind === "deliver" && need.freedFrom && need.task.cargo
           ? { from: need.freedFrom, to: o.vehicle, what: `${need.task.cargo.kg} kg ${need.task.cargo.kind}` } : undefined,
-        alternatives: options[i].filter((x) => x !== o).map((x) => toAlt(x, o)),
+        alternatives: [
+          ...options[i].filter((x) => x !== o && !x.hidden).map((x) => toAlt(x, o)),
+          ...(options[i].some((x) => x.hidden) ? [{ vehicle: `+${options[i].filter((x) => x.hidden).length} more`, value: "—", note: `farther away than the ${CANDIDATES} nearest candidates`, feasible: false }] : []),
+        ],
         key: need.key, run: o.run, check: o.check ?? (() => this.stillAble(o.vehicle)), edges: o.edges,
         alts: new Map(feasibleAlts.map((x) => [x.vehicle, x.run])),
         covers: need.kind === "relay" ? need.covers : undefined,
@@ -739,7 +768,8 @@ export class Planner {
     this.carry = [];
 
     const search: SearchStats = {
-      method: this.strategy === "optimal" ? `Branch and bound over all vehicle assignments, ranked: ${obj.order.join(" → ")} · A* road routing`
+      method: this.strategy === "optimal"
+        ? `${bb.hungarian ? "Hungarian algorithm (exact assignment; branch and bound stopped at its node budget)" : "Branch and bound over all vehicle assignments"}, ranked: ${obj.order.join(" → ")} · A* road routing`
         : this.strategy === "greedy" ? "Greedy baseline: most valuable need first, best free vehicle" : "Priority rule baseline: highest priority first, soonest vehicle",
       needs: needs.length, plansEvaluated: result.plans, nodes: result.nodes,
       possiblePlans: options.reduce((n, o) => n * (o.filter((x) => x.feasible).length + 1), 1),
@@ -799,9 +829,25 @@ export class Planner {
     const destName = this.sim.siteName(task.to!);
     const out: Option[] = [];
     const p = task.priority;
+    // Large fleets: route and cost only the CANDIDATES nearest eligible rovers (straight-line distance via the
+    // loading point); the rest can't beat them by more than a detour and are summarised on the card.
+    const origin0 = this.sim.origin(task);
+    const lowerBoundM = (r: VehicleState) => carries(r.payload, task.cargo) ? haversineM(r.pos, dest) : haversineM(r.pos, origin0) + haversineM(origin0, dest);
+    const eligible = this.sim.vehicles.filter((v) => {
+      const r = v.report;
+      return v.spec.capabilities.includes("cargo") && !isAir(r.type) && !this.unusable(r.id) && !busy.has(r.id) && !this.excluded(r.id)
+        && !r.faults.includes("battery") && !r.faults.includes("motor") && !["stranded", "lost-link", "rtb"].includes(r.status)
+        && !cannotCarry(this.sim.profile(r.id), task.cargo);
+    }).map((v) => v.report).sort((a, b) => lowerBoundM(a) - lowerBoundM(b));
+    const considered = new Set(eligible.slice(0, CANDIDATES).map((r) => r.id));
+    if (task.assignee) considered.add(task.assignee);
     for (const v of this.sim.vehicles) {
       const r = v.report;
       if (!v.spec.capabilities.includes("cargo") || isAir(r.type)) continue;
+      if (eligible.some((x) => x.id === r.id) && !considered.has(r.id)) {
+        out.push({ vehicle: r.id, feasible: false, cost: Infinity, value: "—", note: `farther away than the ${CANDIDATES} nearest candidates`, run: () => {}, hidden: true });
+        continue;
+      }
       const own = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
       const no = (note: string, value = "—"): Option => ({ vehicle: r.id, feasible: false, cost: Infinity, value, note, run: () => {} });
       const off = this.unusable(r.id);
@@ -903,16 +949,16 @@ export class Planner {
   private routePlan(from: LonLat, dest: LonLat, direct: boolean, preferScouted: boolean, origin: LonLat = this.sim.fsp) {
     const fresh = (e: number) => this.sim.t - this.sim.lastSeen(this.sim.roads.edgeMid(e)) <= SCOUT_FRESH_S;
     const base = this.edgeFactor;
-    const scoutedFactor = (e: number) => base(e) * (fresh(e) ? 1 : 1.6);
+    const scoutedFactor = this.scoutedFactor ??= (e: number) => base(e) * (fresh(e) ? 1 : 1.6);
     const leg = (f: (e: number) => number) => {
-      const a = direct ? null : this.sim.roads.route(from, origin, f);
-      const b = this.sim.roads.route(direct ? from : origin, dest, f);
+      const a = direct ? null : this.rt(from, origin, f);
+      const b = this.rt(direct ? from : origin, dest, f);
       if (!b || (!direct && !a)) return null;
       return { path: [...(a?.path ?? []), ...b.path], lengthM: (a?.lengthM ?? 0) + b.lengthM, etaS: (a?.etaS ?? 0) + b.etaS, firstS: a?.etaS ?? 0, firstM: a?.lengthM ?? 0, edges: [...(a?.edges ?? []), ...b.edges], factor: f, legA: a, legB: b };
     };
     const fastest = leg(base);
     if (!fastest) return null;
-    const unconstrained = this.avoidEdges.size ? leg(() => 1) : null;
+    const unconstrained = this.avoidEdges.size ? leg(this.anyRoad) : null;
     const avoided = !!unconstrained && unconstrained.edges.some((e) => this.avoidEdges.has(e));
     if (preferScouted) {
       const sc = leg(scoutedFactor);
@@ -925,9 +971,17 @@ export class Planner {
 
   private relayOptions(at: LonLat, covers: string[], busy: Set<string>): Option[] {
     const out: Option[] = [];
+    // large fleets: only the nearest eligible aircraft are fully evaluated
+    const near = this.sim.vehicles.filter((v) => v.spec.capabilities.includes("relay") && isAir(v.report.type) && !this.unusable(v.report.id) && !busy.has(v.report.id))
+      .sort((a, b) => haversineM(a.report.pos, at) - haversineM(b.report.pos, at));
+    const considered = new Set(near.slice(0, CANDIDATES).map((v) => v.report.id));
     for (const v of this.sim.vehicles) {
       const r = v.report;
       if (!v.spec.capabilities.includes("relay") || !isAir(r.type)) continue;
+      if (near.includes(v) && !considered.has(r.id)) {
+        out.push({ vehicle: r.id, feasible: false, cost: Infinity, value: "—", note: `farther away than the ${CANDIDATES} nearest aircraft`, run: () => {}, hidden: true });
+        continue;
+      }
       const no = (note: string, value = "—"): Option => ({ vehicle: r.id, feasible: false, cost: Infinity, value, note, run: () => {} });
       const off = this.unusable(r.id);
       if (off) { out.push(no(off)); continue; }
@@ -1072,6 +1126,7 @@ export class Planner {
   }
 
   decide(proposalId: string, changeId: string, action: "approve" | "reject", override?: "avoid-route" | "block-route" | "exclude-vehicle", alternative?: string, replan = true, by: "operator" | "shepherd" = "operator") {
+    this.routeCache.clear(); this.scoutedFactor = undefined;
     const { c } = this.find(proposalId, changeId);
     const a = this.actions.get(changeId);
     if (!c || !a || c.status !== "pending") return;
@@ -1291,7 +1346,7 @@ const lexMin = (a: Vec, b: Vec) => (lexLess(b, a) ? b : a);
  * Depth-first branch and bound: needs are ordered most-constrained first, options best first, and a branch is
  * cut when its cost plus an optimistic bound for the remaining needs cannot beat the best complete plan.
  */
-export function branchAndBound(options: Option[][], unserved: (number | Vec)[]) {
+export function branchAndBound(options: Option[][], unserved: (number | Vec)[], maxNodes = Infinity) {
   const n = options.length;
   const U = unserved.map(vecOf);
   const V = (o: Option) => o.vec ?? [o.cost];
@@ -1310,8 +1365,10 @@ export function branchAndBound(options: Option[][], unserved: (number | Vec)[]) 
   const used = new Set<string>();
   let nodes = 0, plans = 0;
 
+  let aborted = false;
   const dfs = (k: number, cost: Vec) => {
-    nodes++;
+    if (aborted) return;
+    if (++nodes > maxNodes) { aborted = true; return; }
     if (best && !lexLess(add(cost, suffix[k]), best)) return;
     if (k === n) {
       plans++;
@@ -1332,7 +1389,71 @@ export function branchAndBound(options: Option[][], unserved: (number | Vec)[]) 
   };
   dfs(0, zero);
   const costVec: Vec = best ?? zero;
-  return { choice: bestChoice, costVec, cost: costVec[costVec.length - 1], nodes, plans };
+  return { choice: bestChoice, costVec, cost: costVec[costVec.length - 1], nodes, plans, aborted };
+}
+
+/**
+ * Exact assignment for large problems: the Hungarian algorithm (Kuhn 1955; Munkres 1957), O(n²·m).
+ * Rows are needs, columns are vehicles plus one "leave unserved" column per need. The ranked cost vectors are
+ * turned into one number with weights so large that a higher-ranked component always dominates the lower ones,
+ * which keeps the lexicographic optimum. Used when branch and bound would explore too many plans.
+ */
+export function hungarianChoice(options: Option[][], unserved: (number | Vec)[]) {
+  const n = options.length;
+  const U = unserved.map(vecOf);
+  const V = (o: Option) => o.vec ?? [o.cost];
+  const dim = Math.max(1, ...U.map((u) => u.length));
+  // bound of each component over a whole plan, to build dominating weights
+  const bound = new Array(dim).fill(0);
+  for (let i = 0; i < n; i++) for (let k = 0; k < dim; k++) {
+    let m = U[i][k] ?? 0;
+    for (const o of options[i]) if (o.feasible) m = Math.max(m, V(o)[k] ?? 0);
+    bound[k] += Math.abs(m);
+  }
+  // one unit of a component outweighs the largest possible total of all lower-ranked components
+  const W = new Array(dim).fill(1);
+  for (let k = dim - 2; k >= 0; k--) { let lower = 0; for (let j = k + 1; j < dim; j++) lower += W[j] * bound[j]; W[k] = 1 + lower; }
+  const scal = (v: Vec) => v.reduce((acc, x, k) => acc + W[k] * x, 0);
+  const vehicles = [...new Set(options.flat().filter((o) => o.feasible).map((o) => o.vehicle))];
+  const m = vehicles.length + n;
+  const big = Math.max(1, ...U.map(scal)) * 1e3;
+  // a[i][j]: 1-based for the classic implementation
+  const a: number[][] = [new Array(m + 1).fill(0)];
+  for (let i = 0; i < n; i++) {
+    const row = new Array(m + 1).fill(big);
+    for (const o of options[i]) if (o.feasible) { const j = vehicles.indexOf(o.vehicle) + 1; row[j] = Math.min(row[j], scal(V(o))); }
+    row[vehicles.length + 1 + i] = scal(U[i]);
+    a.push(row);
+  }
+  const uu = new Array(n + 1).fill(0), vv = new Array(m + 1).fill(0), p = new Array(m + 1).fill(0), way = new Array(m + 1).fill(0);
+  for (let i = 1; i <= n; i++) {
+    p[0] = i;
+    let j0 = 0;
+    const minv = new Array(m + 1).fill(Infinity), used = new Array(m + 1).fill(false);
+    do {
+      used[j0] = true;
+      const i0 = p[j0];
+      let delta = Infinity, j1 = 0;
+      for (let j = 1; j <= m; j++) if (!used[j]) {
+        const cur = a[i0][j] - uu[i0] - vv[j];
+        if (cur < minv[j]) { minv[j] = cur; way[j] = j0; }
+        if (minv[j] < delta) { delta = minv[j]; j1 = j; }
+      }
+      for (let j = 0; j <= m; j++) if (used[j]) { uu[p[j]] += delta; vv[j] -= delta; } else minv[j] -= delta;
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+  }
+  const choice = new Array(n).fill(-1);
+  for (let j = 1; j <= vehicles.length; j++) if (p[j]) {
+    const i = p[j] - 1, veh = vehicles[j - 1];
+    const best = options[i].map((o, k) => ({ o, k })).filter((x) => x.o.feasible && x.o.vehicle === veh)
+      .sort((x, y) => scal(V(x.o)) - scal(V(y.o)))[0];
+    if (best && scal(V(best.o)) < big) choice[i] = best.k;
+  }
+  let costVec: Vec = new Array(dim).fill(0);
+  choice.forEach((j, i) => { costVec = add(costVec, j >= 0 ? V(options[i][j]) : U[i]); });
+  return { choice, costVec, cost: costVec[costVec.length - 1] };
 }
 
 /** The obvious baseline: most valuable need first, best free vehicle for it (same ranked costs). */

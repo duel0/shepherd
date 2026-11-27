@@ -21,7 +21,7 @@ const injection = z.discriminatedUnion("kind", [
 ]);
 const payload = z.discriminatedUnion("type", [
   z.object({ type: z.literal("setSpeed"), speed: z.number().min(0).max(120) }),
-  z.object({ type: z.literal("reset") }),
+  z.object({ type: z.literal("reset"), scenario: z.string().regex(/^[a-z0-9-]{1,80}$/).optional() }),
   z.object({ type: z.literal("seek"), t: z.number().min(0).max(86_400) }),
   z.object({ type: z.literal("decide"), proposalId: id, changeId: id, action, override, alternative: id.optional() }),
   z.object({ type: z.literal("decide-issue"), proposalId: id, issueId: id, action, override }),

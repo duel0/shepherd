@@ -8,6 +8,7 @@ import { send } from "../ws";
 import { localHms, simDate, zuluHms } from "../time";
 import { InjectorMap, trueState, type Tool } from "./InjectorMap";
 import { connectionState } from "../connection";
+import { ScenarioSelect } from "./ScenarioSelect";
 
 const SPEEDS = [0, 1, 10, 30, 60];
 const CARGO = ["medical", "ammo", "water", "batteries", "fuel"];
@@ -106,6 +107,7 @@ export function Injector() {
       <header className="ij-top">
         <div className="ij-brand"><Mark /><span className="ij-word">INJECTOR ENGINE</span><span className="ij-rule" /><span className="ij-sub">Exercise<br />Control<br />Cell</span></div>
         <div className="ij-clock mono"><span className="big">{scenario ? localHms(simDate(scenario.start, t)) : "--:--:--"}</span><span className="muted">LOCAL</span><span>{scenario ? zuluHms(simDate(scenario.start, t)) : ""}</span></div>
+        <ScenarioSelect />
         <div className="ij-speed mono">
           {SPEEDS.map((s) => <button key={s} className={`chip ${s === speed ? "on" : ""}`} onClick={() => send({ type: "setSpeed", speed: s })}>{s === 0 ? "❚❚" : `${s}×`}</button>)}
           <button className="chip" title="Restart the exercise" onClick={() => { if (confirm("Restart the whole exercise for everyone?")) { send({ type: "reset" }); setLog([]); } }}>↺</button>

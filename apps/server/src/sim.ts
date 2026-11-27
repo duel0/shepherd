@@ -1172,8 +1172,11 @@ export class Simulation {
     // the planner's mirror only knows forecasts and reports
     this.environment = structuredClone(frame.environment);
     this.known = structuredClone(frame.environment);
+    // the fleet may differ from the mirror's own scenario (e.g. a scale scenario): match it to the frame
+    const ids = new Set(frame.vehicles.map((x) => x.spec.id));
+    for (let i = this.vehicles.length - 1; i >= 0; i--) if (!ids.has(this.vehicles[i].spec.id)) this.vehicles.splice(i, 1);
     for (const item of frame.vehicles) {
-      const v = this.vehicle(item.spec.id)!;
+      const v = this.vehicle(item.spec.id) ?? (this.vehicles.push(this.spawn(item.spec)), this.vehicle(item.spec.id)!);
       Object.assign(v, item, { state: structuredClone(item.report), legs: [] });
     }
     this.tasks.clear();

@@ -29,7 +29,19 @@ export class Roads {
       this.adj[b].push({ to: a, edge: i, reverse: true });
     });
     this.main = this.largestComponent();
+    // spatial grid over the connected nodes (~1.1 km cells) so nearestNode doesn't scan every junction
+    this.g.nodes.forEach((n, i) => {
+      if (!this.main[i]) return;
+      const k = this.cellKey(n);
+      let c = this.grid.get(k);
+      if (!c) this.grid.set(k, (c = []));
+      c.push(i);
+    });
   }
+
+  private grid = new Map<string, number[]>();
+  private static readonly CELL = 0.01; // degrees
+  private cellKey(p: LonLat) { return `${Math.floor(p[0] / Roads.CELL)},${Math.floor(p[1] / Roads.CELL)}`; }
 
   /** Nodes of the largest connected road network; snapping is limited to these. */
   private main: Uint8Array;
@@ -69,12 +81,20 @@ export class Roads {
   nearestNode(p: LonLat): number {
     let best = -1, bestD = Infinity;
     const cosLat = Math.cos((p[1] * Math.PI) / 180);
-    this.g.nodes.forEach((n, i) => {
-      if (!this.main[i]) return;
-      const dx = (n[0] - p[0]) * cosLat, dy = n[1] - p[1];
-      const d = dx * dx + dy * dy;
-      if (d < bestD) { bestD = d; best = i; }
-    });
+    const cx = Math.floor(p[0] / Roads.CELL), cy = Math.floor(p[1] / Roads.CELL);
+    // search rings of cells outward until a node is found and the next ring can't be closer
+    for (let r = 0; r < 60; r++) {
+      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        for (const i of this.grid.get(`${cx + dx},${cy + dy}`) ?? []) {
+          const n = this.g.nodes[i];
+          const ex = (n[0] - p[0]) * cosLat, ey = n[1] - p[1];
+          const d = ex * ex + ey * ey;
+          if (d < bestD) { bestD = d; best = i; }
+        }
+      }
+      if (best >= 0 && Math.sqrt(bestD) < r * Roads.CELL * cosLat) break;
+    }
     return best;
   }
 
