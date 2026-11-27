@@ -1,0 +1,3 @@
+{ "name": "Storyline in heavy rain", "set": "tuning", "description": "Unpaved roads turn to mud from 03:00: slower, more energy.",
+  "base": "lt-brigade45-0310", "keepScript": true, "until": "05:00",
+  "events": [ { "at": "03:00", "injection": { "kind": "weather", "rain": 2, "windKmh": 20 } } ] }

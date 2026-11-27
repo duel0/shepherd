@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Environment } from "./environment";
 import type { LonLat } from "./geo";
 
 // ---------------------------------------------------------------- scenario file
@@ -8,7 +9,7 @@ export const VehicleType = z.enum(["ugv.tracked", "uav.vtol", "uav.multirotor", 
 export const isAir = (t: VehicleType) => t.startsWith("uav");
 export type VehicleType = z.infer<typeof VehicleType>;
 
-export const Capability = z.enum(["cargo", "recon.eo_ir", "recon.radar", "relay"]);
+export const Capability = z.enum(["cargo", "recon.eo_ir", "recon.radar", "relay", "search"]);
 export type Capability = z.infer<typeof Capability>;
 
 export const SiteSchema = z.object({
@@ -27,6 +28,19 @@ export const VehicleSpecSchema = z.object({
   /** 0..1 */
   energy: z.number().min(0).max(1),
   payload: z.object({ kind: z.string(), kg: z.number() }).optional(),
+  // ---- vehicle planning profile: optional overrides of the per-type defaults (profile.ts, SPEC.md)
+  capacityKg: z.number().min(0).optional(),
+  cargoKinds: z.array(z.string()).optional(),
+  cruiseKmh: z.number().positive().optional(),
+  energyPerKm: z.number().min(0).optional(),
+  energyPerMin: z.number().min(0).optional(),
+  radioRangeM: z.number().positive().optional(),
+  relayRangeM: z.number().min(0).optional(),
+  homeBase: z.string().optional(),
+  sensorSwathM: z.number().min(0).optional(),
+  maxWindKmh: z.number().min(0).optional(),
+  loadSpeedPenalty: z.number().min(0).max(0.9).optional(),
+  loadEnergyPenalty: z.number().min(0).optional(),
   /** initial order */
   order: z
     .discriminatedUnion("kind", [
@@ -84,6 +98,22 @@ export const ScriptEventSchema = z.discriminatedUnion("kind", [
 ]);
 export type ScriptEvent = z.infer<typeof ScriptEventSchema>;
 
+/**
+ * How plans are ranked (configurable per scenario). Plans are compared component by component, in `order`:
+ *  - "deadlines": primary objectives (tasks with priority ≤ primaryMaxPriority) that miss their deadline or go unserved
+ *  - "value": value of tasks left unserved or dropped (taskValue by priority; relayValuePerUnit per unit left out of contact)
+ *  - "cost": priority-weighted travel time, lateness, energy risk and plan changes (the old single cost)
+ * A component left out of `order` is ignored. E.g. a game that only rewards speed: ["cost"].
+ */
+export const ObjectiveSchema = z.object({
+  order: z.array(z.enum(["deadlines", "value", "cost"])).min(1).default(["deadlines", "value", "cost"]),
+  primaryMaxPriority: z.number().int().min(1).max(4).default(1),
+  taskValue: z.record(z.string(), z.number().min(0)).default({ "1": 100, "2": 40, "3": 10, "4": 4 }),
+  relayValuePerUnit: z.number().min(0).default(30),
+});
+export type Objective = z.infer<typeof ObjectiveSchema>;
+export const DEFAULT_OBJECTIVE: Objective = ObjectiveSchema.parse({});
+
 export const ScenarioSchema = z.object({
   schema: z.literal("shepherd.scenario/v1"),
   id: z.string(),
@@ -96,6 +126,8 @@ export const ScenarioSchema = z.object({
   graphics: GraphicsSchema.optional(),
   zones: z.array(ZoneSchema).default([]),
   script: z.array(ScriptEventSchema).default([]),
+  /** how plans are ranked; omitted = DEFAULT_OBJECTIVE */
+  objective: ObjectiveSchema.optional(),
 });
 export type Scenario = z.infer<typeof ScenarioSchema>;
 
@@ -158,6 +190,8 @@ export interface VehicleState {
   jammed: boolean;
   /** task currently assigned */
   taskId: string | null;
+  /** sim time this vehicle will be free of its current one-off job (now if idle; undefined while on a continuous job) */
+  availableAt?: number;
   /** subsystems with an injected fault (shown red on the twin) */
   faults: Fault[];
   activity?: "load" | "unload";
@@ -172,10 +206,18 @@ export type Injection =
   | { kind: "motor" | "sensor" | "radio" | "gnss" | "destroyed" | "repair"; vehicle: string }
   | { kind: "jamming"; center: LonLat; radiusM: number; effects: ("gnss" | "radio")[]; name?: string }
   | { kind: "stop-jamming"; zone: string }
-  | { kind: "request"; to: string; priority: number; cargo: { kind: string; kg: number }; label: string };
+  | { kind: "request"; to: string; priority: number; cargo: { kind: string; kg: number }; label: string }
+  /** weather over the whole map (no center) or an area; omitted fields keep their current value */
+  | { kind: "weather"; name?: string; center?: LonLat; radiusM?: number; windKmh?: number; windFromDeg?: number; rain?: 0 | 1 | 2; fog?: boolean; temperatureC?: number }
+  | { kind: "clear-weather"; id: string }
+  | { kind: "river-current"; waterway: string; currentKmh: number }
+  | { kind: "road-condition"; center: LonLat; radiusM: number; condition: "rough" | "blocked"; name?: string }
+  | { kind: "clear-road-condition"; id: string }
+  /** a new search task: sweep an area (e.g. a downed crew, a missing patrol) */
+  | { kind: "search-request"; center: LonLat; radiusM: number; priority: number; label?: string };
 
 // ---------------------------------------------------------------- tasks & planning
-export type TaskType = "deliver" | "recon" | "relay" | "patrol";
+export type TaskType = "deliver" | "recon" | "relay" | "patrol" | "search";
 export type TaskStatus = "pending" | "assigned" | "done" | "failed";
 
 export interface Task {
@@ -199,6 +241,10 @@ export interface Task {
   requester?: string;
   /** why it lost its vehicle, if it did */
   note?: string;
+  /** search tasks: the area to sweep */
+  area?: { center: LonLat; radiusM: number };
+  /** search tasks: fraction of the area seen so far (0–1); done at SEARCH_DONE */
+  coverage?: number;
 }
 
 export interface Zone extends ZoneSpec {}
@@ -211,6 +257,8 @@ export interface Phase { label: string; startS: number; endS: number; kind: "dri
 
 export interface Alternative {
   vehicle: string; value: string; note: string; feasible: boolean;
+  /** consequences for the WHOLE plan if this alternative were chosen (re-planned with it enforced) */
+  whatIf?: string;
   /** its route, so the map can preview it */
   path?: LonLat[];
   etaS?: number;
@@ -218,7 +266,7 @@ export interface Alternative {
   breakdown?: CostPart[];
 }
 
-export type ChangeKind = "rtb" | "assign" | "relay" | "recon" | "recovery";
+export type ChangeKind = "rtb" | "assign" | "relay" | "recon" | "recovery" | "search";
 export type ChangeStatus = "pending" | "approved" | "rejected" | "overridden" | "superseded";
 
 export interface Change {
@@ -298,6 +346,10 @@ export interface Issue {
   needsYou?: string[];
   /** set when SHEPHERD approved it on its own, at this authority level */
   autoBy?: Authority;
+  /** latest sim time to decide before the proposed solution stops working (e.g. the rover can no longer get home) */
+  decideBy?: number;
+  /** what happens if nobody decides by then, in a few words */
+  decideByWhy?: string;
 }
 
 /** How the plan was found. */
@@ -314,6 +366,11 @@ export interface SearchStats {
   /** total cost of the chosen plan and of a greedy plan, same cost model */
   cost: number;
   greedyCost: number;
+  /** ranked outcome of the chosen plan and of the greedy plan: primary deadlines missed, value lost, cost */
+  objective?: { deadlinesMissed: number; valueLost: number; cost: number };
+  greedyObjective?: { deadlinesMissed: number; valueLost: number; cost: number };
+  /** which strategy produced the plan */
+  strategy?: "optimal" | "greedy" | "priority-rule";
 }
 
 export interface Proposal {
@@ -340,6 +397,8 @@ export interface Constraint {
 export type Authority = "ask-all" | "routine" | "auto";
 
 export interface PlanState {
+  /** weather, road conditions and river currents as known to the operator (forecasts and reports) */
+  environment?: Environment;
   /** current delegated authority level */
   authority?: Authority;
   tasks: Task[];
@@ -378,7 +437,7 @@ export interface SimEvent {
   code:
     | "battery-low" | "battery-critical" | "failsafe-rtb" | "battery-depleted" | "forced-landing"
     | "link-lost" | "link-restored" | "landed" | "arrived"
-    | "battery-fault" | "jamming" | "new-task" | "plan" | "decision" | "delivered" | "task" | "fault";
+    | "battery-fault" | "jamming" | "new-task" | "plan" | "decision" | "delivered" | "task" | "fault" | "weather";
   text: string;
   source?: "telemetry" | "operator" | "assessment" | "simulation";
 }
@@ -412,7 +471,7 @@ export interface TruthVehicle {
 export interface ScriptItem { index: number; at: string; t: number; kind: string; label: string; fired: boolean }
 
 export type ServerPayload =
-  | { type: "truth"; t: number; vehicles: TruthVehicle[]; script: ScriptItem[] }
+  | { type: "truth"; t: number; vehicles: TruthVehicle[]; script: ScriptItem[]; environment?: Environment }
   | {
       type: "init";
       scenario: { id: string; name: string; start: string };
@@ -446,7 +505,8 @@ export type ClientMessage =
   | { type: "fire-script"; index: number }
   | { type: "set-authority"; level: Authority }
   | { type: "setSpeed"; speed: number }
-  | { type: "reset" }
+  /** restart; optionally with another scenario (file name in data/scenarios, e.g. "lt-brigade45-0310-x200") */
+  | { type: "reset"; scenario?: string }
   /** jump the simulation forward to sim time t (seconds) */
   | { type: "seek"; t: number }
   | {

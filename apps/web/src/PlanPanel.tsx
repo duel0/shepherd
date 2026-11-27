@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Authority, Change, Issue, Proposal, Task } from "@shepherd/shared";
 import { useStore } from "./store";
 import { send } from "./ws";
-import { ago, simDate, zuluHm } from "./time";
+import { ago, localHms, simDate, zuluHm } from "./time";
 import { Compare, Handoff, Timeline } from "./PlanViz";
 import { DecidedIssue, GLOSSARY, phaseOf, StoryView } from "./Story";
 
@@ -14,6 +14,7 @@ const KIND: Record<Change["kind"], { label: string; cls: string }> = {
   relay: { label: "RELAY", cls: "k-relay" },
   recon: { label: "RECON", cls: "k-recon" },
   recovery: { label: "RECOVERY", cls: "k-recovery" },
+  search: { label: "SEARCH", cls: "k-search" },
 };
 
 const AUTHORITY: { level: Authority; label: string; help: string }[] = [
@@ -59,6 +60,8 @@ const pendingIn = (p: Proposal, i: Issue) => i.changeIds.some((id) => p.changes.
 /** Most urgent first: life-critical, then robots at risk, lost contact, deliveries, recoveries. */
 const URGENCY: Record<Issue["kind"], number> = { energy: 1, comms: 2, task: 3, recovery: 4 };
 const urgency = (i: Issue) => (i.needsYou?.some((w) => w.startsWith("P1")) ? 0 : URGENCY[i.kind]);
+/** most urgent first: life-critical and kind, then whichever must be decided soonest */
+const byUrgency = (a: Issue, b: Issue) => urgency(a) - urgency(b) || (a.decideBy ?? Infinity) - (b.decideBy ?? Infinity);
 
 export function PlanPanel() {
   const plan = useStore((s) => s.plan);
@@ -71,7 +74,7 @@ export function PlanPanel() {
   const decided = [...plan.proposals].reverse().flatMap((p) => p.issues.map((issue) => ({ p, issue, phase: phaseOf(p, issue) })));
   const underway = decided.filter((d) => d.phase === "underway");
   const finished = decided.filter((d) => d.phase === "done" || d.phase === "declined");
-  const queue = open.flatMap((p) => p.issues.filter((i) => pendingIn(p, i)).map((issue) => ({ p, issue }))).sort((a, b) => urgency(a.issue) - urgency(b.issue));
+  const queue = open.flatMap((p) => p.issues.filter((i) => pendingIn(p, i)).map((issue) => ({ p, issue }))).sort((a, b) => byUrgency(a.issue, b.issue));
   const pendingCount = queue.length;
   const focusId = queue[0]?.issue.id;
   return (
@@ -141,7 +144,7 @@ function ProposalCard({ p, focusId }: { p: Proposal; focusId?: string }) {
         </div>
         {openIssues > 1 && <button className="btn approve" onClick={() => send({ type: "approve-all", proposalId: p.id })}>✓ YES TO ALL</button>}
       </header>
-      {p.issues.filter((i) => pendingIn(p, i)).sort((a, b) => urgency(a) - urgency(b)).map((i) => <IssueCard key={i.id} p={p} issue={i} compact={i.id !== focusId} />)}
+      {p.issues.filter((i) => pendingIn(p, i)).sort(byUrgency).map((i) => <IssueCard key={i.id} p={p} issue={i} compact={i.id !== focusId} />)}
       <button className="how mono" onClick={() => setHow(!how)}>
         {how ? "▾" : "▸"} HOW THIS PLAN WAS CHOSEN · optimal of {s.possiblePlans} plan{s.possiblePlans > 1 ? "s" : ""}{gain > 0 ? ` · ${gain}% better than greedy` : ""}
       </button>
@@ -198,6 +201,9 @@ function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; c
       )}
       {status === "pending" && (issue.needsYou?.length ?? 0) > 0 && (
         <div className="needs-you"><span className="mono">NEEDS YOU</span>{issue.needsYou!.join(" · ")}</div>
+      )}
+      {status === "pending" && issue.decideBy !== undefined && (
+        <DecideBy t={issue.decideBy} why={issue.decideByWhy} />
       )}
       {details && (!compact || expanded) && (
         <div className={issue.story ? "expert" : ""}>
@@ -355,5 +361,17 @@ export function TaskBoard({ tasks, t }: { tasks: Task[]; t: number }) {
         );
       })}
     </section>
+  );
+}
+
+/** "DECIDE BY 03:14 · in 4 min": turns red in the last 3 minutes. */
+function DecideBy({ t: by, why }: { t: number; why?: string }) {
+  const t = useStore((s) => s.t);
+  const start = useStore((s) => s.scenario?.start);
+  const left = by - t;
+  return (
+    <div className={`decide-by mono ${left < 180 ? "urgent" : ""}`} title={why}>
+      DECIDE BY {start ? localHms(simDate(start, by)).slice(0, 5) : ""} · {left > 0 ? `in ${Math.max(1, Math.round(left / 60))} min` : "now"}{why ? <span> · {why}</span> : null}
+    </div>
   );
 }

@@ -1,10 +1,10 @@
 // Converts the raw OSM download into a compact routable graph: data/roads.json
 //   nodes: [lon, lat][]          (rounded to ~1 m)
-//   edges: [a, b, lengthM, roadClass][]
+//   edges: [a, b, lengthM, roadClass, roughness 0–3][]   (roughness from surface / tracktype / smoothness)
 // Only nodes that are junctions or way endpoints are kept as graph nodes; the
 // shape points between them go into edge geometry so routes still follow the road.
 import { readFileSync, writeFileSync } from "node:fs";
-import { ROAD_CLASSES, haversineM, type RoadClass, type RoadGraph } from "../packages/shared/src/geo.ts";
+import { ROAD_CLASSES, haversineM, roughnessOf, type RoadClass, type RoadGraph } from "../packages/shared/src/geo.ts";
 
 type OsmWay = { id: number; nodes: number[]; geometry: { lat: number; lon: number }[]; tags: Record<string, string> };
 const raw = JSON.parse(readFileSync("data/raw/roads-osm.json", "utf8")) as { elements: OsmWay[] };
@@ -49,7 +49,7 @@ for (const w of ways) {
     const ia = idx(w.nodes[start], s.lon, s.lat);
     const ib = idx(w.nodes[k], b.lon, b.lat);
     if (ia !== ib) {
-      edges.push([ia, ib, Math.round(len), c]);
+      edges.push([ia, ib, Math.round(len), c, roughnessOf(w.tags)]);
       shapes.push(shape);
     }
     start = k;

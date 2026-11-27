@@ -293,6 +293,67 @@ A scenario is one JSON file: the area, sites, vehicles, tasks, threat zones, and
 - **Decision:** proposal and change id, verdict (approve, modify or reject), an optional constraint, the operator, and a timestamp.
 - **Command:** vehicle id, command, parameters, the decision it came from, acknowledgement state.
 
+### Vehicle planning profile
+
+Every number the simulation and the planner use about a vehicle comes from its **planning profile**
+(`packages/shared/src/profile.ts`). Each field has a per-type default; any vehicle can override any field directly on
+its entry in the scenario JSON (see `data/scenarios/lt-brigade45-0310.json`).
+
+**Fixed per vehicle (scenario):**
+
+| Field | Unit | Meaning | Defaults (UGV · VTOL UAV · multirotor · USV) |
+|---|---|---|---|
+| `type` | | ugv.tracked, uav.vtol, uav.multirotor, usv.surface | |
+| `capabilities` | | cargo, recon.eo_ir, recon.radar, relay, search | |
+| `capacityKg` | kg | maximum payload (0 = carries nothing) | 800 · 0 · 0 · 0 |
+| `cargoKinds` | | cargo it may carry (e.g. only some UGVs carry medical or fuel) | all · none · none · none |
+| `cruiseKmh` | km/h | speed on the best surface; UGVs scale the road-class speeds by `cruiseKmh / 20` | 20 · 60 · 40 · 18 |
+| `energyPerKm` | battery fraction per km | ground travel cost | 0.01 · 0 · 0 · 0 |
+| `energyPerMin` | battery fraction per minute | flight / sailing cost | 0 · 1/90 · 1/90 · 1/240 |
+| `radioRangeM` | m | range to the FSP radio | 12 000 · 30 000 · 30 000 · 12 000 |
+| `relayRangeM` | m | relay aircraft: reach to the ground units it relays for (×0.22 inside jamming) | 0 · 18 000 · 18 000 · 18 000 |
+| `homeBase` | site id | where it returns, reloads and recharges | FSP |
+| `sensorSwathM` | m | sensor footprint width for recon and search | 0 · 1 500 · 800 · 3 000 |
+| `loadSpeedPenalty` | fraction | speed lost at full load, linear in between | 0.15 · 0 · 0 · 0 |
+| `loadEnergyPenalty` | fraction | extra energy at full load, linear in between | 0.20 · 0 · 0 · 0 |
+
+**Live, observed** (from the last report that reached the FSP, never ground truth): position, `energy` (0–1),
+`contact` and data age (now − `lastContact`), `status`, `faults` (health), `taskId`, `availableAt` (sim time the vehicle
+is free of its current one-off job: now if idle, after delivery + unload, after the drive home, after a recovery crew
+or pack swap; undefined while on a continuous job such as a patrol or relay orbit), `payload` kind **and kg**.
+
+**Derived by the planner:** range left with reserve, can-get-home (energy to the home base with a margin), time on
+station (aircraft: energy minus transit and bingo fuel), availability, and (planned) an uncertainty margin that grows
+with data age.
+
+**Load effect (UGVs):** speed × (1 − `loadSpeedPenalty` × load/capacity); energy per km × (1 + `loadEnergyPenalty` ×
+load/capacity). A full rover is 15 % slower and uses 20 % more battery per km; it drives back empty after unloading.
+
+### Environment: roads, weather, river
+
+`packages/shared/src/environment.ts`. The simulation holds the truth (`Simulation.environment`); the operator and the
+planner only know **forecasts** (refreshed every 10 min) and **reports** from vehicles in contact
+(`Simulation.known`), so a sudden storm or a cratered road is a real surprise.
+
+| Condition | Source | Effect |
+|---|---|---|
+| Road roughness 0–3 | OpenStreetMap `surface`, `tracktype`, `smoothness` per road segment (`data/roads.json`, 5th edge field) | UGV speed × 1 / 0.9 / 0.75 / 0.55, energy × 1 / 1.08 / 1.2 / 1.4 |
+| Rain (0 none, 1 light, 2 heavy) | weather cell | heavy rain: unpaved roads +1 roughness (mud); light rain: rough roads +1 (slippery) |
+| Wind (km/h, from °) | weather cell | aircraft ground speed ± wind, energy × (1 + 0.5 · wind / cruise); above the profile's `maxWindKmh` the aircraft returns to base and the planner won't use it |
+| Fog | weather cell | recon footprint narrows (fewer roads count as scouted) |
+| Temperature (°C) | weather cell | below 0 °C each degree costs ~1.2 % more energy |
+| River current (km/h) | per waterway | boat speed over ground = cruise ± current (downstream / upstream) |
+| Road damaged / blocked | road condition (circle) | damaged = very rough; blocked = impassable: a UGV reaching it stops with its cargo, reports it, and its task is re-planned around it |
+
+The operator learns of road damage when a vehicle in contact gets within 400 m of it or a recon drone flies over it
+after it appeared. Plan cards name the conditions that slow a route ("slower: mud after heavy rain").
+
+**Injects** (Injector Engine, `{ type: "inject", injection }`):
+`{ kind: "weather", name?, center?, radiusM?, windKmh?, windFromDeg?, rain?, fog?, temperatureC? }` (no center = whole map;
+omitted fields keep their value) · `{ kind: "clear-weather", id }` · `{ kind: "river-current", waterway, currentKmh }` ·
+`{ kind: "road-condition", center, radiusM, condition: "rough" | "blocked", name? }` · `{ kind: "clear-road-condition", id }`.
+The Injector Engine receives the true environment in its `truth` message (`environment`); operator clients get the known one in `plan.environment`.
+
 ## Scalability: 12 to 200 vehicles
 
 As the fleet grows, the operator stops managing vehicles and starts managing exceptions. The demo proves this by switching sizes live while the decision rate stays on screen.

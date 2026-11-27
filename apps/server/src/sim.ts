@@ -6,20 +6,25 @@ import {
   type LonLat, type RoutePath, type Scenario, type ScriptEvent, type Severity, type SimEvent, type Site,
   type Injection, type Task, type TaskSpec, type VehicleSpec, type VehicleState, type Zone,
   type TruthVehicle, type ScriptItem,
+  PROFILE_DEFAULTS, profileOf, loadSpeedFactor, energyForMetres, energyForMinutes, type VehicleProfile,
+  defaultEnvironment, weatherAt, roadEffect, airEffect, riverKmh, sensorFactor, coldFactor, describeWeather,
+  CALM_WEATHER, type Environment, type WeatherCell, type Roughness,
+  carries,
 } from "@shepherd/shared";
 import type { Roads, Route } from "./roads";
 import type { Dem } from "./dem";
 import { CRUISE_MSL, updateSensors, type Prev } from "./sensors";
 
-/** Energy use. UGV: share of battery per km; others: share per minute under way. */
-export const UGV_ENERGY_PER_KM = 0.01; // ≈ 100 km per charge (hybrid tracked UGV)
-export const ENERGY_PER_MIN: Record<string, number> = { "uav.vtol": 1 / 90, "uav.multirotor": 1 / 90, "usv.surface": 1 / 240 };
-export const SPEED_KMH: Record<string, number> = { "uav.vtol": 60, "uav.multirotor": 40, "usv.surface": 18 };
-
-/** Radio ranges in metres (line of sight not modelled). */
-export const RANGE_GROUND_M = 12_000; // UGV ↔ FSP
-export const RANGE_HOP_M = 18_000; // UGV ↔ relay aircraft
-export const RANGE_AIR_M = 30_000; // aircraft ↔ FSP
+/**
+ * Per-type defaults, kept for code that has no vehicle at hand. Planning and simulation read each
+ * vehicle's own profile (`Vehicle.profile`, see packages/shared/src/profile.ts) instead.
+ */
+export const UGV_ENERGY_PER_KM = PROFILE_DEFAULTS["ugv.tracked"].energyPerKm;
+export const ENERGY_PER_MIN: Record<string, number> = { "uav.vtol": PROFILE_DEFAULTS["uav.vtol"].energyPerMin, "uav.multirotor": PROFILE_DEFAULTS["uav.multirotor"].energyPerMin, "usv.surface": PROFILE_DEFAULTS["usv.surface"].energyPerMin };
+export const SPEED_KMH: Record<string, number> = { "uav.vtol": PROFILE_DEFAULTS["uav.vtol"].cruiseKmh, "uav.multirotor": PROFILE_DEFAULTS["uav.multirotor"].cruiseKmh, "usv.surface": PROFILE_DEFAULTS["usv.surface"].cruiseKmh };
+export const RANGE_GROUND_M = PROFILE_DEFAULTS["ugv.tracked"].radioRangeM; // UGV ↔ FSP
+export const RANGE_HOP_M = PROFILE_DEFAULTS["uav.vtol"].relayRangeM; // UGV ↔ relay aircraft
+export const RANGE_AIR_M = PROFILE_DEFAULTS["uav.vtol"].radioRangeM; // aircraft ↔ FSP
 /** Range multiplier inside an active jamming zone (ground receivers suffer most). */
 const JAM_GROUND = 0.22;
 const JAM_AIR = 0.85;
@@ -47,13 +52,15 @@ export type Mode =
   | { kind: "patrol"; a: LonLat; b: LonLat; toB: boolean }
   | { kind: "waypoints"; pts: LonLat[]; i: number; dir: 1 | -1 }
   | { kind: "orbit"; center: LonLat; radiusM: number; angle: number; relay: boolean }
-  | { kind: "river"; path: LonLat[]; cum: number[]; progressM: number; forward: boolean }
+  | { kind: "river"; path: LonLat[]; cum: number[]; progressM: number; forward: boolean; waterway?: string }
   | { kind: "goto"; target: LonLat; then: "land" | Mode; label: string }
   | { kind: "dwell"; untilT: number; action: "load" | "deliver" }
   | { kind: "hold" };
 
 export interface Vehicle {
   spec: VehicleSpec;
+  /** resolved planning profile: scenario overrides on top of the per-type defaults */
+  profile: VehicleProfile;
   /** ground truth */
   state: VehicleState;
   mode: Mode;
@@ -72,6 +79,9 @@ export interface Vehicle {
   epoch: number;
   /** destroyed: can never be recovered */
   destroyed?: boolean;
+  /** next delivery, started automatically when the current one is delivered (one-slot queue) */
+  queued?: string;
+  queuedFactor?: (e: number) => number;
   /** external recovery crew requested; arrives at this sim time */
   recoveryAt?: number;
   /** failed battery pack being replaced at the FSP; done at this sim time */
@@ -80,7 +90,9 @@ export interface Vehicle {
 
 export interface ObservedFrame {
   t: number;
-  vehicles: { spec: VehicleSpec; report: VehicleState; mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number; recoveryAt?: number }[];
+  /** weather, road conditions and currents as known from forecasts and reports */
+  environment: Environment;
+  vehicles: { spec: VehicleSpec; report: VehicleState; mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number; recoveryAt?: number; queued?: string }[];
   tasks: Task[];
   zones: Zone[];
   coverage: [string, number][];
@@ -90,6 +102,41 @@ export interface ObservedFrame {
 export const RECOVERY_GROUND_S = 20 * 60;
 export const RECOVERY_AIR_S = 30 * 60;
 export const PACK_SWAP_S = 15 * 60;
+/** Weather forecast refresh: between forecasts the operator only knows what vehicles report. */
+export const FORECAST_S = 10 * 60;
+/** A search is complete when this fraction of its area has been seen. */
+export const SEARCH_DONE = 0.9;
+/** Search coverage grid cell, metres. */
+const SEARCH_CELL_M = 200;
+
+/** Lawnmower sweep over a circle: parallel east–west lines `spacing` apart, alternating direction. */
+export function lawnmower(center: LonLat, radiusM: number, spacing: number): LonLat[] {
+  const mLat = 111_320, mLon = 111_320 * Math.cos((center[1] * Math.PI) / 180);
+  const pts: LonLat[] = [];
+  let flip = false;
+  // enough lines to cover the whole diameter, spread evenly (never further apart than `spacing`)
+  const lines = Math.max(1, Math.ceil((2 * radiusM) / spacing));
+  const step = (2 * radiusM) / lines;
+  for (let k = 0; k < lines; k++) {
+    const y = -radiusM + step / 2 + k * step;
+    // overshoot the edge by half a pass so the curved rim between lines is covered too
+    const w = Math.sqrt(Math.max(0, radiusM * radiusM - y * y)) + step / 2;
+    const a: LonLat = [center[0] - w / mLon, center[1] + y / mLat], b: LonLat = [center[0] + w / mLon, center[1] + y / mLat];
+    pts.push(...(flip ? [b, a] : [a, b]));
+    flip = !flip;
+  }
+  return pts.length ? pts : [center];
+}
+
+/** Grid cells (centres) inside a search circle. */
+function searchCells(center: LonLat, radiusM: number): LonLat[] {
+  const mLat = 111_320, mLon = 111_320 * Math.cos((center[1] * Math.PI) / 180);
+  const out: LonLat[] = [];
+  for (let x = -radiusM; x <= radiusM; x += SEARCH_CELL_M) for (let y = -radiusM; y <= radiusM; y += SEARCH_CELL_M) {
+    if (x * x + y * y <= radiusM * radiusM) out.push([center[0] + x / mLon, center[1] + y / mLat]);
+  }
+  return out;
+}
 
 export class Simulation {
   t = 0;
@@ -98,6 +145,12 @@ export class Simulation {
   readonly vehicles: Vehicle[] = [];
   readonly tasks = new Map<string, Task>();
   readonly zones: Zone[];
+  /** ground truth: the weather, road conditions and river currents as they really are */
+  environment: Environment = defaultEnvironment();
+  /** what the operator and planner know: forecasts (refreshed every FORECAST_S) and reports from vehicles in contact */
+  known: Environment = defaultEnvironment();
+  private lastForecast = 0;
+  private envSeq = 0;
   readonly events: SimEvent[] = [];
   /** reasons to re-run the planner, drained by the server after each step */
   triggers: string[] = [];
@@ -107,7 +160,7 @@ export class Simulation {
   private coverage = new Map<string, number>();
   private fired = new Set<number>();
   private scriptT: number[];
-  private observedModes = new Map<string, { mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number }>();
+  private observedModes = new Map<string, { mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number; queued?: string }>();
   private knownTasks = new Map<string, Task>();
 
   constructor(readonly scenario: Scenario, readonly roads: Roads, private dem: Dem, private waterways: Map<string, LonLat[]> = new Map()) {
@@ -148,9 +201,9 @@ export class Simulation {
     return this.vehicles.find((v) => v.spec.id === id);
   }
 
-  emit(vehicle: string, severity: Severity, code: SimEvent["code"], text: string) {
+  emit(vehicle: string, severity: Severity, code: SimEvent["code"], text: string, sourceOverride?: SimEvent["source"]) {
     const v = this.vehicle(vehicle);
-    const source = vehicle === "OPERATOR" ? "operator" : vehicle === "SHEPHERD" ? "assessment"
+    const source = sourceOverride ? sourceOverride : vehicle === "OPERATOR" ? "operator" : vehicle === "SHEPHERD" ? "assessment"
       : v && (!v.report.contact || v.state.link < LINK_LOST) && code !== "link-lost" && code !== "link-restored" ? "simulation" : "telemetry";
     this.events.push({ id: this.events.length + 1, t: Math.round(this.t), vehicle, severity, code, text, source });
   }
@@ -163,6 +216,16 @@ export class Simulation {
 
   atFsp(v: Vehicle): boolean {
     return haversineM(v.state.pos, this.fsp) < 400;
+  }
+
+  /** A vehicle's home base position (its profile's homeBase site, the FSP by default). */
+  home(v: Vehicle): LonLat {
+    return this.sites.get(v.profile.homeBase)?.pos ?? this.fsp;
+  }
+
+  /** Where a task's cargo is loaded: its declared origin site, else the FSP. */
+  origin(task: Task): LonLat {
+    return (task.from && this.sites.get(task.from)?.pos) || this.fsp;
   }
 
   // ------------------------------------------------------------------ spawn
@@ -178,7 +241,7 @@ export class Simulation {
       rssi: -50, contact: true, lastContact: 0, jammed: false, taskId: null, faults: [],
     };
     const v: Vehicle = {
-      spec, state, mode: { kind: "hold" }, legs: [], prev: { hdg: 0, spd: 0, altMsl },
+      spec, profile: profileOf(spec.type, spec), state, mode: { kind: "hold" }, legs: [], prev: { hdg: 0, spd: 0, altMsl },
       report: state, depleted: false, lostLink: false, lostAt: 0, announced: new Set(), epoch: 0,
     };
     const o = spec.order;
@@ -206,7 +269,7 @@ export class Simulation {
       const full = this.waterways.get(o.waterway);
       if (full) {
         const path = sliceByKm(full, o.fromKm, o.toKm);
-        v.mode = { kind: "river", path, cum: cumulative(path), progressM: 0, forward: true };
+        v.mode = { kind: "river", path, cum: cumulative(path), progressM: 0, forward: true, waterway: o.waterway };
         state.order = `river patrol ${o.waterway} km ${o.fromKm}–${o.toKm}`;
         this.addTask({
           id: `T-${id}`, type: "patrol", label: `Patrol the ${cap(o.waterway)} river, km ${o.fromKm}–${o.toKm}`, priority: 3, status: "assigned",
@@ -245,7 +308,7 @@ export class Simulation {
       v.mode = { kind: "goto", target: this.fsp, then: "land", label: "RTB" };
       v.state.order = `RTB · ${reason}`;
     } else {
-      this.startDrive(v, { to: this.fsp, toName: "FSP", action: "home", edgeFactor });
+      this.startDrive(v, { to: this.home(v), toName: v.profile.homeBase, action: "home", edgeFactor });
       v.state.order = `RTB · ${reason}`;
     }
     this.unassign(id);
@@ -264,17 +327,80 @@ export class Simulation {
     this.unassign(id);
     this.assign(task, id);
     const dest: Leg = { to: this.site(task.to!), toName: task.to!, action: "deliver", edgeFactor };
-    const hasCargo = v.state.payload && task.cargo && v.state.payload.kind === task.cargo.kind;
+    const hasCargo = carries(v.state.payload, task.cargo);
     if (hasCargo) { v.legs = []; this.startDrive(v, dest); return; }
-    if (this.atFsp(v)) {
+    const origin = this.origin(task);
+    if (haversineM(v.state.pos, origin) < 400) {
       v.mode = { kind: "dwell", untilT: this.t + LOAD_S, action: "load" };
       v.legs = [dest];
       v.state.order = `loading ${task.cargo?.kind ?? ""}`;
     } else {
       v.legs = [dest];
-      this.startDrive(v, { to: this.fsp, toName: "FSP", action: "load", edgeFactor });
+      this.startDrive(v, { to: origin, toName: task.from ?? "FSP", action: "load", edgeFactor });
     }
     this.acknowledge(id);
+  }
+
+  /** Give a busy UGV its NEXT delivery: it starts automatically once the current one has been delivered. */
+  cmdQueueDeliver(id: string, taskId: string, edgeFactor?: (e: number) => number) {
+    const v = this.vehicle(id)!;
+    const task = this.tasks.get(taskId)!;
+    if (task.assignee && task.assignee !== id) {
+      const prev = this.vehicle(task.assignee);
+      if (prev && prev.state.taskId === task.id) prev.state.taskId = null;
+    }
+    task.status = "assigned";
+    task.assignee = id;
+    task.note = undefined;
+    v.queued = taskId;
+    v.queuedFactor = edgeFactor;
+    this.emit(id, "info", "task", `Next job queued: ${task.label}`);
+    this.planVersion++;
+    this.acknowledge(id);
+  }
+
+  /** The task a vehicle has queued after its current one, if any. */
+  queuedTask(id: string): string | undefined {
+    return this.vehicle(id)?.queued;
+  }
+
+  /** Aircraft: fly to a search area and sweep it in a lawnmower pattern spaced by its sensor footprint. */
+  cmdSearch(id: string, taskId: string) {
+    const v = this.vehicle(id)!;
+    const task = this.tasks.get(taskId)!;
+    this.takeOff(v);
+    this.unassign(id);
+    this.assign(task, id);
+    const area = task.area!;
+    const pts = lawnmower(area.center, area.radiusM, Math.max(100, v.profile.sensorSwathM * 0.8));
+    v.legs = [];
+    v.mode = { kind: "goto", target: pts[0], then: { kind: "waypoints", pts, i: 0, dir: 1 }, label: "search" };
+    v.state.order = `→ ${task.label}`;
+    this.acknowledge(id);
+  }
+
+  /** Search coverage: cells within half the (weather-reduced) sensor footprint of a searching aircraft count as seen. */
+  private searchCells = new Map<string, { cells: LonLat[]; seen: Set<number> }>();
+  private sweep(v: Vehicle) {
+    const s = v.state;
+    const task = s.taskId ? this.tasks.get(s.taskId) : undefined;
+    if (!task || task.type !== "search" || task.status !== "assigned" || !task.area || v.depleted || s.faults.includes("sensor") || s.status === "landed") return;
+    let g = this.searchCells.get(task.id);
+    if (!g) this.searchCells.set(task.id, (g = { cells: searchCells(task.area.center, task.area.radiusM), seen: new Set() }));
+    const half = (v.profile.sensorSwathM * sensorFactor(weatherAt(this.environment, s.pos))) / 2;
+    if (haversineM(s.pos, task.area.center) > task.area.radiusM + half) return;
+    g.cells.forEach((c, i) => { if (!g!.seen.has(i) && haversineM(c, s.pos) <= half) g!.seen.add(i); });
+    task.coverage = g.cells.length ? g.seen.size / g.cells.length : 1;
+    if (task.coverage >= SEARCH_DONE) {
+      task.status = "done";
+      task.doneT = this.t;
+      s.taskId = null;
+      v.mode = { kind: "goto", target: this.home(v), then: "land", label: "RTB" };
+      s.order = "RTB · search complete";
+      this.emit(v.spec.id, "info", "delivered", `Search complete: ${Math.round(task.coverage * 100)} % of the area seen`);
+      this.triggers.push(`task ${task.id} done`);
+      this.planVersion++;
+    }
   }
 
   /** Stop where it is (e.g. not enough energy to get home) and wait. */
@@ -429,6 +555,12 @@ export class Simulation {
   /** Release whatever the vehicle was doing: deliveries go back to pending, continuous tasks pause. */
   private unassign(id: string, reason?: string) {
     const v = this.vehicle(id)!;
+    // a vehicle that drops its current job can't keep the next one either
+    if (v.queued) {
+      const q = this.tasks.get(v.queued);
+      if (q && q.status === "assigned" && q.assignee === id) { q.status = "pending"; q.assignee = null; q.note = reason ?? `${id} could not get to it`; this.triggers.push(`task ${q.id} unassigned`); }
+      v.queued = undefined; v.queuedFactor = undefined;
+    }
     const task = v.state.taskId ? this.tasks.get(v.state.taskId) : undefined;
     if (task && task.status === "assigned" && task.assignee === id) {
       task.status = "pending";
@@ -445,6 +577,7 @@ export class Simulation {
 
   inject(f: Injection) {
     this.planVersion++;
+    if (this.injectEnvironment(f)) return;
     if (f.kind === "jamming") {
       const id = `EW-${this.zones.length + 1}`;
       this.zones.push({ id, name: f.name ?? `${id} · injected jamming`, kind: "jamming", center: f.center, radiusM: f.radiusM, effects: f.effects, active: true });
@@ -455,6 +588,20 @@ export class Simulation {
     if (f.kind === "stop-jamming") {
       const z = this.zones.find((x) => x.id === f.zone);
       if (z) { z.active = false; this.emit("EW", "info", "jamming", `${z.name}: jamming stopped`); this.triggers.push(`jamming ${z.id} stopped`); }
+      return;
+    }
+    if (f.kind === "search-request") {
+      const id = `T-SRCH-${++this.reqSeq}`;
+      const near = [...this.sites.values()].sort((a, b) => haversineM(a.pos, f.center) - haversineM(b.pos, f.center))[0];
+      const label = f.label ?? `Search a ${(f.radiusM / 1000).toFixed(1)} km area near ${near?.name ?? "the front"}`;
+      this.addTask({
+        id, type: "search", label, priority: f.priority, status: "pending", assignee: null, createdT: this.t,
+        area: { center: f.center, radiusM: f.radiusM }, coverage: 0, requester: near?.name,
+        deadline: this.t + (f.priority === 1 ? 60 : f.priority === 2 ? 120 : 240) * 60,
+        completion: `${Math.round(SEARCH_DONE * 100)} % of the area seen by an aircraft camera`,
+      });
+      this.emit(near?.id ?? "SAR", f.priority <= 2 ? "crit" : "warn", "new-task", `P${f.priority} search request: ${label}`);
+      this.triggers.push(`new task ${id}`);
       return;
     }
     if (f.kind === "request") {
@@ -586,11 +733,13 @@ export class Simulation {
     this.runScript();
     for (const v of this.vehicles) this.place(v, dt);
     this.updateLinks();
+    this.observeEnvironment();
     for (const v of this.vehicles) {
       this.service(v);
       updateSensors(v.state, v.prev, dt, this.t, this.dem);
       this.consequences(v);
       this.scout(v);
+      this.sweep(v);
       if (!v.depleted && v.state.link >= LINK_LOST) this.report(v);
       else if (v.report.contact) v.report = { ...v.report, contact: false };
     }
@@ -599,6 +748,7 @@ export class Simulation {
   private report(v: Vehicle) {
     v.state.contact = true;
     v.state.lastContact = this.t;
+    v.state.availableAt = this.availableAt(v);
     v.report = {
       ...v.state, pos: [round6(v.state.pos[0]), round6(v.state.pos[1])],
       activity: v.mode.kind === "dwell" ? (v.mode.action === "load" ? "load" : "unload") : undefined,
@@ -606,12 +756,38 @@ export class Simulation {
       imu: { ...v.state.imu }, gnss: { ...v.state.gnss }, power: { ...v.state.power }, faults: [...v.state.faults],
     };
     // Strip callbacks from routes: only received facts cross the worker boundary.
-    this.observedModes.set(v.spec.id, JSON.parse(JSON.stringify({ mode: v.mode, depleted: v.depleted, destroyed: v.destroyed, epoch: v.epoch })));
+    this.observedModes.set(v.spec.id, JSON.parse(JSON.stringify({ mode: v.mode, depleted: v.depleted, destroyed: v.destroyed, epoch: v.epoch, queued: v.queued })));
   }
 
+  /** Energy an aircraft must keep to fly home from `from` (with reserve): below it, it returns. */
   bingo(s: VehicleState, from: LonLat = s.pos): number {
-    const minutes = (haversineM(from, this.fsp) / 1000 / SPEED_KMH[s.type]) * 60;
-    return Math.max(UAV_RTB_AT, minutes * ENERGY_PER_MIN[s.type] + UAV_RTB_RESERVE);
+    const p = this.vehicle(s.id)?.profile ?? PROFILE_DEFAULTS[s.type];
+    const minutes = (haversineM(from, this.fsp) / 1000 / p.cruiseKmh) * 60;
+    return Math.max(UAV_RTB_AT, energyForMinutes(p, minutes) + UAV_RTB_RESERVE);
+  }
+
+  /**
+   * When a vehicle will be free of its current one-off job: now if idle, end of delivery (+ unload) or of the
+   * drive home; undefined while it holds a continuous job (patrol, relay orbit, river patrol, recon run).
+   */
+  private availableAt(v: Vehicle): number | undefined {
+    const s = v.state, m = v.mode;
+    if (v.depleted || v.destroyed) return undefined;
+    if (v.recoveryAt !== undefined) return v.recoveryAt;
+    if (v.maintenanceAt !== undefined) return v.maintenanceAt;
+    const task = s.taskId ? this.tasks.get(s.taskId) : undefined;
+    if (m.kind === "dwell") return m.untilT + (m.action === "load" ? (s.etaS ?? 0) + UNLOAD_S : 0);
+    if (m.kind === "drive") return this.t + (s.etaS ?? 0) + (m.leg.action === "deliver" || v.legs.some((l) => l.action === "deliver") ? UNLOAD_S : 0);
+    if (task && task.type !== "deliver") return undefined; // continuous job
+    if (m.kind === "patrol" || m.kind === "river" || m.kind === "waypoints" || (m.kind === "orbit" && m.relay)) return undefined;
+    if (m.kind === "goto" && m.then !== "land") return undefined;
+    return this.t + (m.kind === "goto" ? (haversineM(s.pos, m.target) / 1000 / v.profile.cruiseKmh) * 3600 : 0);
+  }
+
+  /** Resolved planning profile of a vehicle (per-type defaults for unknown ids). */
+  profile(id: string): VehicleProfile {
+    const v = this.vehicle(id);
+    return v ? v.profile : PROFILE_DEFAULTS["ugv.tracked"];
   }
 
   private consequences(v: Vehicle) {
@@ -694,24 +870,32 @@ export class Simulation {
     if (!isAir(s.type) && m.kind === "hold" && this.atFsp(v) && s.energy < 1) {
       s.energy = Math.min(1, s.energy + (dt / 60) * UGV_CHARGE_PER_MIN);
     }
-    const kmh = SPEED_KMH[s.type];
+    const p = v.profile, kg = s.payload?.kg ?? 0;
+    const kmh = p.cruiseKmh;
     if (m.kind === "drive") {
       const { route, cum } = m;
+      // road-class speeds are for a 20 km/h reference vehicle: scale by this vehicle's cruise speed and load
+      const gf = (p.cruiseKmh / 20) * loadSpeedFactor(p, kg);
       const total = cum.at(-1)!;
       const i0 = segmentAt(cum, m.progressM);
+      // weather and road conditions on this road segment (ground truth)
+      const edge = route.segEdge?.[i0] ?? -1;
+      const fx = edge >= 0 ? roadEffect(this.environment, this.roads.roughness(edge), this.roads.edgeMid(edge)) : null;
+      if (fx?.blocked) { this.roadBlocked(v, fx.conditionId); return; }
       const before = m.progressM;
-      m.progressM = Math.min(total, m.progressM + (route.segSpeed[i0] / 3.6) * dt);
-      s.energy = Math.max(0, s.energy - ((m.progressM - before) / 1000) * UGV_ENERGY_PER_KM);
+      m.progressM = Math.min(total, m.progressM + ((route.segSpeed[i0] * gf * (fx?.speedFactor ?? 1)) / 3.6) * dt);
+      const cold = coldFactor(weatherAt(this.environment, s.pos).temperatureC);
+      s.energy = Math.max(0, s.energy - energyForMetres(p, m.progressM - before, kg) * (fx?.energyFactor ?? 1) * cold);
       const i = segmentAt(cum, m.progressM);
       const a = route.path[i], b = route.path[i + 1] ?? a;
       s.pos = lerp(a, b, (m.progressM - cum[i]) / (cum[i + 1] - cum[i] || 1));
       if (a !== b) s.hdg = bearingDeg(a, b);
       const done = m.progressM >= total;
-      s.spd = done ? 0 : route.segSpeed[i];
+      s.spd = done ? 0 : route.segSpeed[i] * gf;
       // distance/ETA to the final destination across remaining legs
       let rem = total - m.progressM;
-      let eta = (cum[i + 1] - m.progressM) / (route.segSpeed[i] / 3.6);
-      for (let k = i + 1; k < route.segSpeed.length; k++) eta += (cum[k + 1] - cum[k]) / (route.segSpeed[k] / 3.6);
+      let eta = (cum[i + 1] - m.progressM) / ((route.segSpeed[i] * gf) / 3.6);
+      for (let k = i + 1; k < route.segSpeed.length; k++) eta += (cum[k + 1] - cum[k]) / ((route.segSpeed[k] * gf) / 3.6);
       for (const l of v.legs) { const d = haversineM(m.leg.to, l.to) * 1.3; rem += d; eta += d / (15 / 3.6) + LOAD_S; }
       s.remainingM = Math.round(rem);
       s.etaS = Math.round(eta);
@@ -730,16 +914,29 @@ export class Simulation {
         }
         const next = v.legs.shift();
         if (next) this.startDrive(v, next); else v.mode = { kind: "hold" };
+        // a queued delivery starts as soon as this one is done
+        if (m.action === "deliver" && v.queued && !v.state.taskId) {
+          const q = v.queued;
+          v.queued = undefined;
+          const task = this.tasks.get(q);
+          if (task && task.status === "assigned" && task.assignee === v.spec.id) {
+            this.emit(v.spec.id, "info", "task", `Starting its next delivery: ${task.label}`);
+            this.cmdDeliver(v.spec.id, q, v.queuedFactor);
+          }
+          v.queuedFactor = undefined;
+        }
       }
     } else if (m.kind === "patrol" || m.kind === "goto") {
       const target = m.kind === "patrol" ? (m.toB ? m.b : m.a) : m.target;
       const d = haversineM(s.pos, target);
-      const stepM = (kmh / 3.6) * dt;
       s.hdg = bearingDeg(s.pos, target);
+      const air = this.airborne(v);
+      const spd = air ? air.groundKmh : kmh;
+      const stepM = (spd / 3.6) * dt;
       s.pos = stepM >= d ? target : destination(s.pos, s.hdg, stepM);
-      s.spd = kmh;
+      s.spd = spd;
       s.status = m.kind === "goto" && m.then === "land" ? "rtb" : "moving";
-      this.drain(s, dt);
+      this.drain(v, dt, air?.energyFactor);
       if (stepM >= d) {
         if (m.kind === "patrol") m.toB = !m.toB;
         else if (m.then === "land") {
@@ -756,29 +953,36 @@ export class Simulation {
     } else if (m.kind === "waypoints") {
       const target = m.pts[m.i];
       const d = haversineM(s.pos, target);
-      const stepM = (kmh / 3.6) * dt;
       s.hdg = bearingDeg(s.pos, target);
+      const air = this.airborne(v);
+      const spd = air ? air.groundKmh : kmh;
+      const stepM = (spd / 3.6) * dt;
       s.pos = stepM >= d ? target : destination(s.pos, s.hdg, stepM);
-      s.spd = kmh;
+      s.spd = spd;
       s.status = "moving";
-      this.drain(s, dt);
+      this.drain(v, dt, air?.energyFactor);
       if (stepM >= d) {
         if (m.i + m.dir < 0 || m.i + m.dir >= m.pts.length) m.dir = m.dir === 1 ? -1 : 1;
         m.i += m.dir;
       }
     } else if (m.kind === "river") {
       const total = m.cum.at(-1)!;
-      m.progressM += (m.forward ? 1 : -1) * (kmh / 3.6) * dt;
+      // the current flows in the direction the waterway is drawn: faster downstream, slower upstream
+      const current = this.environment.rivers.find((r) => r.waterway === m.waterway)?.currentKmh ?? 0;
+      const boatKmh = riverKmh(p, current, m.forward);
+      m.progressM += (m.forward ? 1 : -1) * (boatKmh / 3.6) * dt;
       if (m.progressM >= total) { m.progressM = total; m.forward = false; }
       if (m.progressM <= 0) { m.progressM = 0; m.forward = true; }
       const i = segmentAt(m.cum, m.progressM);
       const a = m.path[i], b = m.path[i + 1] ?? a;
       s.pos = lerp(a, b, (m.progressM - m.cum[i]) / (m.cum[i + 1] - m.cum[i] || 1));
       s.hdg = m.forward ? bearingDeg(a, b) : bearingDeg(b, a);
-      s.spd = kmh;
+      s.spd = boatKmh;
       s.status = "moving";
-      this.drain(s, dt);
+      this.drain(v, dt);
     } else if (m.kind === "orbit") {
+      const air = this.airborne(v);
+      if (v.mode !== m) return; // grounded by wind: it was just sent home
       const stepM = (kmh / 3.6) * dt;
       const r = haversineM(m.center, s.pos);
       if (Math.abs(r - m.radiusM) > stepM * 1.5) {
@@ -794,7 +998,7 @@ export class Simulation {
       }
       s.spd = kmh;
       s.status = "orbiting";
-      this.drain(s, dt);
+      this.drain(v, dt, air?.energyFactor);
     } else {
       s.spd = 0;
       if (s.status !== "landed") s.status = isAir(s.type) ? "holding" : s.status === "arrived" ? "arrived" : "holding";
@@ -835,8 +1039,47 @@ export class Simulation {
     this.planVersion++;
   }
 
-  private drain(s: VehicleState, dt: number) {
-    s.energy = Math.max(0, s.energy - (dt / 60) * ENERGY_PER_MIN[s.type]);
+  private drain(v: Vehicle, dt: number, factor = 1) {
+    const cold = coldFactor(weatherAt(this.environment, v.state.pos).temperatureC);
+    v.state.energy = Math.max(0, v.state.energy - energyForMinutes(v.profile, dt / 60) * (isAir(v.spec.type) ? factor : cold));
+  }
+
+  /** Wind and cold on a flying aircraft; sends it home if the wind exceeds its limit. Null for non-aircraft. */
+  private airborne(v: Vehicle) {
+    if (!isAir(v.spec.type)) return null;
+    const s = v.state, wx = weatherAt(this.environment, s.pos);
+    const fx = airEffect(v.profile, wx, s.hdg);
+    const m = v.mode;
+    const goingHome = m.kind === "goto" && m.then === "land";
+    if (fx.grounded && !goingHome && s.status !== "landed") {
+      if (!v.announced.has("wind")) {
+        v.announced.add("wind");
+        this.emit(v.spec.id, "warn", "failsafe-rtb", `Wind ${Math.round(wx.windKmh)} km/h above its ${v.profile.maxWindKmh} km/h limit: returning to base`);
+        this.unassign(v.spec.id, `${v.spec.id} was grounded by wind (${Math.round(wx.windKmh)} km/h)`);
+        v.mode = { kind: "goto", target: this.fsp, then: "land", label: "RTB" };
+        s.order = "RTB · wind above limit";
+        this.triggers.push(`${v.spec.id} grounded by wind`);
+      }
+    } else if (!fx.grounded) v.announced.delete("wind");
+    return fx;
+  }
+
+  /** A UGV reached a blocked road: it stops with its cargo on board and its task goes back to the planner. */
+  private roadBlocked(v: Vehicle, conditionId?: string) {
+    const s = v.state, id = v.spec.id;
+    const c = this.environment.roads.find((x) => x.id === conditionId);
+    const where = c?.name ?? "the road ahead";
+    s.spd = 0;
+    v.legs = [];
+    v.mode = { kind: "hold" };
+    s.status = "holding";
+    s.order = `road blocked (${where}) · holding`;
+    this.emit(id, "warn", "fault", `Road blocked: ${where}. Holding with cargo on board.`);
+    this.unassign(id, `${id} found the road blocked (${where})`);
+    // the vehicle has seen it: the operator now knows
+    if (c && !this.known.roads.some((x) => x.id === c.id)) this.known.roads.push(structuredClone(c));
+    this.triggers.push(`${id} road blocked`);
+    this.planVersion++;
   }
 
   // ------------------------------------------------------------------ comms & EW
@@ -863,12 +1106,12 @@ export class Simulation {
       const air = isAir(s.type);
       const jam = this.jamFactor(s.pos, air);
       s.jammed = jam < 1;
-      let best = q(haversineM(s.pos, this.fsp), (air ? RANGE_AIR_M : RANGE_GROUND_M) * jam);
+      let best = q(haversineM(s.pos, this.fsp), v.profile.radioRangeM * jam);
       let via: string | null = "FSP";
       let to: LonLat | null = this.fsp;
       if (!air) {
         for (const r of relays) {
-          const hop = Math.min(r.state.link, q(haversineM(s.pos, r.state.pos), RANGE_HOP_M * jam));
+          const hop = Math.min(r.state.link, q(haversineM(s.pos, r.state.pos), r.profile.relayRangeM * jam));
           if (hop > best) { best = hop; via = r.spec.id; to = r.state.pos; }
         }
       }
@@ -886,7 +1129,9 @@ export class Simulation {
     if (!v.report.contact || v.state.link < LINK_LOST) return;
     if (!v.spec.capabilities.includes("recon.eo_ir") || !isAir(v.spec.type) || v.depleted || v.state.status === "landed" || v.state.faults.includes("sensor")) return;
     const i = Math.floor(v.state.pos[0] / CELL_LON), j = Math.floor(v.state.pos[1] / CELL_LAT);
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) this.coverage.set(`${i + di},${j + dj}`, this.t);
+    // fog narrows what the camera usefully sees: only the cell below instead of the 3×3 around it
+    const k = sensorFactor(weatherAt(this.environment, v.state.pos)) < 1 ? 0 : 1;
+    for (let di = -k; di <= k; di++) for (let dj = -k; dj <= k; dj++) this.coverage.set(`${i + di},${j + dj}`, this.t);
   }
 
   /** Last time a recon aircraft saw this point (sim s), or -Infinity. */
@@ -919,9 +1164,109 @@ export class Simulation {
     }
     return structuredClone({
       t: this.t,
+      environment: this.known,
       vehicles: this.vehicles.map((v) => ({ spec: v.spec, report: v.report, ...this.observedModes.get(v.spec.id)!, recoveryAt: v.recoveryAt })),
       tasks: [...this.knownTasks.values()], zones: this.zones, coverage: [...this.coverage],
     });
+  }
+
+  // ------------------------------------------------------------------ environment
+  /** Exercise control changes the real weather, roads or river. The operator learns of it only via forecasts and reports. */
+  private injectEnvironment(f: Injection): f is Extract<Injection, { kind: "weather" | "clear-weather" | "river-current" | "road-condition" | "clear-road-condition" }> {
+    const env = this.environment;
+    const quiet = (text: string) => this.emit("WX", "info", "weather", text, "simulation"); // instructor-side record only
+    if (f.kind === "weather") {
+      if (!f.center) {
+        const g = env.weather.find((c) => !c.center) ?? env.weather[0];
+        Object.assign(g, pick(f));
+        quiet(`Weather (whole map) now: ${describeWeather(g)}`);
+      } else {
+        const base = weatherAt(env, f.center);
+        const cell: WeatherCell = { ...base, ...pick(f), id: `WX-${++this.envSeq}`, name: f.name ?? `Weather cell ${this.envSeq}`, center: f.center, radiusM: f.radiusM ?? 10_000 };
+        env.weather.push(cell);
+        quiet(`${cell.name}: ${describeWeather(cell)} within ${((cell.radiusM ?? 0) / 1000).toFixed(0)} km`);
+      }
+      return true;
+    }
+    if (f.kind === "clear-weather") {
+      const i = env.weather.findIndex((c) => c.id === f.id);
+      if (i >= 0 && env.weather[i].center) env.weather.splice(i, 1);
+      else if (i >= 0) Object.assign(env.weather[i], { ...CALM_WEATHER, id: env.weather[i].id, name: env.weather[i].name });
+      quiet(`Weather ${f.id} cleared`);
+      return true;
+    }
+    if (f.kind === "river-current") {
+      const r = env.rivers.find((x) => x.waterway === f.waterway);
+      if (r) r.currentKmh = f.currentKmh; else env.rivers.push({ waterway: f.waterway, currentKmh: f.currentKmh });
+      quiet(`River ${f.waterway}: current ${f.currentKmh} km/h`);
+      return true;
+    }
+    if (f.kind === "road-condition") {
+      const id = `RC-${++this.envSeq}`;
+      env.roads.push({ id, name: f.name ?? (f.condition === "blocked" ? `road cut ${this.envSeq}` : `damaged road ${this.envSeq}`), center: f.center, radiusM: f.radiusM, condition: f.condition, since: this.t });
+      quiet(`${f.condition === "blocked" ? "Road blocked" : "Road damaged"} near ${f.center[1].toFixed(3)}, ${f.center[0].toFixed(3)} (${id})`);
+      return true;
+    }
+    if (f.kind === "clear-road-condition") {
+      env.roads = env.roads.filter((c) => c.id !== f.id);
+      quiet(`Road condition ${f.id} cleared`);
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * What the operator learns about the environment: a forecast every FORECAST_S, local weather and river reports
+   * from vehicles in contact, and road damage when a vehicle in contact is close to it or a recon drone has
+   * flown over it since it appeared.
+   */
+  private observeEnvironment() {
+    const truth = this.environment, known = this.known;
+    const said = (text: string, trigger: string) => { this.emit("WX", "info", "weather", text, "telemetry"); this.triggers.push(trigger); this.planVersion++; };
+    if (this.t - this.lastForecast >= FORECAST_S) {
+      this.lastForecast = this.t;
+      const before = JSON.stringify(known.weather) + JSON.stringify(known.rivers);
+      known.weather = structuredClone(truth.weather);
+      known.rivers = structuredClone(truth.rivers);
+      if (JSON.stringify(known.weather) + JSON.stringify(known.rivers) !== before) said(`Weather forecast update: ${describeWeather(weatherAt(known, this.fsp))} at the FSP`, "weather forecast");
+    }
+    const reporters = this.vehicles.filter((v) => !v.depleted && v.state.link >= LINK_LOST);
+    for (const v of reporters) {
+      const t = weatherAt(truth, v.state.pos), k = weatherAt(known, v.state.pos);
+      const same = t.windKmh === k.windKmh && t.rain === k.rain && t.fog === k.fog && t.temperatureC === k.temperatureC && t.windFromDeg === k.windFromDeg;
+      if (!same) {
+        const i = known.weather.findIndex((c) => c.id === t.id);
+        if (i >= 0) known.weather[i] = structuredClone(t); else known.weather.push(structuredClone(t));
+        said(`${v.spec.id} reports ${describeWeather(t)}`, `${v.spec.id} weather report`);
+      }
+      if (v.mode.kind === "river" && v.mode.waterway) {
+        const tr = truth.rivers.find((r) => r.waterway === (v.mode as { waterway?: string }).waterway);
+        const kr = known.rivers.find((r) => r.waterway === tr?.waterway);
+        if (tr && (!kr || kr.currentKmh !== tr.currentKmh)) {
+          if (kr) kr.currentKmh = tr.currentKmh; else known.rivers.push({ ...tr });
+          said(`${v.spec.id} reports the ${tr.waterway} current at ${tr.currentKmh} km/h`, `${v.spec.id} river report`);
+        }
+      }
+    }
+    // road damage: seen by a vehicle close to it, or by a recon pass after it appeared
+    for (const c of truth.roads) {
+      if (known.roads.some((k) => k.id === c.id)) continue;
+      const near = reporters.find((v) => haversineM(v.state.pos, c.center) <= c.radiusM + 400);
+      const scouted = this.lastSeen(c.center) > (c.since ?? 0);
+      if (near || scouted) {
+        known.roads.push(structuredClone(c));
+        said(`${near ? `${near.spec.id} reports` : "Recon shows"} the road ${c.condition === "blocked" ? "blocked" : "damaged"}: ${c.name}`, `road ${c.id} reported`);
+      }
+    }
+    // cleared damage is noticed the same way (or by the next forecast)
+    for (const k of [...known.roads]) {
+      if (truth.roads.some((c) => c.id === k.id)) continue;
+      const near = reporters.some((v) => haversineM(v.state.pos, k.center) <= k.radiusM + 400) || this.lastSeen(k.center) > this.lastForecast - FORECAST_S;
+      if (near || this.t - this.lastForecast < 1) {
+        known.roads = known.roads.filter((x) => x.id !== k.id);
+        said(`Road open again: ${k.name}`, `road ${k.id} reopened`);
+      }
+    }
   }
 
   /** Ground truth for exercise control (the injector console). */
@@ -954,8 +1299,14 @@ export class Simulation {
   /** Worker mirror: it is never advanced and contains only received observations. */
   loadObservedFrame(frame: ObservedFrame) {
     this.t = frame.t;
+    // the planner's mirror only knows forecasts and reports
+    this.environment = structuredClone(frame.environment);
+    this.known = structuredClone(frame.environment);
+    // the fleet may differ from the mirror's own scenario (e.g. a scale scenario): match it to the frame
+    const ids = new Set(frame.vehicles.map((x) => x.spec.id));
+    for (let i = this.vehicles.length - 1; i >= 0; i--) if (!ids.has(this.vehicles[i].spec.id)) this.vehicles.splice(i, 1);
     for (const item of frame.vehicles) {
-      const v = this.vehicle(item.spec.id)!;
+      const v = this.vehicle(item.spec.id) ?? (this.vehicles.push(this.spawn(item.spec)), this.vehicle(item.spec.id)!);
       Object.assign(v, item, { state: structuredClone(item.report), legs: [] });
     }
     this.tasks.clear();
@@ -1023,7 +1374,7 @@ function cumulative(path: LonLat[]): number[] {
   return c;
 }
 
-function segmentAt(cum: number[], x: number): number {
+export function segmentAt(cum: number[], x: number): number {
   let lo = 0, hi = cum.length - 2;
   if (x >= cum[hi]) return Math.max(0, hi);
   while (lo < hi) {
@@ -1034,3 +1385,14 @@ function segmentAt(cum: number[], x: number): number {
 }
 
 const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
+
+/** Weather fields present on an inject (absent ones keep their current value). */
+function pick(f: { windKmh?: number; windFromDeg?: number; rain?: 0 | 1 | 2; fog?: boolean; temperatureC?: number }): Partial<WeatherCell> {
+  const out: Partial<WeatherCell> = {};
+  if (f.windKmh !== undefined) out.windKmh = f.windKmh;
+  if (f.windFromDeg !== undefined) out.windFromDeg = f.windFromDeg;
+  if (f.rain !== undefined) out.rain = f.rain;
+  if (f.fog !== undefined) out.fog = f.fog;
+  if (f.temperatureC !== undefined) out.temperatureC = f.temperatureC;
+  return out;
+}

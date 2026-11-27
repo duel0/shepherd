@@ -1,0 +1,5874 @@
+{
+ "schema": "shepherd.scenario/v1",
+ "id": "lt-brigade45-0310-x200",
+ "name": "Night resupply, 03:10 crisis · 200 vehicles",
+ "start": "2026-11-24T02:50:00+02:00",
+ "seed": 45,
+ "sites": [
+  {
+   "id": "FSP",
+   "name": "FSP Rūdninkai",
+   "kind": "forward_support_point",
+   "pos": [
+    25.15,
+    54.433
+   ]
+  },
+  {
+   "id": "COY1",
+   "name": "1st Coy",
+   "kind": "company_position",
+   "pos": [
+    25.318,
+    54.428
+   ]
+  },
+  {
+   "id": "COY2",
+   "name": "2nd Coy",
+   "kind": "company_position",
+   "pos": [
+    25.382,
+    54.312
+   ]
+  },
+  {
+   "id": "COY3",
+   "name": "3rd Coy",
+   "kind": "company_position",
+   "pos": [
+    25.005,
+    54.172
+   ]
+  },
+  {
+   "id": "PLT2-1",
+   "name": "1st Plt / 2nd Coy",
+   "kind": "platoon_position",
+   "pos": [
+    25.465,
+    54.292
+   ]
+  },
+  {
+   "id": "PLT3-2",
+   "name": "2nd Plt / 3rd Coy",
+   "kind": "platoon_position",
+   "pos": [
+    25.08,
+    54.37
+   ]
+  }
+ ],
+ "vehicles": [
+  {
+   "id": "ROVER-1",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.86,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 4
+   }
+  },
+  {
+   "id": "ROVER-2",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 24
+   }
+  },
+  {
+   "id": "ROVER-3",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.62,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 4
+   }
+  },
+  {
+   "id": "ROVER-4",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.88,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 21
+   }
+  },
+  {
+   "id": "ROVER-5",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.1508,
+    54.4325
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.1512,
+    54.4321
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.8,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.95,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.84,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.7,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.08,
+    54.3
+   ],
+   "energy": 0.95,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.08,
+     54.3
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.33,
+    54.35
+   ],
+   "energy": 0.92,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.33,
+     54.35
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.83,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.71,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-1",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.92,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 3
+   }
+  },
+  {
+   "id": "ROVER-2-1",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.96,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 23
+   }
+  },
+  {
+   "id": "ROVER-3-1",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 3
+   }
+  },
+  {
+   "id": "ROVER-4-1",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.94,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 20
+   }
+  },
+  {
+   "id": "ROVER-5-1",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.13168,
+    54.41338
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-1",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.13208,
+    54.41298
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-1",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.86,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-1",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 1,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-1",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-1",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-1",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.02088,
+    54.28088
+   ],
+   "energy": 1,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.02088,
+     54.28088
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-1",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.27088,
+    54.33088
+   ],
+   "energy": 0.98,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.27088,
+     54.33088
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-1",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.89,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-1",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-2",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.88,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 8
+   }
+  },
+  {
+   "id": "ROVER-2-2",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.92,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 28
+   }
+  },
+  {
+   "id": "ROVER-3-2",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 8
+   }
+  },
+  {
+   "id": "ROVER-4-2",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 25
+   }
+  },
+  {
+   "id": "ROVER-5-2",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.16844,
+    54.45014
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-2",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.16884,
+    54.44974
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-2",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.82,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-2",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.97,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-2",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.86,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-2",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-2",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.09764,
+    54.34764
+   ],
+   "energy": 0.97,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.09764,
+     54.34764
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-2",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.34764,
+    54.39764
+   ],
+   "energy": 0.94,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.34764,
+     54.39764
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-2",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.85,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-2",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-3",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.84,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 0
+   }
+  },
+  {
+   "id": "ROVER-2-3",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.88,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 20
+   }
+  },
+  {
+   "id": "ROVER-3-3",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 0
+   }
+  },
+  {
+   "id": "ROVER-4-3",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.86,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 17
+   }
+  },
+  {
+   "id": "ROVER-5-3",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.1652,
+    54.4469
+   ],
+   "energy": 0.98,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-3",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.1656,
+    54.4465
+   ],
+   "energy": 0.98,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-3",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-3",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.93,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-3",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.82,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-3",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-3",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.1344,
+    54.2844
+   ],
+   "energy": 0.93,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.1344,
+     54.2844
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-3",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.3844,
+    54.3344
+   ],
+   "energy": 0.9,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.3844,
+     54.3344
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-3",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.81,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-3",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-4",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.96,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 5
+   }
+  },
+  {
+   "id": "ROVER-2-4",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 25
+   }
+  },
+  {
+   "id": "ROVER-3-4",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 5
+   }
+  },
+  {
+   "id": "ROVER-4-4",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.98,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 22
+   }
+  },
+  {
+   "id": "ROVER-5-4",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.16196,
+    54.44366
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-4",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.16236,
+    54.44326
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-4",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-4",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 1,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-4",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.94,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-4",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.8,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-4",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.17116,
+    54.31116
+   ],
+   "energy": 1,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.17116,
+     54.31116
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-4",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.42116,
+    54.36116
+   ],
+   "energy": 1,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.42116,
+     54.36116
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-4",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.93,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-4",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.81,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-5",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.92,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 10
+   }
+  },
+  {
+   "id": "ROVER-2-5",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.96,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 30
+   }
+  },
+  {
+   "id": "ROVER-3-5",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 10
+   }
+  },
+  {
+   "id": "ROVER-4-5",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.94,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 27
+   }
+  },
+  {
+   "id": "ROVER-5-5",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15872,
+    54.44042
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-5",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15912,
+    54.44002
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-5",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.86,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-5",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 1,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-5",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-5",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-5",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.00792,
+    54.33792
+   ],
+   "energy": 1,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.00792,
+     54.33792
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-5",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.25792,
+    54.38792
+   ],
+   "energy": 0.98,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.25792,
+     54.38792
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-5",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.89,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-5",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-6",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.88,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 2
+   }
+  },
+  {
+   "id": "ROVER-2-6",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.92,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 22
+   }
+  },
+  {
+   "id": "ROVER-3-6",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 2
+   }
+  },
+  {
+   "id": "ROVER-4-6",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 19
+   }
+  },
+  {
+   "id": "ROVER-5-6",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15548,
+    54.43718
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-6",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15588,
+    54.43678
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-6",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.82,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-6",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.97,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-6",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.86,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-6",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-6",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.04468,
+    54.27468
+   ],
+   "energy": 0.97,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.04468,
+     54.27468
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-6",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.29468,
+    54.32468
+   ],
+   "energy": 0.94,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.29468,
+     54.32468
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-6",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.85,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-6",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-7",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.84,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 7
+   }
+  },
+  {
+   "id": "ROVER-2-7",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.88,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 27
+   }
+  },
+  {
+   "id": "ROVER-3-7",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 7
+   }
+  },
+  {
+   "id": "ROVER-4-7",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.86,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 24
+   }
+  },
+  {
+   "id": "ROVER-5-7",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15224,
+    54.43394
+   ],
+   "energy": 0.98,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-7",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15264,
+    54.43354
+   ],
+   "energy": 0.98,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-7",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-7",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.93,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-7",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.82,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-7",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-7",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.08144,
+    54.30144
+   ],
+   "energy": 0.93,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.08144,
+     54.30144
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-7",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.33144,
+    54.35144
+   ],
+   "energy": 0.9,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.33144,
+     54.35144
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-7",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.81,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-7",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-8",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.96,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 0
+   }
+  },
+  {
+   "id": "ROVER-2-8",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 19
+   }
+  },
+  {
+   "id": "ROVER-3-8",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 0
+   }
+  },
+  {
+   "id": "ROVER-4-8",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.98,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 16
+   }
+  },
+  {
+   "id": "ROVER-5-8",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.149,
+    54.4307
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-8",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.1494,
+    54.4303
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-8",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-8",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 1,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-8",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.94,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-8",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.8,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-8",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.1182,
+    54.3282
+   ],
+   "energy": 1,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.1182,
+     54.3282
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-8",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.3682,
+    54.3782
+   ],
+   "energy": 1,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.3682,
+     54.3782
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-8",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.93,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-8",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.81,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-9",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.92,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 4
+   }
+  },
+  {
+   "id": "ROVER-2-9",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.96,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 24
+   }
+  },
+  {
+   "id": "ROVER-3-9",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 4
+   }
+  },
+  {
+   "id": "ROVER-4-9",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.94,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 21
+   }
+  },
+  {
+   "id": "ROVER-5-9",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.14576,
+    54.42746
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-9",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.14616,
+    54.42706
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-9",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.86,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-9",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 1,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-9",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-9",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-9",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.15496,
+    54.26496
+   ],
+   "energy": 1,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.15496,
+     54.26496
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-9",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.40496,
+    54.31496
+   ],
+   "energy": 0.98,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.40496,
+     54.31496
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-9",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.89,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-9",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-10",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.88,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 9
+   }
+  },
+  {
+   "id": "ROVER-2-10",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.92,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 29
+   }
+  },
+  {
+   "id": "ROVER-3-10",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 9
+   }
+  },
+  {
+   "id": "ROVER-4-10",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 26
+   }
+  },
+  {
+   "id": "ROVER-5-10",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.14252,
+    54.42422
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-10",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.14292,
+    54.42382
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-10",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.82,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-10",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.97,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-10",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.86,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-10",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-10",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    24.99172,
+    54.29172
+   ],
+   "energy": 0.97,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     24.99172,
+     54.29172
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-10",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.24172,
+    54.34172
+   ],
+   "energy": 0.94,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.24172,
+     54.34172
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-10",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.85,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-10",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-11",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.84,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 1
+   }
+  },
+  {
+   "id": "ROVER-2-11",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.88,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 21
+   }
+  },
+  {
+   "id": "ROVER-3-11",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 1
+   }
+  },
+  {
+   "id": "ROVER-4-11",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.86,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 18
+   }
+  },
+  {
+   "id": "ROVER-5-11",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.13928,
+    54.42098
+   ],
+   "energy": 0.98,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-11",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.13968,
+    54.42058
+   ],
+   "energy": 0.98,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-11",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-11",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.93,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-11",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.82,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-11",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-11",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.02848,
+    54.31848
+   ],
+   "energy": 0.93,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.02848,
+     54.31848
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-11",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.27848,
+    54.36848
+   ],
+   "energy": 0.9,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.27848,
+     54.36848
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-11",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.81,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-11",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-12",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.96,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 6
+   }
+  },
+  {
+   "id": "ROVER-2-12",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 26
+   }
+  },
+  {
+   "id": "ROVER-3-12",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 6
+   }
+  },
+  {
+   "id": "ROVER-4-12",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.98,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 23
+   }
+  },
+  {
+   "id": "ROVER-5-12",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.13604,
+    54.41774
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-12",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.13644,
+    54.41734
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-12",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-12",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 1,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-12",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.94,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-12",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.8,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-12",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.06524,
+    54.25524
+   ],
+   "energy": 1,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.06524,
+     54.25524
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-12",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.31524,
+    54.30524
+   ],
+   "energy": 1,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.31524,
+     54.30524
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-12",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.93,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-12",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.81,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-13",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.92,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 0
+   }
+  },
+  {
+   "id": "ROVER-2-13",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.96,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 18
+   }
+  },
+  {
+   "id": "ROVER-3-13",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 0
+   }
+  },
+  {
+   "id": "ROVER-4-13",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.94,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 15
+   }
+  },
+  {
+   "id": "ROVER-5-13",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.1328,
+    54.4145
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "ROVER-6-13",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.1332,
+    54.4141
+   ],
+   "energy": 1,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "hold"
+   }
+  },
+  {
+   "id": "HAWK-1-13",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.86,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY1"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-2-13",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 1,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "COY2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-3-13",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "FSP",
+     "PLT3-2"
+    ]
+   }
+  },
+  {
+   "id": "HAWK-4-13",
+   "type": "uav.vtol",
+   "capabilities": [
+    "recon.eo_ir",
+    "relay"
+   ],
+   "pos": [
+    25.382,
+    54.312
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 60,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 1500,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "patrol",
+    "between": [
+     "COY2",
+     "PLT2-1"
+    ]
+   }
+  },
+  {
+   "id": "RELAY-1-13",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.102,
+    54.282
+   ],
+   "energy": 1,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.102,
+     54.282
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "RELAY-2-13",
+   "type": "uav.multirotor",
+   "capabilities": [
+    "relay"
+   ],
+   "pos": [
+    25.352,
+    54.332
+   ],
+   "energy": 0.98,
+   "cruiseKmh": 40,
+   "energyPerMin": 0.011111,
+   "radioRangeM": 30000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 800,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "orbit",
+    "at": [
+     25.352,
+     54.332
+    ],
+    "radiusM": 600
+   }
+  },
+  {
+   "id": "SKIFF-1-13",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.138,
+    54.437
+   ],
+   "energy": 0.89,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 21,
+    "toKm": 33
+   }
+  },
+  {
+   "id": "SKIFF-2-13",
+   "type": "usv.surface",
+   "capabilities": [
+    "recon.radar",
+    "relay"
+   ],
+   "pos": [
+    25.297,
+    54.435
+   ],
+   "energy": 0.78,
+   "cruiseKmh": 18,
+   "energyPerMin": 0.0041667,
+   "radioRangeM": 12000,
+   "relayRangeM": 18000,
+   "sensorSwathM": 3000,
+   "homeBase": "FSP",
+   "order": {
+    "kind": "river",
+    "waterway": "merkys",
+    "fromKm": 42,
+    "toKm": 56
+   }
+  },
+  {
+   "id": "ROVER-1-14",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.88,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY1",
+    "startKm": 3
+   }
+  },
+  {
+   "id": "ROVER-2-14",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.92,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "water",
+    "kg": 700
+   },
+   "order": {
+    "kind": "drive",
+    "to": "PLT2-1",
+    "startKm": 23
+   }
+  },
+  {
+   "id": "ROVER-3-14",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.78,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "ammo",
+    "kg": 600
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 3
+   }
+  },
+  {
+   "id": "ROVER-4-14",
+   "type": "ugv.tracked",
+   "capabilities": [
+    "cargo"
+   ],
+   "pos": [
+    25.15,
+    54.433
+   ],
+   "energy": 0.9,
+   "capacityKg": 800,
+   "cargoKinds": [
+    "ammo",
+    "water",
+    "batteries",
+    "medical",
+    "fuel",
+    "food"
+   ],
+   "cruiseKmh": 20,
+   "energyPerKm": 0.01,
+   "radioRangeM": 12000,
+   "homeBase": "FSP",
+   "payload": {
+    "kind": "batteries",
+    "kg": 400
+   },
+   "order": {
+    "kind": "drive",
+    "to": "COY2",
+    "startKm": 20
+   }
+  }
+ ],
+ "zones": [
+  {
+   "id": "EW-1",
+   "name": "EW-1 · GNSS/RF jamming, Šalčininkai border",
+   "kind": "jamming",
+   "center": [
+    25.43,
+    54.3
+   ],
+   "radiusM": 6000,
+   "effects": [
+    "gnss",
+    "radio"
+   ],
+   "active": false
+  }
+ ],
+ "script": [
+  {
+   "at": "03:10",
+   "kind": "battery-fault",
+   "vehicle": "ROVER-3",
+   "energy": 0.18,
+   "note": "Battery cell failure: pack 2 offline, state of charge 18%"
+  },
+  {
+   "at": "03:13",
+   "kind": "jamming",
+   "zone": "EW-1",
+   "active": true
+  },
+  {
+   "at": "03:17",
+   "kind": "new-task",
+   "from": "2nd Plt / 3rd Coy · casualty + counter-drone team",
+   "task": {
+    "id": "T-MED",
+    "type": "deliver",
+    "label": "Blood products + C-UAS drone batteries",
+    "cargo": {
+     "kind": "medical",
+     "kg": 120
+    },
+    "from": "FSP",
+    "to": "PLT3-2",
+    "priority": 1,
+    "deadline": "04:30"
+   }
+  }
+ ],
+ "graphics": {
+  "routes": [
+   {
+    "name": "MSR TIGER",
+    "kind": "MSR",
+    "from": "FSP",
+    "to": "COY2"
+   },
+   {
+    "name": "ASR LYNX",
+    "kind": "ASR",
+    "from": "FSP",
+    "to": "COY1"
+   },
+   {
+    "name": "ASR WOLF",
+    "kind": "ASR",
+    "from": "FSP",
+    "to": "COY3"
+   }
+  ],
+  "phaseLines": [
+   {
+    "name": "PL AMBER",
+    "path": [
+     [
+      25.24,
+      54.5
+     ],
+     [
+      25.24,
+      54.1
+     ]
+    ]
+   },
+   {
+    "name": "PL BRONZE",
+    "path": [
+     [
+      24.9,
+      54.27
+     ],
+     [
+      25.56,
+      54.27
+     ]
+    ]
+   }
+  ],
+  "checkpointEveryKm": 6
+ }
+}

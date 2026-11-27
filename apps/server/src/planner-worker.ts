@@ -17,6 +17,12 @@ sim.cmdDeliver = (vehicle, task, factor) => {
 sim.cmdRelay = (vehicle, at, radius, label) => { intents.push({ kind: "relay", vehicle, at, radius, label }); relay(vehicle, at, radius, label); };
 sim.cmdRecon = (vehicle, path, label) => { intents.push({ kind: "recon", vehicle, path, label }); recon(vehicle, path, label); };
 sim.cmdRecovery = (vehicle) => { intents.push({ kind: "recovery", vehicle }); recovery(vehicle); };
+const search = sim.cmdSearch.bind(sim), queue = sim.cmdQueueDeliver.bind(sim);
+sim.cmdSearch = (vehicle, task) => { intents.push({ kind: "search", vehicle, task }); search(vehicle, task); };
+sim.cmdQueueDeliver = (vehicle, task, factor) => {
+  intents.push({ kind: "queue", vehicle, task, factors: sim.roads.g.edges.map((_, i) => factor?.(i) ?? 1) });
+  queue(vehicle, task, factor);
+};
 
 parentPort!.on("message", (request: PlannerRequest) => {
   sim.loadObservedFrame(request.frame);

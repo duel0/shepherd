@@ -8,6 +8,7 @@ import { send } from "../ws";
 import { localHms, simDate, zuluHms } from "../time";
 import { InjectorMap, trueState, type Tool } from "./InjectorMap";
 import { connectionState } from "../connection";
+import { ScenarioSelect } from "./ScenarioSelect";
 
 const SPEEDS = [0, 1, 10, 30, 60];
 const CARGO = ["medical", "ammo", "water", "batteries", "fuel"];
@@ -86,6 +87,8 @@ export function Injector() {
     { name: "Mass casualty", desc: "Three P1 medical requests from three different units.", run: () => {
       for (const s of pick(units, 3)) inject({ kind: "request", to: s.id, priority: 1, cargo: { kind: "medical", kg: 80 + Math.round(Math.random() * 80) }, label: "medical" }, `P1 medical → ${s.name}`);
     } },
+    { name: "Downed crew search", desc: "A P1 search: sweep a 3 km-wide area for a downed crew.", run: () =>
+      inject({ kind: "search-request", center: [25.24 + Math.random() * 0.12, 54.33 + Math.random() * 0.08], radiusM: 1500, priority: 1, label: "Search for a downed crew" }, "P1 search: downed crew") },
     { name: "Lose the relays", desc: "Both relay drones' radios fail.", run: () => {
       for (const v of real.filter((x) => x.id.startsWith("RELAY"))) inject({ kind: "radio", vehicle: v.id }, `${v.id} radio failure`);
     } },
@@ -106,6 +109,7 @@ export function Injector() {
       <header className="ij-top">
         <div className="ij-brand"><Mark /><span className="ij-word">INJECTOR ENGINE</span><span className="ij-rule" /><span className="ij-sub">Exercise<br />Control<br />Cell</span></div>
         <div className="ij-clock mono"><span className="big">{scenario ? localHms(simDate(scenario.start, t)) : "--:--:--"}</span><span className="muted">LOCAL</span><span>{scenario ? zuluHms(simDate(scenario.start, t)) : ""}</span></div>
+        <ScenarioSelect />
         <div className="ij-speed mono">
           {SPEEDS.map((s) => <button key={s} className={`chip ${s === speed ? "on" : ""}`} onClick={() => send({ type: "setSpeed", speed: s })}>{s === 0 ? "❚❚" : `${s}×`}</button>)}
           <button className="chip" title="Restart the exercise" onClick={() => { if (confirm("Restart the whole exercise for everyone?")) { send({ type: "reset" }); setLog([]); } }}>↺</button>

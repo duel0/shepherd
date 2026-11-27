@@ -9,16 +9,42 @@ export const ROAD_CLASSES = [
 ] as const;
 export type RoadClass = (typeof ROAD_CLASSES)[number];
 
-/** UGV cruise speed per road class, km/h (tracked UGV, loaded, night). */
+/**
+ * UGV speed per road class on a GOOD surface, km/h (20 km/h reference tracked UGV, night). The segment's surface
+ * roughness then lowers it (ROUGH_SPEED): e.g. a track is 16 km/h smooth, 12 rough, 9 very rough.
+ */
 export const UGV_SPEED_KMH: Record<RoadClass, number> = {
-  motorway: 20, trunk: 20, primary: 20, secondary: 18, tertiary: 16, unclassified: 14, residential: 10, track: 10,
+  motorway: 20, trunk: 20, primary: 20, secondary: 18, tertiary: 17, unclassified: 16, residential: 12, track: 16,
 };
+
+/**
+ * Surface roughness grade of a road segment: 0 smooth (asphalt, concrete), 1 fair (compacted, gravel, grade 1–2 track),
+ * 2 rough (unpaved, ground, dirt, grade 3), 3 very rough (grade 4–5, sand, grass, "bad"/"horrible" smoothness).
+ * From OpenStreetMap `surface`, `tracktype`, `smoothness`; when untagged, guessed from the road class.
+ */
+export type Roughness = 0 | 1 | 2 | 3;
+export const ROUGHNESS_LABEL = ["smooth", "fair", "rough", "very rough"] as const;
+/** Speed multiplier per roughness grade (tracked UGV). */
+export const ROUGH_SPEED = [1, 0.9, 0.75, 0.55] as const;
+/** Energy multiplier per roughness grade (tracked UGV). */
+export const ROUGH_ENERGY = [1, 1.08, 1.2, 1.4] as const;
+
+export function roughnessOf(tags: Record<string, string>): Roughness {
+  const sm = tags.smoothness, su = tags.surface, tt = tags.tracktype, hw = tags.highway;
+  if (sm === "bad" || sm === "very_bad" || sm === "horrible" || sm === "very_horrible" || sm === "impassable") return 3;
+  if (tt === "grade4" || tt === "grade5" || su === "sand" || su === "grass" || su === "mud") return 3;
+  if (su === "unpaved" || su === "ground" || su === "dirt" || su === "earth" || tt === "grade3") return 2;
+  if (su === "compacted" || su === "gravel" || su === "fine_gravel" || su === "pebblestone" || tt === "grade1" || tt === "grade2") return 1;
+  if (su === "asphalt" || su === "paved" || su === "concrete" || su === "paving_stones" || sm === "excellent" || sm === "good") return 0;
+  // untagged: main roads are paved, small roads usually not
+  return hw === "track" ? 2 : hw === "unclassified" || hw === "residential" ? 1 : 0;
+}
 
 export interface RoadGraph {
   classes: string[];
   nodes: LonLat[];
-  /** [fromNode, toNode, lengthM, classIndex] — undirected */
-  edges: [number, number, number, number][];
+  /** [fromNode, toNode, lengthM, classIndex, roughness 0–3] — undirected (roughness absent in old files = 0) */
+  edges: [number, number, number, number, number?][];
   /** intermediate shape points per edge, from → to */
   shapes: LonLat[][];
 }

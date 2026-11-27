@@ -1,0 +1,8 @@
+{ "name": "Front-wide blackout and strong wind", "set": "evaluation", "description": "15 km jamming along the border, requests, then wind that grounds the multirotor relays.",
+  "base": "lt-brigade45-0310", "keepScript": false, "until": "05:00",
+  "events": [
+    { "at": "03:00", "injection": { "kind": "jamming", "center": [25.36, 54.25], "radiusM": 15000, "effects": ["radio", "gnss"], "name": "front-wide blackout" } },
+    { "at": "03:10", "injection": { "kind": "request", "to": "COY2", "priority": 2, "cargo": { "kind": "batteries", "kg": 200 }, "label": "batteries" } },
+    { "at": "03:25", "injection": { "kind": "weather", "windKmh": 45, "windFromDeg": 250 } },
+    { "at": "03:40", "injection": { "kind": "request", "to": "PLT3-2", "priority": 1, "cargo": { "kind": "medical", "kg": 100 }, "label": "medical" } }
+  ] }

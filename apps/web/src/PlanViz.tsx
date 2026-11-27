@@ -117,13 +117,14 @@ export function Compare({ c, onUse }: { c: Change; onUse?: (vehicle: string) => 
           onMouseLeave={() => setHoverAlt(null)}
         >
           <span className="cmp-veh mono">{r.chosen ? "▶ " : ""}{r.vehicle}</span>
-          <div className="cmp-bar" title={`${r.vehicle}: ${r.breakdown.map((b) => `${b.label} ${b.value}`).join(" + ")} = ${Math.round(r.cost)}`}>
+          <div className="cmp-bar" title={`${r.vehicle}: ${r.breakdown.map((b) => `${b.label} ${Math.round(b.value)}`).join(" + ")} = ${Math.round(r.cost)}`}>
             {r.breakdown.map((b) => (
               <i key={b.label} style={{ width: `${(b.value / max) * 100}%`, background: partColor(b.label) }} />
             ))}
           </div>
           <span className="cmp-val mono">{Math.round(r.cost)}</span>
           <span className="cmp-eta mono muted">{r.value}</span>
+          {r.alt?.whatIf && <span className="cmp-whatif">If chosen: {r.alt.whatIf}</span>}
           {!r.chosen && onUse && (c.kind === "assign" || c.kind === "relay")
             ? <button className="btn small" onClick={() => onUse(r.vehicle)} title="Approve with this vehicle instead">USE</button>
             : <span />}

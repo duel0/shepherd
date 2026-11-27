@@ -59,7 +59,7 @@ At 03:17 a P1 medical request → plan "ROVER-6 delivers, before the deadline". 
 Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `apps/server/test/planner.test.ts`,
 `apps/server/test/harness.ts`, `apps/web/src/MapView.tsx`, `apps/web/src/symbols.ts`.
 
-- [ ] **0. Vehicle planning profile** (P1, do first: everyone else uses these names). Define once in
+- [x] **0. Vehicle planning profile** (P1, do first: everyone else uses these names). Define once in
       `packages/shared/src/types.ts`, document in [SPEC.md](SPEC.md), set in the scenario JSON. Today's per-type constants
       in `sim.ts` (`SPEED_KMH`, `ENERGY_PER_MIN`, `UGV_ENERGY_PER_KM`, `RANGE_*`) become **defaults that each vehicle can override**.
   - **Fixed per vehicle (scenario):** `type`, `capabilities` (cargo, recon.eo_ir, recon.radar, relay, search),
@@ -73,7 +73,7 @@ Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `ap
   - Load affects the robot: a heavy payload lowers speed and raises energy use (simple linear factor, documented).
   - *Done when:* the scenario sets these per vehicle, the planner reads them (no per-type constants left in planning code),
     the storyline plays unchanged with defaults, and SPEC.md has a table of every field with unit and meaning.
-- [ ] **0b. Environment model** (P1, right after task 0; also feeds the Injector Engine). Ground truth lives in the
+- [x] **0b. Environment model** (P1, right after task 0; also feeds the Injector Engine). Ground truth lives in the
       simulation; the operator and planner see **forecasts and reports** (observed state, as for vehicles), so a sudden
       change is a real surprise to plan around.
   - **Road roughness (UGVs):** per road segment, from OpenStreetMap `surface`, `tracktype`, `smoothness` tags (keep them
@@ -90,7 +90,7 @@ Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `ap
     Cemre builds the Injector Engine controls for them (her task 7).
   - *Done when:* each condition changes speed/energy/feasibility in tests, the planner explains it, and the storyline plays
     unchanged with calm default weather.
-- [ ] **1. Planner correctness** (P1, first: every later measurement depends on it). In `planner.ts` (`deliveryOptions`, energy checks):
+- [x] **1. Planner correctness** (P1, first: every later measurement depends on it). In `planner.ts` (`deliveryOptions`, energy checks):
   - Vehicle capacity: use `capacityKg` and `cargoKinds` from the profile; an option is infeasible if the load exceeds
     capacity or the cargo kind isn't allowed.
   - "Already carrying it" (`hasCargo`) must check quantity, not only cargo kind.
@@ -100,23 +100,26 @@ Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `ap
   - `fleetSig()`: use only observed data (`v.report`), and include position and energy buckets.
   - *Done when:* new tests cover each case, plus a **cost sanity test** that recomputes each chosen plan's cost from
     scratch and fails on any mismatch; the storyline still plays.
-- [ ] **2. Ranked objective and evaluation scenarios** (P1, Vincenzo's evaluation depends on it).
+- [x] **2. Ranked objective and evaluation scenarios** (P1, Vincenzo's evaluation depends on it).
   - Compare plans in this order (configurable per scenario): hard constraints → primary objectives met before deadline →
     value of other completed tasks → delays, energy, plan changes.
   - Add `data/scenarios/eval/` with repeatable event sequences (separate tuning and evaluation sets) and a function
     in the test harness that runs a scenario to the end and returns metrics (objectives done, deadlines met, energy, reassignments, compute time).
   - *Done when:* Vincenzo can call that function with different strategies; document it at the top of `harness.ts`.
-- [ ] **3. Scale** (P1, challenge deliverable: "show how the workflow changes as the fleet grows").
+  - **Note for Vincenzo (first results):** on these 6 scenarios optimal, greedy and priority-rule give almost the same
+    outcome (6 rovers, few simultaneous problems: little competition for vehicles). To show what optimisation buys,
+    the stress scenario needs scarcity: fewer free vehicles than urgent tasks, vehicles in different places, tight deadlines.
+- [x] **3. Scale** (P1, challenge deliverable: "show how the workflow changes as the fleet grows").
   - Scenarios with 50 and 200 vehicles built from the real one, selectable at reset (and from the Injector Engine).
   - Faster re-planning: cache road routes, skip far-away vehicles. Today 1.2 s worst case at 200 vehicles; *target* under 300 ms.
   - Browser: redraw a map symbol only when that vehicle changes (today every symbol redraws 10× per second).
   - *Done when:* 200 vehicles run smoothly (≥30 fps) on the demo laptop and the storyline works at 200.
-- [ ] **4. Plan alternatives** (P2).
+- [x] **4. Plan alternatives** (P2).
   - "What if I choose this alternative?": re-plan with it enforced, show whole-plan consequences instead of single-option cost.
   - Decide-by times on waiting decisions ("decide by 03:14 or ROVER-3 runs flat").
   - Robots that become free soon are candidates, not only idle ones.
   - "Search" task type (UAV area search with coverage); the challenge lists it and we don't have it.
-- [ ] **5. ALGORITHMS.md:** state honestly that today's planner is iteration 1 ("who does what now", optimal for that
+- [x] **5. ALGORITHMS.md:** state honestly that today's planner is iteration 1 ("who does what now", optimal for that
       decision under our cost model) and planning over time is iteration 2. Cemre reviews the wording.
 
 ---

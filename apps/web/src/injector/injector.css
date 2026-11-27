@@ -100,3 +100,5 @@
 .ij-log b { color: var(--red); margin-right: 6px; }
 .ij-log i { font-style: normal; color: var(--accent); margin-right: 4px; }
 .ij-log.op i { color: var(--ok); }
+
+.ij-scenario { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; font-size: 11px; max-width: 220px; }

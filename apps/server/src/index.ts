@@ -1,10 +1,11 @@
 ﻿// Simulation and monitoring stay responsive while planning runs in a worker.
 import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
 import type { WebSocket } from "ws";
-import type { ClientMessage, MonitorState, PlanState, ServerMessage, ServerPayload } from "@shepherd/shared";
+import { ScenarioSchema, type ClientMessage, type MonitorState, type PlanState, type ServerMessage, type ServerPayload } from "@shepherd/shared";
 import { Simulation } from "./sim";
 import { buildGraphics } from "./graphics";
 import { createWorld, dataDir } from "./world";
@@ -15,7 +16,16 @@ import { Monitor } from "./monitor";
 import { ClientSchema } from "./client-schema";
 
 const PORT = Number(process.env.PORT ?? 8787);
-const { scenario, roads, dem, waterways, sim: initialSim } = createWorld();
+const world = createWorld();
+const { roads, dem, waterways, sim: initialSim } = world;
+let scenario = world.scenario;
+/** Scenarios that can be loaded at reset (data/scenarios/*.json; the eval/ folder is for tests). */
+function listScenarios() {
+  return readdirSync(`${dataDir}scenarios`).filter((f) => f.endsWith(".json")).map((f) => {
+    const s = JSON.parse(readFileSync(`${dataDir}scenarios/${f}`, "utf8"));
+    return { id: f.replace(/\.json$/, ""), name: s.name as string, vehicles: (s.vehicles as unknown[]).length };
+  });
+}
 let sim = initialSim;
 let host = new PlannerHost();
 let monitor = new Monitor();
@@ -36,7 +46,7 @@ const clients = new Set<WebSocket>();
 const instructors = new Set<WebSocket>();
 function sendTruth() {
   if (!instructors.size) return;
-  const data = JSON.stringify(envelope({ type: "truth", t: sim.t, vehicles: sim.truth(), script: sim.scriptState() }));
+  const data = JSON.stringify(envelope({ type: "truth", t: sim.t, vehicles: sim.truth(), script: sim.scriptState(), environment: sim.environment }));
   for (const ws of instructors) if (ws.readyState === ws.OPEN) ws.send(data);
 }
 function envelope(payload: ServerPayload): ServerMessage { return { ...payload, session, seq: ++seq }; }
@@ -47,7 +57,7 @@ function broadcast(payload: ServerPayload) {
 }
 function currentPlan(): PlanState {
   const frame = sim.observedFrame();
-  return { ...plan, tasks: frame.tasks, zones: frame.zones, nextScriptT: sim.nextScriptT() };
+  return { ...plan, tasks: frame.tasks, zones: frame.zones, environment: frame.environment, nextScriptT: sim.nextScriptT() };
 }
 function monitoring(): MonitorState { return { anomalies: monitor.state(), planner: plannerStatus }; }
 function initMessage(): ServerPayload {
@@ -112,6 +122,7 @@ function afterStep() {
 const app = Fastify({ logger: { level: "warn" } });
 await app.register(cors, { origin: true });
 await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
+app.get("/api/scenarios", async () => ({ current: scenario.id, scenarios: listScenarios() }));
 app.get("/api/health", async () => ({ ok: true, session, t: sim.t, vehicles: sim.snapshot().length, planner: plannerStatus }));
 app.register(async (f) => {
   f.get("/ws", { websocket: true }, (socket, req) => {
@@ -130,6 +141,10 @@ app.register(async (f) => {
         if (msg.type === "reset") {
           const speed = sim.speed;
           host.close(); host = new PlannerHost();
+          if (msg.scenario && msg.scenario !== scenario.id) {
+            if (!listScenarios().some((x) => x.id === msg.scenario)) { send(socket, { type: "error", message: `Unknown scenario ${msg.scenario}` }); return; }
+            scenario = ScenarioSchema.parse(JSON.parse(readFileSync(`${dataDir}scenarios/${msg.scenario}.json`, "utf8")));
+          }
           sim = new Simulation(scenario, roads, dem, waterways); sim.speed = speed;
           monitor = new Monitor(); session = randomUUID(); seq = 0; mutation++;
           busy = false; seeking = false; receipt = undefined; decisions = []; triggers = new Set(["reset"]);

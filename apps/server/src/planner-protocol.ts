@@ -7,6 +7,8 @@ export type Intent =
   | { kind: "assign"; vehicle: string; task: string; factors: number[] }
   | { kind: "relay"; vehicle: string; at: LonLat; radius: number; label: string }
   | { kind: "recon"; vehicle: string; path: LonLat[]; label: string }
-  | { kind: "recovery"; vehicle: string };
+  | { kind: "recovery"; vehicle: string }
+  | { kind: "search"; vehicle: string; task: string }
+  | { kind: "queue"; vehicle: string; task: string; factors: number[] };
 export interface PlannerRequest { id: number; frame: ObservedFrame; triggers: string[]; decision?: DecisionMessage; receipt?: { ok: boolean; detail?: string }; checkpoint?: unknown }
 export interface PlannerReply { id: number; plan: PlanState; events: SimEvent[]; intents: Intent[]; checkpoint: unknown }

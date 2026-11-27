@@ -1,14 +1,16 @@
 // Road graph loading and time-optimal A* routing for UGVs.
 import { readFileSync } from "node:fs";
 import {
-  UGV_SPEED_KMH, haversineM, type LonLat, type RoadClass, type RoadGraph,
+  ROUGH_SPEED, UGV_SPEED_KMH, haversineM, type LonLat, type RoadClass, type RoadGraph, type Roughness,
 } from "@shepherd/shared";
 
 export interface Route {
   /** full geometry along the roads */
   path: LonLat[];
-  /** speed for each segment path[i] → path[i+1], km/h */
+  /** speed for each segment path[i] → path[i+1], km/h (road class × surface roughness, 20 km/h reference vehicle) */
   segSpeed: number[];
+  /** road edge of each segment path[i] → path[i+1]; -1 for the off-road legs at both ends */
+  segEdge: number[];
   lengthM: number;
   etaS: number;
 }
@@ -27,7 +29,19 @@ export class Roads {
       this.adj[b].push({ to: a, edge: i, reverse: true });
     });
     this.main = this.largestComponent();
+    // spatial grid over the connected nodes (~1.1 km cells) so nearestNode doesn't scan every junction
+    this.g.nodes.forEach((n, i) => {
+      if (!this.main[i]) return;
+      const k = this.cellKey(n);
+      let c = this.grid.get(k);
+      if (!c) this.grid.set(k, (c = []));
+      c.push(i);
+    });
   }
+
+  private grid = new Map<string, number[]>();
+  private static readonly CELL = 0.01; // degrees
+  private cellKey(p: LonLat) { return `${Math.floor(p[0] / Roads.CELL)},${Math.floor(p[1] / Roads.CELL)}`; }
 
   /** Nodes of the largest connected road network; snapping is limited to these. */
   private main: Uint8Array;
@@ -52,21 +66,35 @@ export class Roads {
     return Uint8Array.from(comp, (c) => (c === best ? 1 : 0));
   }
 
+  /** Reference speed on an edge: road class limit × surface roughness. */
   private speed(edge: number): number {
     const cls = this.g.classes[this.g.edges[edge][3]] as RoadClass;
-    return UGV_SPEED_KMH[cls] ?? 10;
+    return (UGV_SPEED_KMH[cls] ?? 10) * ROUGH_SPEED[this.roughness(edge)];
+  }
+
+  /** Surface roughness grade of an edge (0 smooth … 3 very rough). */
+  roughness(edge: number): Roughness {
+    return (this.g.edges[edge][4] ?? 0) as Roughness;
   }
 
   /** Nearest graph node that has at least one road attached. */
   nearestNode(p: LonLat): number {
     let best = -1, bestD = Infinity;
     const cosLat = Math.cos((p[1] * Math.PI) / 180);
-    this.g.nodes.forEach((n, i) => {
-      if (!this.main[i]) return;
-      const dx = (n[0] - p[0]) * cosLat, dy = n[1] - p[1];
-      const d = dx * dx + dy * dy;
-      if (d < bestD) { bestD = d; best = i; }
-    });
+    const cx = Math.floor(p[0] / Roads.CELL), cy = Math.floor(p[1] / Roads.CELL);
+    // search rings of cells outward until a node is found and the next ring can't be closer
+    for (let r = 0; r < 60; r++) {
+      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        for (const i of this.grid.get(`${cx + dx},${cy + dy}`) ?? []) {
+          const n = this.g.nodes[i];
+          const ex = (n[0] - p[0]) * cosLat, ey = n[1] - p[1];
+          const d = ex * ex + ey * ey;
+          if (d < bestD) { bestD = d; best = i; }
+        }
+      }
+      if (best >= 0 && Math.sqrt(bestD) < r * Roads.CELL * cosLat) break;
+    }
     return best;
   }
 
@@ -120,23 +148,25 @@ export class Roads {
     steps.reverse();
     const path: LonLat[] = [from, this.g.nodes[s]];
     const segSpeed: number[] = [12]; // off-road leg from the start point to the road
+    const segEdge: number[] = [-1];
     for (const st of steps) {
       const [a, b] = this.g.edges[st.edge];
       const shape = this.g.shapes[st.edge];
       const pts = st.reverse ? [...shape].reverse() : shape;
       const end = st.reverse ? this.g.nodes[a] : this.g.nodes[b];
       const v = this.speed(st.edge);
-      for (const p of [...pts, end]) { path.push(p); segSpeed.push(v); }
+      for (const p of [...pts, end]) { path.push(p); segSpeed.push(v); segEdge.push(st.edge); }
     }
     path.push(to);
     segSpeed.push(12);
+    segEdge.push(-1);
     let lengthM = 0, etaS = 0;
     for (let i = 1; i < path.length; i++) {
       const d = haversineM(path[i - 1], path[i]);
       lengthM += d;
       etaS += d / (segSpeed[i - 1] / 3.6);
     }
-    return { path, segSpeed, lengthM, etaS, edges: steps.map((s) => s.edge) };
+    return { path, segSpeed, segEdge, lengthM, etaS, edges: steps.map((s) => s.edge) };
   }
 }
 

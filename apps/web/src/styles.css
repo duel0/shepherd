@@ -392,6 +392,7 @@ html.redlight body { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6
 .ch-kind { font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 1px 5px; border-radius: 2px; }
 .k-rtb { background: #c12d3033; color: #ff7b7b; }
 .k-recovery { background: #e0802a33; color: #ffb066; }
+.k-search { background: #9085e933; color: #c3bcff; }
 .k-assign { background: var(--accent-surface); color: var(--accent); }
 .k-relay { background: #3284d033; color: #7fb6ff; }
 .k-recon { background: #50d47722; color: var(--ok); }
@@ -634,3 +635,8 @@ body.resizing .map-wrap { pointer-events: none; } /* the map must not steal the 
 .auth-confirm p { margin: 0 0 7px; font-size: 12px; line-height: 1.4; }
 .auth-confirm b { color: var(--accent); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.5px; }
 .auth-confirm .btn { margin-right: 6px; }
+
+.decide-by { margin: 4px 0 2px 26px; font-size: 10.5px; letter-spacing: 0.6px; color: var(--accent); }
+.decide-by span { color: var(--muted); letter-spacing: 0; font-family: var(--font-ui); }
+.decide-by.urgent { color: #ff8c8c; animation: pulse-badge 1.6s ease-in-out infinite; }
+.cmp-whatif { grid-column: 1 / -1; font-size: 10.5px; color: var(--muted); padding: 0 0 3px 2px; line-height: 1.35; }

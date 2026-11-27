@@ -15,7 +15,7 @@ import type { Change, Constraint, LonLat as LL, Zone } from "@shepherd/shared";
 
 const dashExt = new PathStyleExtension({ dash: true });
 const GHOST: Record<Change["kind"], [number, number, number]> = {
-  assign: [223, 184, 68], rtb: [255, 110, 110], recon: [80, 212, 119], relay: [96, 176, 255], recovery: [255, 176, 102],
+  assign: [223, 184, 68], rtb: [255, 110, 110], recon: [80, 212, 119], relay: [96, 176, 255], recovery: [255, 176, 102], search: [190, 140, 255],
 };
 
 /** Cumulative distances along a path (cached per path array). */

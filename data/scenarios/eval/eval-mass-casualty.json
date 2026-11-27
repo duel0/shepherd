@@ -1,0 +1,8 @@
+{ "name": "Mass casualty on a cut road", "set": "evaluation", "description": "Storyline plus three P1 medical requests, with the road to 2nd Platoon cut.",
+  "base": "lt-brigade45-0310", "keepScript": true, "until": "05:00",
+  "events": [
+    { "at": "03:15", "injection": { "kind": "road-condition", "center": [25.1147, 54.39441], "radiusM": 250, "condition": "blocked", "name": "road to 2nd Platoon cut" } },
+    { "at": "03:20", "injection": { "kind": "request", "to": "COY1", "priority": 1, "cargo": { "kind": "medical", "kg": 100 }, "label": "medical" } },
+    { "at": "03:20", "injection": { "kind": "request", "to": "COY3", "priority": 1, "cargo": { "kind": "medical", "kg": 100 }, "label": "medical" } },
+    { "at": "03:22", "injection": { "kind": "request", "to": "PLT2-1", "priority": 1, "cargo": { "kind": "medical", "kg": 100 }, "label": "medical" } }
+  ] }

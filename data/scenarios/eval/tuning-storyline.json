@@ -1,0 +1,2 @@
+{ "name": "Storyline", "set": "tuning", "description": "The challenge's 03:10 storyline, no extra events.",
+  "base": "lt-brigade45-0310", "keepScript": true, "until": "05:00", "events": [] }
