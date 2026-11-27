@@ -136,7 +136,8 @@ test("live 03:10 storyline: unique client events, worker approvals and on-time o
 
   let after = await seek(1200); // 03:10 battery fault
   let plan = await live.waitPlan((p) => changes(p).some((c) => c.kind === "rtb" && c.vehicle === "ROVER-3" && c.status === "pending"), after);
-  assert.ok(changes(plan).some((c) => c.kind === "assign" && c.vehicle === "ROVER-5"));
+  // capacity, cargo origin and real return routes: ROVER-6 takes the ammo, ROVER-5 stays free for the medical
+  assert.ok(changes(plan).some((c) => c.kind === "assign" && c.vehicle === "ROVER-6"));
   await approve(plan);
 
   after = await seek(1401); // 03:13 jamming, plus lost-contact debounce
@@ -149,7 +150,7 @@ test("live 03:10 storyline: unique client events, worker approvals and on-time o
   const medical = plan.tasks.find((task) => task.priority === 1)!;
   const proposal = plan.proposals.find((p) => p.changes.some((c) => c.task === medical.id && c.status === "pending"))!;
   const change = proposal.changes.find((c) => c.task === medical.id && c.kind === "assign")!;
-  assert.equal(change.vehicle, "ROVER-6");
+  assert.equal(change.vehicle, "ROVER-5");
   await approve(plan);
   const events = useStore.getState().events;
   for (const code of ["battery-fault", "jamming", "new-task"] as const) {

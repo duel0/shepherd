@@ -545,7 +545,8 @@ export class Planner {
     // branch and bound proves the optimum and shows its search; past the node budget (large fleets with many
     // near-identical vehicles) the Hungarian algorithm gives the same exact optimum in polynomial time
     // optional time-limited search (Vincenzo): feasible plan first, improved until the budget, labelled honestly
-    const bbRun = this.searchBudget ? { ...anytimeAssignment(options, unserved, this.searchBudget), aborted: false } : branchAndBound(options, unserved, NODE_BUDGET);
+    const anytime = this.searchBudget ? anytimeAssignment(options, unserved, this.searchBudget) : null;
+    const bbRun = anytime ? { ...anytime, aborted: false } : branchAndBound(options, unserved, NODE_BUDGET);
     const bb = bbRun.aborted ? { ...bbRun, ...hungarianChoice(options, unserved), hungarian: true } : { ...bbRun, hungarian: false };
     const greedyPick = greedyChoice(options, unserved);
     const result = this.strategy === "greedy" ? { ...bb, choice: greedyPick.choice }
@@ -848,14 +849,14 @@ export class Planner {
     this.carry = [];
 
     // baselines are feasible plans, not optimal ones; the exact methods (branch and bound, Hungarian) prove optimality
-    const quality: NonNullable<SearchStats["quality"]> = this.strategy !== "optimal" ? "feasible" : "quality" in bb ? bb.quality : "proven-optimal";
+    const quality: NonNullable<SearchStats["quality"]> = this.strategy !== "optimal" ? "feasible" : anytime?.quality ?? "proven-optimal";
     const qualityLabel = { feasible: "Feasible assignment", "best-within-budget": "Best assignment found within search budget", "proven-optimal": "Proven optimal assignment under the cost model" }[quality];
     const search: SearchStats = {
       method: this.strategy === "optimal"
         ? this.searchBudget ? `${qualityLabel}, ranked: ${obj.order.join(" → ")} · A* road routing` : `${bb.hungarian ? "Hungarian algorithm (exact assignment; branch and bound stopped at its node budget)" : "Branch and bound over all vehicle assignments"}, ranked: ${obj.order.join(" → ")} · A* road routing`
         : this.strategy === "greedy" ? "Greedy baseline: most valuable need first, best free vehicle" : "Priority rule baseline: highest priority first, soonest vehicle",
       quality,
-      ...("firstFeasibleMs" in bb ? { firstFeasibleMs: bb.firstFeasibleMs, searchMs: bb.searchMs } : {}),
+      ...(anytime ? { firstFeasibleMs: anytime.firstFeasibleMs, searchMs: anytime.searchMs } : {}),
       needs: needs.length, plansEvaluated: result.plans, nodes: result.nodes,
       possiblePlans: options.reduce((n, o) => n * (o.filter((x) => x.feasible).length + 1), 1),
       cost: Math.round(chosenOutcome.cost), greedyCost: Math.round(greedyOutcome.cost),

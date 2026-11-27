@@ -31,7 +31,7 @@ test("relay receipts distinguish transit, verified restoration and later contact
     const waiting = find(await host.request({ frame: unverified, triggers: [] }));
     assert.equal(waiting.execution?.state, "confirmed");
     assert.match(waiting.progress!.text, /waiting to verify/);
-    sim.seek(at("03:17"));
+    sim.seek(at("03:18")); // HAWK-2 reaches the relay point ~03:17:16 (headwind in the default weather)
     const verified = find(await host.request({ frame: sim.observedFrame(), triggers: [] }));
     assert.equal(verified.execution?.state, "completed");
     assert.match(verified.progress!.text, /supported contacts verified/);

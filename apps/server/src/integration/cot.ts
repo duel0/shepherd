@@ -23,6 +23,15 @@ function event(uid: string, type: string, pos: LonLat, observedAt: number, ttlMs
     + `<point lat="${pos[1]}" lon="${pos[0]}" hae="9999999" ce="9999999" le="9999999"/><detail>${detail}</detail></event>`;
 }
 
+/** Route checkpoints per CoT route. Road routes have hundreds of vertices; ~120 bytes per checkpoint × 50 keeps one
+ * route under 9 KB, because macOS caps UDP datagrams at 9,216 bytes by default (larger sends fail with EMSGSIZE). */
+const MAX_ROUTE_POINTS = 50;
+/** Evenly spaced subset of a path, always keeping the first and last point. */
+export function thin(path: LonLat[], max: number): LonLat[] {
+  if (path.length <= max) return path;
+  return Array.from({ length: max }, (_, i) => path[Math.round((i * (path.length - 1)) / (max - 1))]);
+}
+
 /** Read-only projection. It has no simulation reference or command interface. */
 export class CotFeed {
   private session = "";
@@ -59,7 +68,8 @@ export class CotFeed {
       const uid = `${prefix}-route-${c.vehicle}`;
       const vehicleType = snapshot.vehicles.find((v) => v.id === c.vehicle)?.type;
       const method = vehicleType?.startsWith("uav") ? "Flying" : vehicleType === "usv.surface" ? "Watercraft" : "Driving";
-      const links = c.path.map((p, i) => `<link point="${p[1]},${p[0]}" type="${i === 0 || i === c.path!.length - 1 ? "b-m-p-w" : "b-m-p-c"}" uid="${xml(`${uid}-${i}`)}" callsign="${i === 0 ? "START" : i === c.path!.length - 1 ? "END" : ""}"/>`).join("");
+      const path = thin(c.path, MAX_ROUTE_POINTS);
+      const links = path.map((p, i) => `<link point="${p[1]},${p[0]}" type="${i === 0 || i === path.length - 1 ? "b-m-p-w" : "b-m-p-c"}" uid="${xml(`${uid}-${i}`)}" callsign="${i === 0 ? "START" : i === path.length - 1 ? "END" : ""}"/>`).join("");
       events.push(event(uid, "b-m-r", c.path[0], now, this.ttlMs,
         `<contact callsign="${xml(`${c.vehicle} approved route`)}"/><remarks>${xml(`SIMULATED · approved and accepted · ${c.title}`)}</remarks>`
         + `<link_attr color="-2115516" stroke="3" method="${method}" direction="Infil" routetype="Primary" order="Ascending Check Points"/>${links}`));
