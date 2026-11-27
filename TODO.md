@@ -158,7 +158,7 @@ Owns: `apps/web/src/FleetPanel.tsx`, `MonitoringPanel.tsx`, new `apps/web/src/Sc
 new `docs/DEMO.md`, `docs/QA.md`.
 Tasks are self-contained frontend and writing work; no planner changes needed.
 
-- [ ] **1. Docs for the demo** (P0).
+- [x] **1. Docs for the demo** (P0).
   - `README.md` "Getting started": `npm run dev` starts the server, SHEPHERD on :5173 and the Injector Engine on :5174;
     explain the two-screen setup; remove the line "This is a local simulation game with synthetic telemetry and virtual vehicles."
   - `docs/DEMO.md`: who clicks what, what to say at 03:10 / 03:13 / 03:17, the route override, a fallback if something
