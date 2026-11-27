@@ -25,6 +25,14 @@ export function executeBatch(sim: Simulation, intents: Intent[]): { ok: boolean;
       if (!v.spec.capabilities.includes("relay") || v.report.faults.includes("radio") || v.report.energy - transitMinutes * v.profile.energyPerMin - sim.bingo(v.report, intent.at) < 20 * v.profile.energyPerMin) return { ok: false, detail: "Relay state changed before dispatch" };
     }
     if (intent.kind === "recon" && (!v.spec.capabilities.includes("recon.eo_ir") || v.report.faults.includes("sensor"))) return { ok: false, detail: "Sensor unavailable before dispatch" };
+    if (intent.kind === "search") {
+      const task = sim.tasks.get(intent.task);
+      if (!task || task.type !== "search" || task.status === "done" || v.report.faults.includes("sensor")) return { ok: false, detail: "Search no longer possible" };
+    }
+    if (intent.kind === "queue") {
+      const task = sim.tasks.get(intent.task);
+      if (!task || task.status === "done" || task.status === "failed" || sim.queuedTask(intent.vehicle)) return { ok: false, detail: "Next job no longer possible" };
+    }
     if (intent.kind === "assign") {
       const task = sim.tasks.get(intent.task);
       if (!task || task.status === "done" || task.status === "failed" || deliveries.has(task.id)) return { ok: false, detail: "Task no longer available" };
@@ -48,6 +56,8 @@ export function executeBatch(sim: Simulation, intents: Intent[]): { ok: boolean;
       case "relay": sim.cmdRelay(intent.vehicle, intent.at, intent.radius, intent.label); break;
       case "recon": sim.cmdRecon(intent.vehicle, intent.path, intent.label); break;
       case "recovery": sim.cmdRecovery(intent.vehicle); break;
+      case "search": sim.cmdSearch(intent.vehicle, intent.task); break;
+      case "queue": sim.cmdQueueDeliver(intent.vehicle, intent.task, (e) => intent.factors[e]); break;
     }
   }
   return { ok: true };

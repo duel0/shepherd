@@ -257,6 +257,8 @@ export interface Phase { label: string; startS: number; endS: number; kind: "dri
 
 export interface Alternative {
   vehicle: string; value: string; note: string; feasible: boolean;
+  /** consequences for the WHOLE plan if this alternative were chosen (re-planned with it enforced) */
+  whatIf?: string;
   /** its route, so the map can preview it */
   path?: LonLat[];
   etaS?: number;
@@ -344,6 +346,10 @@ export interface Issue {
   needsYou?: string[];
   /** set when SHEPHERD approved it on its own, at this authority level */
   autoBy?: Authority;
+  /** latest sim time to decide before the proposed solution stops working (e.g. the rover can no longer get home) */
+  decideBy?: number;
+  /** what happens if nobody decides by then, in a few words */
+  decideByWhy?: string;
 }
 
 /** How the plan was found. */

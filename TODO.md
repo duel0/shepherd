@@ -114,7 +114,7 @@ Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `ap
   - Faster re-planning: cache road routes, skip far-away vehicles. Today 1.2 s worst case at 200 vehicles; *target* under 300 ms.
   - Browser: redraw a map symbol only when that vehicle changes (today every symbol redraws 10× per second).
   - *Done when:* 200 vehicles run smoothly (≥30 fps) on the demo laptop and the storyline works at 200.
-- [ ] **4. Plan alternatives** (P2).
+- [x] **4. Plan alternatives** (P2).
   - "What if I choose this alternative?": re-plan with it enforced, show whole-plan consequences instead of single-option cost.
   - Decide-by times on waiting decisions ("decide by 03:14 or ROVER-3 runs flat").
   - Robots that become free soon are candidates, not only idle ones.

@@ -251,6 +251,24 @@ export class Planner {
       .map((v) => `${v.spec.id}@${Math.round(v.report.pos[0] * 60)},${Math.round(v.report.pos[1] * 100)}:${Math.round(v.report.energy * 10)}${v.report.status === "landed" && v.report.energy < 0.9 ? "~" : ""}`).join(",");
   }
 
+  /**
+   * Latest time to approve sending a rover home before it can no longer make it: the energy margin shrinks
+   * about twice as fast as it drives on (it uses energy and gets further away).
+   */
+  private decideByHome(pf: VehicleProfile, r: VehicleState, kg: number, arriveHome: number): number | undefined {
+    const ms = Math.max(r.spd, 5) / 3.6; // a briefly stopped rover will drive on
+    if (arriveHome <= HOME_MARGIN) return this.sim.t;
+    const perS = 2 * energyForMetres(pf, ms, kg);
+    return this.sim.t + Math.max(0, arriveHome - HOME_MARGIN) / perS;
+  }
+
+  /** For a task with a deadline: the latest approval that still meets it with the proposed vehicle. */
+  private decideByDeadline(t: Task, o: Option | null | undefined): { decideBy?: number; decideByWhy?: string } {
+    if (t.deadline === undefined || !o?.etaS) return {};
+    const latest = t.deadline - o.etaS;
+    return latest > this.sim.t ? { decideBy: latest, decideByWhy: `after that ${o.vehicle} can't make the ${this.local(t.deadline)} deadline` } : {};
+  }
+
   /** Real road route from a site back to a vehicle's home base, with known conditions; null if none. */
   private backRoute(from: LonLat, pf: VehicleProfile) {
     const home = this.sim.sites.get(pf.homeBase)?.pos ?? this.sim.fsp;
@@ -331,7 +349,7 @@ export class Planner {
     const drafts: (Draft & { key: string; run: () => void; check: () => string | null; alts: Map<string, () => void>; edges?: number[]; covers?: string[] })[] = [];
     const issues: (Omit<Issue, "id" | "changeIds" | "story"> & { draftIdx: number[]; story?: DraftStory })[] = [];
     const needs: Need[] = [];
-    const energyIssues: { vehicle: VehicleState; task?: Task; draftIdx: number; need: number; homeM: number; arriveHome: number; remM: number; backM: number; required: number; canGoHome: boolean }[] = [];
+    const energyIssues: { vehicle: VehicleState; task?: Task; draftIdx: number; need: number; homeM: number; arriveHome: number; remM: number; backM: number; required: number; canGoHome: boolean; decideBy?: number }[] = [];
 
     // ---- 1a. UGVs whose battery can't finish the job: home if they can make it, otherwise recovery
     for (const v of this.sim.vehicles) {
@@ -411,7 +429,7 @@ export class Planner {
       }
       busy.add(r.id);
       if (delivering) needs.push({ kind: "deliver", key: `task:${delivering.id}`, task: delivering, freedFrom: r.id });
-      energyIssues.push({ vehicle: r, task: delivering, draftIdx: drafts.length - 1, need: delivering ? needs.length - 1 : -1, homeM, arriveHome, remM, backM, required, canGoHome });
+      energyIssues.push({ vehicle: r, task: delivering, draftIdx: drafts.length - 1, need: delivering ? needs.length - 1 : -1, homeM, arriveHome, remM, backM, required, canGoHome, decideBy: canGoHome ? this.decideByHome(pf, r, kg, arriveHome) : undefined });
     }
 
     // ---- 1d. vehicles that are off (out of power, forced landing): only an external crew can help
@@ -536,6 +554,35 @@ export class Planner {
     }, { deadlines: 0, value: 0, cost: 0 });
     const chosenOutcome = outcome(result.choice), greedyOutcome = outcome(greedyPick.choice);
 
+    // ---- what if the operator picked another vehicle? Re-plan with it enforced and compare WHOLE outcomes
+    const whatIf = new Map<Option, string>();
+    const short = (n: Need) => n.kind === "relay" ? "the relay" : n.kind === "search" ? "the search" : `the ${n.task.cargo?.kind ?? "delivery"}`;
+    if (this.strategy === "optimal" && needs.length <= 6 && options.flat().filter((o) => o.feasible).length <= 80) {
+      needs.forEach((n, i) => {
+        const pickedI = result.choice[i] >= 0 ? options[i][result.choice[i]] : null;
+        const alts = options[i].filter((o) => o.feasible && o !== pickedI).sort((a, b) => (lexLess(a.vec ?? [a.cost], b.vec ?? [b.cost]) ? -1 : 1)).slice(0, 3);
+        for (const alt of alts) {
+          const forced = options.map((os, k) => (k === i ? os.map((o) => (o === alt ? o : { ...o, feasible: false })) : os));
+          let rr: { choice: number[] } = branchAndBound(forced, unserved, NODE_BUDGET);
+          if ((rr as { aborted?: boolean }).aborted) rr = hungarianChoice(forced, unserved);
+          const out2 = outcome(rr.choice);
+          const bits: string[] = [];
+          const dd = out2.deadlines - chosenOutcome.deadlines, dv = out2.value - chosenOutcome.value, dc = out2.cost - chosenOutcome.cost;
+          if (dd) bits.push(dd > 0 ? `${dd} more urgent deadline${dd > 1 ? "s" : ""} missed` : `${-dd} fewer urgent deadlines missed`);
+          if (Math.abs(dv) > 1e-6) bits.push(dv > 0 ? `drops work worth ${Math.round(dv)}` : `saves work worth ${Math.round(-dv)}`);
+          needs.forEach((m, k) => {
+            const a = result.choice[k] >= 0 ? options[k][result.choice[k]] : null, b = rr.choice[k] >= 0 ? options[k][rr.choice[k]] : null;
+            if (a && !b) bits.push(`${short(m)} left without a vehicle`);
+            else if (!a && b) bits.push(`${short(m)} gets a vehicle`);
+            else if (a && b && a.etaS !== undefined && b.etaS !== undefined && Math.abs(b.etaS - a.etaS) >= 60) bits.push(`${short(m)} ${mins(Math.abs(b.etaS - a.etaS))} ${b.etaS > a.etaS ? "later" : "earlier"}`);
+          });
+          if (!bits.length && Math.abs(dc) < 1) { whatIf.set(alt, "same outcome: equally good"); continue; }
+          bits.push(`plan cost ${dc >= 0 ? "+" : ""}${Math.round(dc)}`);
+          whatIf.set(alt, bits.join("; "));
+        }
+      });
+    }
+
     // ---- 4. turn the chosen options into steps and plain-language issues
     const chosen = result.choice.map((j, i) => (j >= 0 ? options[i][j] : null));
     const needLabel = (n: Need) => n.kind === "relay" ? `the relay for ${list(n.covers)}` : n.kind === "search" ? `the search: ${n.task.label.toLowerCase()}` : `the ${n.task.cargo?.kind ?? "delivery"} to ${this.sim.siteName(n.task.to!)}`;
@@ -556,7 +603,7 @@ export class Planner {
         handoff: need.kind === "deliver" && need.freedFrom && need.task.cargo
           ? { from: need.freedFrom, to: o.vehicle, what: `${need.task.cargo.kg} kg ${need.task.cargo.kind}` } : undefined,
         alternatives: [
-          ...options[i].filter((x) => x !== o && !x.hidden).map((x) => toAlt(x, o)),
+          ...options[i].filter((x) => x !== o && !x.hidden).map((x) => toAlt(x, o, whatIf.get(x))),
           ...(options[i].some((x) => x.hidden) ? [{ vehicle: `+${options[i].filter((x) => x.hidden).length} more`, value: "—", note: `farther away than the ${CANDIDATES} nearest candidates`, feasible: false }] : []),
         ],
         key: need.key, run: o.run, check: o.check ?? (() => this.stillAble(o.vehicle)), edges: o.edges,
@@ -613,7 +660,8 @@ export class Planner {
         focus: [e.vehicle.pos, this.sim.fsp, ...(e.task?.to ? [this.sim.site(e.task.to)] : []), ...(take ? [this.posOf(take.vehicle)!].filter(Boolean) : [])],
       };
       issues.push({
-        kind: "energy", key: `energy:${e.vehicle.id}`, draftIdx: idx, story, needsYou: take ? tradeoffs(take, e.task) : [],
+        kind: "energy", key: `energy:${e.vehicle.id}`, draftIdx: idx, story,
+        decideBy: e.decideBy, decideByWhy: e.decideBy !== undefined ? `after that ${e.vehicle.id} can no longer get home` : undefined, needsYou: take ? tradeoffs(take, e.task) : [],
         problem: e.task
           ? `${e.vehicle.id} can't finish delivering ${cargo?.kg} kg of ${cargo?.kind} to ${this.sim.siteName(e.task.to!)}.`
           : `${e.vehicle.id} is low on battery away from the FSP.`,
@@ -684,8 +732,9 @@ export class Planner {
         const late = t.deadline !== undefined && o?.etaS !== undefined ? this.sim.t + o.etaS - t.deadline : undefined;
         issues.push({
           kind: "task", key: n.key, draftIdx: idx !== null ? [idx] : [], needsYou: tradeoffs(o, t),
+          ...this.decideByDeadline(t, o),
           story: {
-            headline: `${t.priority === 1 ? "Urgent search" : "Search request"}: ${t.label.replace(/^Search /, "").replace(/^a /, "")}`,
+            headline: `${t.priority === 1 ? "Urgent search" : "Search"}: ${t.label.replace(/^Search (for )?(a |an |the )?/i, "")}`,
             what: `${t.requester ? `${t.requester} asks` : "A unit asks"} for an aircraft to sweep a ${km(t.area!.radiusM * 2)}-wide area${t.deadline !== undefined ? ` by ${this.local(t.deadline)}` : ""}.`,
             steps: o && idx !== null ? [{ vehicle: o.vehicle, text: o.plain ?? "searches the area", d: idx }] : [],
             result: o ? `Area searched ${this.when(o.etaS ?? 0)}` + (late === undefined ? "." : late > 0 ? `: ${mins(late)} after the deadline.` : `: ${mins(-late)} before the deadline.`)
@@ -727,6 +776,7 @@ export class Planner {
         const due = t.deadline !== undefined ? `, needed by ${this.clock(t.deadline)}` : "";
         issues.push({
           kind: "task", key: n.key, draftIdx: steps, needsYou: tradeoffs(o, t, n.overridden),
+          ...this.decideByDeadline(t, o),
           story: ((): DraftStory => {
             const to = plainSite(this.sim.siteName(t.to!));
             const late = t.deadline !== undefined && o?.etaS !== undefined ? this.sim.t + o.etaS - t.deadline : undefined;
@@ -885,7 +935,12 @@ export class Planner {
       if (r.faults.includes("motor")) { out.push(no("drive failure")); continue; }
       if (["stranded", "lost-link", "rtb"].includes(r.status)) { out.push(no(r.status)); continue; }
       const preempt = own && own.id !== task.id && own.status === "assigned" ? own : undefined;
-      if (preempt && preempt.priority - p < 2) { out.push(no(`busy with ${preempt.label} (P${preempt.priority})`)); continue; }
+      if (preempt && preempt.priority - p < 2) {
+        // too important to interrupt; maybe it can take this one right AFTER (planning a little ahead)
+        const after = this.afterCurrent(v, task, preempt);
+        out.push(after ?? no(`busy with ${preempt.label} (P${preempt.priority})`));
+        continue;
+      }
       const pfv = this.sim.profile(r.id);
       const unfit = cannotCarry(pfv, task.cargo);
       if (unfit) { out.push(no(unfit)); continue; }
@@ -1072,6 +1127,67 @@ export class Planner {
       });
     }
     return out;
+  }
+
+  /**
+   * A rover busy with a delivery takes this task NEXT: it finishes and unloads, drives empty to the loading point,
+   * then delivers. Only offered if it frees up within 45 min and has the battery for both jobs and the way home.
+   */
+  private afterCurrent(v: Simulation["vehicles"][number], task: Task, current: Task): Option | null {
+    const r = v.report, pf = v.profile, p = task.priority;
+    if (v.queued || r.availableAt === undefined || !current.to || r.availableAt - this.sim.t > 45 * 60) return null;
+    if (cannotCarry(pf, task.cargo)) return null;
+    const freeS = r.availableAt - this.sim.t;
+    const from = this.sim.site(current.to), origin = this.sim.origin(task), dest = this.sim.site(task.to!);
+    const a = this.rt(from, origin), b = this.rt(origin, dest), back = this.backRoute(dest, pf);
+    if (!a || !b || !back) return null;
+    const la = this.routeStats(pf, a, 0), lb = this.routeStats(pf, b, task.cargo?.kg ?? 0), lback = this.routeStats(pf, back, 0);
+    const energyAtFree = r.energy - energyForMetres(pf, r.remainingM ?? 0, r.payload?.kg ?? 0);
+    const after = energyAtFree - la.energy - lb.energy - lback.energy;
+    if (after < RESERVE) return null;
+    const etaS = freeS + la.etaS + 60 + lb.etaS + 120;
+    const arrive = this.sim.t + etaS;
+    const lateS = task.deadline !== undefined ? Math.max(0, arrive - task.deadline) : 0;
+    const breakdown = parts([
+      ["Travel time", (etaS / 60) * (TIME_W[p] ?? 1)],
+      ["Lateness", (lateS / 60) * (LATE_W[p] ?? 3)],
+      ["Low battery margin", after < 0.1 ? 30 : 0],
+    ]);
+    const cost = breakdown.reduce((n, x) => n + x.value, 0);
+    const destName = this.sim.siteName(task.to!);
+    const timing = task.deadline !== undefined ? (lateS > 0 ? `${mins(lateS)} late` : `${mins(task.deadline - arrive)} before the deadline`) : `in ${mins(etaS)}`;
+    const plain = `finishes its ${current.cargo?.kind ?? "current"} delivery first (free at ${this.local(r.availableAt)}), then loads the ${cargoWord(task.cargo?.kind)} and takes it to ${plainSite(destName)}`;
+    const path = [...a.path, ...b.path];
+    return {
+      vehicle: r.id, feasible: true, cost, breakdown, etaS, path, edges: [...a.edges, ...b.edges],
+      plain, value: `arrives ${this.clock(arrive)} (after its current job)`,
+      note: `free at ${this.clock(r.availableAt)} · then ${km(a.lengthM + b.lengthM)} · ${pct(after)} battery after`,
+      phrase: `${r.id} finishes ${current.label.toLowerCase()} first, then takes it, arriving ${this.clock(arrive)} (${timing})`,
+      run: () => this.sim.cmdQueueDeliver(r.id, task.id, this.edgeFactor),
+      check: () => (this.sim.queuedTask(r.id) ? "already has a next job" : this.stillAble(r.id)),
+      draft: {
+        kind: "assign", vehicle: r.id, task: task.id,
+        title: `${r.id} delivers ${task.cargo?.kg} kg ${task.cargo?.kind} to ${destName} after its current job`,
+        summary: `${plain}.`,
+        reasons: [
+          { label: "Task", value: `P${p} · ${task.label}`, tone: p === 1 ? "crit" : undefined },
+          { label: "Why this vehicle", value: `free at ${this.clock(r.availableAt)} at ${this.sim.siteName(current.to)}, close to the job`, tone: "ok" },
+          { label: "Arrival", value: `${this.clock(arrive)} (${mins(etaS)}) · ${timing}`, tone: lateS > 0 ? "crit" : "ok" },
+          { label: "Battery after both jobs", value: pct(after), tone: after > 0.15 ? "ok" : "warn" },
+        ],
+        alternatives: [],
+        ifRejected: task.deadline !== undefined ? `Nobody delivers it; ${destName} misses ${this.clock(task.deadline)}.` : "The task stays in the queue.",
+        path, etaS,
+        deadlineS: task.deadline !== undefined ? task.deadline - this.sim.t : undefined,
+        timeline: [
+          { label: `finish ${current.cargo?.kind ?? "job"}`, kind: "wait", startS: 0, endS: freeS },
+          { label: "→ load", kind: "drive", startS: freeS, endS: freeS + la.etaS },
+          { label: "load", kind: "load", startS: freeS + la.etaS, endS: freeS + la.etaS + 60 },
+          { label: `→ ${destName}`, kind: "drive", startS: freeS + la.etaS + 60, endS: etaS - 120 },
+          { label: "unload", kind: "unload", startS: etaS - 120, endS: etaS },
+        ],
+      },
+    };
   }
 
   /** Search: which aircraft can reach the area and sweep it (transit + lawnmower sweep), with battery to get home. */
@@ -1357,6 +1473,7 @@ export class Planner {
     if (v.destroyed) return { state: "failed", text: "Vehicle destroyed" };
     switch (c.kind) {
       case "assign":
+        if (task && task.status !== "done" && v.queued === task.id && r.taskId !== task.id) return { state: "underway", text: `Queued: starts after its current delivery (free ${r.availableAt !== undefined ? `at ${this.local(r.availableAt)}` : "soon"})` };
         if (task?.status === "done") return { state: "done", text: `Delivered at ${this.local(task.doneT ?? this.sim.t)}` };
         if (task && task.assignee !== c.vehicle) return { state: "failed", text: `${c.vehicle} had to drop it${task.note ? ` (${task.note.replace(`${c.vehicle} `, "")})` : ""}; SHEPHERD re-plans` };
         if (v.depleted) return { state: "failed", text: "Ran out of power" };
@@ -1603,7 +1720,8 @@ export function priorityRuleChoice(options: Option[][], priority: number[]) {
 
 const feasibleCount = (os: Option[]) => os.filter((o) => o.feasible).length;
 
-const toAlt = (x: Option, chosen: Option): Alternative => ({
+const toAlt = (x: Option, chosen: Option, whatIf?: string): Alternative => ({
+  ...(whatIf ? { whatIf } : {}),
   vehicle: x.vehicle,
   value: x.value,
   note: x.feasible ? `${x.note} · plan cost +${Math.round(x.cost - chosen.cost)}` : x.note,

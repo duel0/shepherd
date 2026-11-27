@@ -316,3 +316,41 @@ test("scale: with 200 vehicles the storyline still plans, each plan in well unde
   for (const p of w.planner.proposals) assert.ok(p.solveMs < 1500, `${p.label} took ${p.solveMs} ms`);
   for (const c of w.planner.proposals.flatMap((p) => p.changes)) assert.ok(c.alternatives.length <= 30, `${c.title}: ${c.alternatives.length} alternatives listed (should be summarised)`);
 });
+
+test("planning a little ahead: with no free rover, a busy one takes the job right after its current delivery", async () => {
+  const { baseScenario } = await import("./harness");
+  const w = new World({ ...baseScenario(), script: [] }); // no storyline events: just this situation
+  w.until(120);
+  // the two spare rovers at base are out of action: only busy rovers remain
+  w.sim.inject({ kind: "motor", vehicle: "ROVER-5" });
+  w.sim.inject({ kind: "motor", vehicle: "ROVER-6" });
+  w.for(30);
+  w.operator = (p, h) => h.planner.approveAll(p.id);
+  w.sim.inject({ kind: "request", to: "COY1", priority: 3, cargo: { kind: "water", kg: 200 }, label: "water" });
+  w.for(60);
+  const step = w.planner.proposals.flatMap((p) => p.changes).find((c) => c.kind === "assign" && /after its current job/.test(c.title));
+  assert.ok(step, "a busy rover is proposed for after its current job");
+  const rover = w.v(step!.vehicle);
+  const task = [...w.sim.tasks.values()].find((t) => t.cargo?.kind === "water" && t.to === "COY1" && t.createdT > 0)!;
+  assert.equal(rover.queued, task.id, "queued on the rover");
+  assert.notEqual(rover.state.taskId, task.id, "it is still on its current job");
+  w.until(4 * 3600);
+  assert.equal(task.status, "done", `the queued delivery was made (status ${task.status})`);
+  assert.equal(task.assignee, step!.vehicle);
+});
+
+test("search and queued-job commands pass the server's command batch", async () => {
+  const { executeBatch } = await import("../src/commands");
+  const w = new World();
+  w.until(60);
+  w.sim.inject({ kind: "search-request", center: [25.22, 54.40], radiusM: 1000, priority: 2 });
+  const search = [...w.sim.tasks.values()].find((t) => t.type === "search")!;
+  const res = executeBatch(w.sim, [{ kind: "search", vehicle: "HAWK-1", task: search.id }]);
+  assert.ok(res.ok, res.detail);
+  assert.equal(search.assignee, "HAWK-1");
+  w.sim.inject({ kind: "request", to: "COY1", priority: 3, cargo: { kind: "water", kg: 100 }, label: "water" });
+  const req = [...w.sim.tasks.values()].find((t) => t.cargo?.kind === "water" && t.createdT > 0)!;
+  const res2 = executeBatch(w.sim, [{ kind: "queue", vehicle: "ROVER-1", task: req.id, factors: w.sim.roads.g.edges.map(() => 1) }]);
+  assert.ok(res2.ok, res2.detail);
+  assert.equal(w.sim.queuedTask("ROVER-1"), req.id);
+});

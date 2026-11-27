@@ -79,6 +79,9 @@ export interface Vehicle {
   epoch: number;
   /** destroyed: can never be recovered */
   destroyed?: boolean;
+  /** next delivery, started automatically when the current one is delivered (one-slot queue) */
+  queued?: string;
+  queuedFactor?: (e: number) => number;
   /** external recovery crew requested; arrives at this sim time */
   recoveryAt?: number;
   /** failed battery pack being replaced at the FSP; done at this sim time */
@@ -89,7 +92,7 @@ export interface ObservedFrame {
   t: number;
   /** weather, road conditions and currents as known from forecasts and reports */
   environment: Environment;
-  vehicles: { spec: VehicleSpec; report: VehicleState; mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number; recoveryAt?: number }[];
+  vehicles: { spec: VehicleSpec; report: VehicleState; mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number; recoveryAt?: number; queued?: string }[];
   tasks: Task[];
   zones: Zone[];
   coverage: [string, number][];
@@ -157,7 +160,7 @@ export class Simulation {
   private coverage = new Map<string, number>();
   private fired = new Set<number>();
   private scriptT: number[];
-  private observedModes = new Map<string, { mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number }>();
+  private observedModes = new Map<string, { mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number; queued?: string }>();
   private knownTasks = new Map<string, Task>();
 
   constructor(readonly scenario: Scenario, readonly roads: Roads, private dem: Dem, private waterways: Map<string, LonLat[]> = new Map()) {
@@ -336,6 +339,29 @@ export class Simulation {
       this.startDrive(v, { to: origin, toName: task.from ?? "FSP", action: "load", edgeFactor });
     }
     this.acknowledge(id);
+  }
+
+  /** Give a busy UGV its NEXT delivery: it starts automatically once the current one has been delivered. */
+  cmdQueueDeliver(id: string, taskId: string, edgeFactor?: (e: number) => number) {
+    const v = this.vehicle(id)!;
+    const task = this.tasks.get(taskId)!;
+    if (task.assignee && task.assignee !== id) {
+      const prev = this.vehicle(task.assignee);
+      if (prev && prev.state.taskId === task.id) prev.state.taskId = null;
+    }
+    task.status = "assigned";
+    task.assignee = id;
+    task.note = undefined;
+    v.queued = taskId;
+    v.queuedFactor = edgeFactor;
+    this.emit(id, "info", "task", `Next job queued: ${task.label}`);
+    this.planVersion++;
+    this.acknowledge(id);
+  }
+
+  /** The task a vehicle has queued after its current one, if any. */
+  queuedTask(id: string): string | undefined {
+    return this.vehicle(id)?.queued;
   }
 
   /** Aircraft: fly to a search area and sweep it in a lawnmower pattern spaced by its sensor footprint. */
@@ -529,6 +555,12 @@ export class Simulation {
   /** Release whatever the vehicle was doing: deliveries go back to pending, continuous tasks pause. */
   private unassign(id: string, reason?: string) {
     const v = this.vehicle(id)!;
+    // a vehicle that drops its current job can't keep the next one either
+    if (v.queued) {
+      const q = this.tasks.get(v.queued);
+      if (q && q.status === "assigned" && q.assignee === id) { q.status = "pending"; q.assignee = null; q.note = reason ?? `${id} could not get to it`; this.triggers.push(`task ${q.id} unassigned`); }
+      v.queued = undefined; v.queuedFactor = undefined;
+    }
     const task = v.state.taskId ? this.tasks.get(v.state.taskId) : undefined;
     if (task && task.status === "assigned" && task.assignee === id) {
       task.status = "pending";
@@ -724,7 +756,7 @@ export class Simulation {
       imu: { ...v.state.imu }, gnss: { ...v.state.gnss }, power: { ...v.state.power }, faults: [...v.state.faults],
     };
     // Strip callbacks from routes: only received facts cross the worker boundary.
-    this.observedModes.set(v.spec.id, JSON.parse(JSON.stringify({ mode: v.mode, depleted: v.depleted, destroyed: v.destroyed, epoch: v.epoch })));
+    this.observedModes.set(v.spec.id, JSON.parse(JSON.stringify({ mode: v.mode, depleted: v.depleted, destroyed: v.destroyed, epoch: v.epoch, queued: v.queued })));
   }
 
   /** Energy an aircraft must keep to fly home from `from` (with reserve): below it, it returns. */
@@ -882,6 +914,17 @@ export class Simulation {
         }
         const next = v.legs.shift();
         if (next) this.startDrive(v, next); else v.mode = { kind: "hold" };
+        // a queued delivery starts as soon as this one is done
+        if (m.action === "deliver" && v.queued && !v.state.taskId) {
+          const q = v.queued;
+          v.queued = undefined;
+          const task = this.tasks.get(q);
+          if (task && task.status === "assigned" && task.assignee === v.spec.id) {
+            this.emit(v.spec.id, "info", "task", `Starting its next delivery: ${task.label}`);
+            this.cmdDeliver(v.spec.id, q, v.queuedFactor);
+          }
+          v.queuedFactor = undefined;
+        }
       }
     } else if (m.kind === "patrol" || m.kind === "goto") {
       const target = m.kind === "patrol" ? (m.toB ? m.b : m.a) : m.target;

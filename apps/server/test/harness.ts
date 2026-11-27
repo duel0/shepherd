@@ -30,6 +30,9 @@ const waterways = new Map<string, [number, number][]>(
 );
 const scenario = ScenarioSchema.parse(JSON.parse(readFileSync(`${dataDir}scenarios/lt-brigade45-0310.json`, "utf8")));
 
+/** A fresh copy of the base scenario (e.g. to drop its scripted events for an isolated test). */
+export const baseScenario = (): Scenario => structuredClone(scenario);
+
 /** Scenario clock "HH:MM" (local) → sim seconds. Scenario starts 02:50. */
 export const at = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);

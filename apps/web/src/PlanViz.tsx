@@ -124,6 +124,7 @@ export function Compare({ c, onUse }: { c: Change; onUse?: (vehicle: string) => 
           </div>
           <span className="cmp-val mono">{Math.round(r.cost)}</span>
           <span className="cmp-eta mono muted">{r.value}</span>
+          {r.alt?.whatIf && <span className="cmp-whatif">If chosen: {r.alt.whatIf}</span>}
           {!r.chosen && onUse && (c.kind === "assign" || c.kind === "relay")
             ? <button className="btn small" onClick={() => onUse(r.vehicle)} title="Approve with this vehicle instead">USE</button>
             : <span />}
