@@ -16,7 +16,8 @@ To start, tell your coding agent: **"Read TODO.md. I am <name>. Start."**
    (how the planner decides). Then the files named in your task.
 4. **Stay in your files.** Each section lists the files that person owns. If you must change a file owned by someone else,
    keep the change minimal and additive, and say so in the commit message. `packages/shared/src/types.ts` is shared:
-   only add fields/types, never rename or remove.
+   only add fields/types, never rename or remove. Vehicle fields for planning use the names in the
+   **vehicle planning profile** (Francesco, task 0); use those names in evaluation and UI too.
 5. **Before every commit:** `npm run typecheck`, `npm test`, `npm run test:web` must pass. For UI work, also open the app
    and check it in the browser. Never commit with failing checks.
 6. **Commit small and often** with clear messages. Push your branch. Merge into `main` only when a whole task is done and
@@ -58,11 +59,43 @@ At 03:17 a P1 medical request → plan "ROVER-6 delivers, before the deadline". 
 Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `apps/server/test/planner.test.ts`,
 `apps/server/test/harness.ts`, `apps/web/src/MapView.tsx`, `apps/web/src/symbols.ts`.
 
+- [ ] **0. Vehicle planning profile** (P1, do first: everyone else uses these names). Define once in
+      `packages/shared/src/types.ts`, document in [SPEC.md](SPEC.md), set in the scenario JSON. Today's per-type constants
+      in `sim.ts` (`SPEED_KMH`, `ENERGY_PER_MIN`, `UGV_ENERGY_PER_KM`, `RANGE_*`) become **defaults that each vehicle can override**.
+  - **Fixed per vehicle (scenario):** `type`, `capabilities` (cargo, recon.eo_ir, recon.radar, relay, search),
+    `capacityKg`, `cargoKinds` (allowed cargo, e.g. only some UGVs carry medical or fuel), `cruiseKmh`,
+    `energyPerKm` (ground/sea) or `energyPerMin` (air), `radioRangeM`, `homeBase` (site id; today everything returns to the one FSP),
+    `sensorSwathM` (for the search task).
+  - **Live, observed (from the last report only, never ground truth):** position, energy, `contact` + data age
+    (now − `lastContact`), status, health/faults, current task with **`availableAt`** (when it will be free), payload kind **and kg**.
+  - **Derived by the planner:** range left with reserve, can-get-home, time on station, `availableAt`,
+    and uncertainty that grows with data age (old data is not exact).
+  - Load affects the robot: a heavy payload lowers speed and raises energy use (simple linear factor, documented).
+  - *Done when:* the scenario sets these per vehicle, the planner reads them (no per-type constants left in planning code),
+    the storyline plays unchanged with defaults, and SPEC.md has a table of every field with unit and meaning.
+- [ ] **0b. Environment model** (P1, right after task 0; also feeds the Injector Engine). Ground truth lives in the
+      simulation; the operator and planner see **forecasts and reports** (observed state, as for vehicles), so a sudden
+      change is a real surprise to plan around.
+  - **Road roughness (UGVs):** per road segment, from OpenStreetMap `surface`, `tracktype`, `smoothness` tags (keep them
+    in `scripts/build-roads.ts` → `data/roads.json`). Rough or unpaved = slower and more energy per km; very rough =
+    excluded for heavy loads. A* uses it in travel time, the energy check in consumption.
+  - **River current (USVs):** flow speed and direction along the waterway; speed over ground = boat speed ± current,
+    energy accordingly. A flood raises it.
+  - **Weather, by area or whole map:** wind (speed, direction) slows/speeds UAVs, raises energy use, grounds multirotors above a
+    limit; rain turns unpaved roads to mud (rougher); fog and night degrade EO cameras (IR still works) and so recon quality;
+    cold reduces battery capacity.
+  - **Explain it:** plan cards mention conditions when they matter ("slower: muddy track after rain", "HAWK-3 grounded: wind 45 km/h").
+  - **Inject it:** new additive inject kinds in `sim.inject` and `client-schema.ts` (tell Vincenzo): `weather` (area, wind,
+    rain, fog), `river-current` (waterway, speed), `road-condition` (area or road segments: rough / blocked, e.g. a crater).
+    Cemre builds the Injector Engine controls for them (her task 7).
+  - *Done when:* each condition changes speed/energy/feasibility in tests, the planner explains it, and the storyline plays
+    unchanged with calm default weather.
 - [ ] **1. Planner correctness** (P1, first: every later measurement depends on it). In `planner.ts` (`deliveryOptions`, energy checks):
-  - Vehicle capacity: add `capacityKg` to the vehicle spec (shared types + scenario JSON); an option is infeasible if the load exceeds it.
+  - Vehicle capacity: use `capacityKg` and `cargoKinds` from the profile; an option is infeasible if the load exceeds
+    capacity or the cargo kind isn't allowed.
   - "Already carrying it" (`hasCargo`) must check quantity, not only cargo kind.
   - Load at the task's declared `from` site, not always the base (or restrict scenarios to one origin and document it).
-  - Return trip: replace `haversine × ROAD_FACTOR` with a real road route that respects forbidden roads.
+  - Return trip: replace `haversine × ROAD_FACTOR` with a real road route to the vehicle's `homeBase` that respects forbidden roads.
   - Costs: stop rounding cost parts before summing (`parts()`); round only for display.
   - `fleetSig()`: use only observed data (`v.report`), and include position and energy buckets.
   - *Done when:* new tests cover each case, plus a **cost sanity test** that recomputes each chosen plan's cost from
@@ -121,7 +154,8 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
 ## Cemre · branch `cemre` · operator UI, docs, demo
 
 Owns: `apps/web/src/FleetPanel.tsx`, `MonitoringPanel.tsx`, new `apps/web/src/Scoreboard.tsx`, `apps/web/index.html`,
-`apps/web/injector.html`, `apps/web/public/fonts/`, `README.md`, new `docs/DEMO.md`, `docs/QA.md`.
+`apps/web/injector.html`, `apps/web/src/injector/` (Injector Engine UI), `apps/web/public/fonts/`, `README.md`,
+new `docs/DEMO.md`, `docs/QA.md`.
 Tasks are self-contained frontend and writing work; no planner changes needed.
 
 - [ ] **1. Docs for the demo** (P0).
@@ -150,6 +184,13 @@ Tasks are self-contained frontend and writing work; no planner changes needed.
 - [ ] **6. Outside the repo:** slides from `brand-kit/` (title, problem, demo, how it decides, integration, scale, team),
       using `brand-kit/shepherd/screenshots/`; integration diagram from Vincenzo's `docs/INTEGRATION.md`;
       greedy vs optimal slide with Vincenzo's numbers; backup video of a clean run after the merge freeze.
+- [ ] **7. Environment injects in the Injector Engine** (P1, after Francesco's task 0b is on `main`). In
+      `apps/web/src/injector/` (you own it for this task): a **WEATHER** panel (wind speed and direction, rain, fog; whole map
+      or an area placed on the map like jamming), a **RIVER** control (current speed, "flood" preset), and a **ROADS** tool
+      (click or drag to mark a stretch rough or blocked, e.g. a crater). Add presets: "storm front", "fog bank at dawn",
+      "spring flood", "bridge out". Show active conditions on the map (wind arrows, rain/fog shading, red road segments)
+      with a ✕ to clear each one, like jamming zones. *Done when:* each control sends the inject, the map shows it,
+      and SHEPHERD's plans react.
 
 ---
 
