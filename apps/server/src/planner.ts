@@ -19,7 +19,7 @@ import {
   carries, cannotCarry,
   DEFAULT_OBJECTIVE, type Objective,
 } from "@shepherd/shared";
-import { PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, segmentAt, type Simulation } from "./sim";
+import { PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, SEARCH_DONE, lawnmower, segmentAt, type Simulation } from "./sim";
 
 const RESERVE = 0.03; // UGV energy kept back on arrival
 const ROAD_FACTOR = 1.35; // straight line → road distance estimate
@@ -85,7 +85,8 @@ const parts = (xs: [string, number][]): CostPart[] => xs.filter(([, v]) => v > 0
 
 type Need =
   | { kind: "deliver"; key: string; task: Task; freedFrom?: string; overridden?: boolean; blockedAhead?: { vehicle: string; where: string } }
-  | { kind: "relay"; key: string; at: LonLat; covers: string[]; jammed: boolean };
+  | { kind: "relay"; key: string; at: LonLat; covers: string[]; jammed: boolean }
+  | { kind: "search"; key: string; task: Task };
 
 interface Action { run: () => void; check: () => string | null; issue: string; alts: Map<string, () => void>; edges?: number[]; covers?: string[] }
 
@@ -473,6 +474,11 @@ export class Planner {
 
     // ---- 1c. tasks waiting for a vehicle
     for (const task of this.sim.tasks.values()) {
+      if (task.type === "search" && task.status === "pending") {
+        const key = `task:${task.id}`;
+        if (!isHandled(key) && !needs.some((n) => n.key === key)) needs.push({ kind: "search", key, task });
+        continue;
+      }
       if (task.type !== "deliver" || task.status !== "pending") continue;
       const key = `task:${task.id}`;
       if (isHandled(key) || needs.some((n) => n.key === key)) continue;
@@ -489,6 +495,7 @@ export class Planner {
     // ---- 2. options per need
     const options = needs.map((n) => {
       if (n.kind === "relay") return this.relayOptions(n.at, n.covers, busy);
+      if (n.kind === "search") return this.searchOptions(n.task, busy);
       const opts = this.deliveryOptions(n.task, busy);
       // blocked road ahead: the same rover takes another road (it already has the cargo); others only if it can't
       if (n.blockedAhead) {
@@ -504,11 +511,11 @@ export class Planner {
     type Canon = { deadlines: number; value: number; cost: number };
     const toVec = (c: Canon) => obj.order.map((k) => c[k]);
     const optCanon = (n: Need, o: Option): Canon => ({
-      deadlines: n.kind === "deliver" && primary(n.task.priority) && (o.breakdown?.some((b) => b.label === "Lateness" && b.value > 0) ?? false) ? 1 : 0,
+      deadlines: n.kind !== "relay" && primary(n.task.priority) && (o.breakdown?.some((b) => b.label === "Lateness" && b.value > 0) ?? false) ? 1 : 0,
       value: o.dropsPriority !== undefined ? value(o.dropsPriority) : 0,
       cost: o.cost,
     });
-    const unservedCanon: Canon[] = needs.map((n) => n.kind === "deliver"
+    const unservedCanon: Canon[] = needs.map((n) => n.kind !== "relay"
       ? { deadlines: primary(n.task.priority) ? 1 : 0, value: value(n.task.priority), cost: UNSERVED[n.task.priority] ?? 1500 }
       : { deadlines: 0, value: obj.relayValuePerUnit * n.covers.length, cost: RELAY_UNSERVED_PER_UNIT * n.covers.length });
     needs.forEach((n, i) => { for (const o of options[i]) if (o.feasible) o.vec = toVec(optCanon(n, o)); });
@@ -521,7 +528,7 @@ export class Planner {
     const bb = bbRun.aborted ? { ...bbRun, ...hungarianChoice(options, unserved), hungarian: true } : { ...bbRun, hungarian: false };
     const greedyPick = greedyChoice(options, unserved);
     const result = this.strategy === "greedy" ? { ...bb, choice: greedyPick.choice }
-      : this.strategy === "priority-rule" ? { ...bb, choice: priorityRuleChoice(options, needs.map((n) => (n.kind === "deliver" ? n.task.priority : 2))).choice }
+      : this.strategy === "priority-rule" ? { ...bb, choice: priorityRuleChoice(options, needs.map((n) => (n.kind !== "relay" ? n.task.priority : 2))).choice }
       : bb;
     const outcome = (choice: number[]): Canon => choice.reduce<Canon>((acc, j, i) => {
       const c = j >= 0 ? optCanon(needs[i], options[i][j]) : unservedCanon[i];
@@ -531,7 +538,7 @@ export class Planner {
 
     // ---- 4. turn the chosen options into steps and plain-language issues
     const chosen = result.choice.map((j, i) => (j >= 0 ? options[i][j] : null));
-    const needLabel = (n: Need) => n.kind === "relay" ? `the relay for ${list(n.covers)}` : `the ${n.task.cargo?.kind ?? "delivery"} to ${this.sim.siteName(n.task.to!)}`;
+    const needLabel = (n: Need) => n.kind === "relay" ? `the relay for ${list(n.covers)}` : n.kind === "search" ? `the search: ${n.task.label.toLowerCase()}` : `the ${n.task.cargo?.kind ?? "delivery"} to ${this.sim.siteName(n.task.to!)}`;
     /** what else in this plan a vehicle is used for */
     const usedFor = (vehicle: string, except: number) => {
       const k = chosen.findIndex((x, j) => j !== except && x?.vehicle === vehicle);
@@ -671,6 +678,26 @@ export class Planner {
           solution: o ? `${o.phrase}.` : `No aircraft can relay right now (${summarize(options[i])}). SHEPHERD re-plans when one is free.`,
         });
         if (!o) this.noSolution(n.key, `No feasible relay for ${list(n.covers)}: ${summarize(options[i])}`);
+      } else if (n.kind === "search") {
+        const idx = stepFor(i);
+        const t = n.task;
+        const late = t.deadline !== undefined && o?.etaS !== undefined ? this.sim.t + o.etaS - t.deadline : undefined;
+        issues.push({
+          kind: "task", key: n.key, draftIdx: idx !== null ? [idx] : [], needsYou: tradeoffs(o, t),
+          story: {
+            headline: `${t.priority === 1 ? "Urgent search" : "Search request"}: ${t.label.replace(/^Search /, "").replace(/^a /, "")}`,
+            what: `${t.requester ? `${t.requester} asks` : "A unit asks"} for an aircraft to sweep a ${km(t.area!.radiusM * 2)}-wide area${t.deadline !== undefined ? ` by ${this.local(t.deadline)}` : ""}.`,
+            steps: o && idx !== null ? [{ vehicle: o.vehicle, text: o.plain ?? "searches the area", d: idx }] : [],
+            result: o ? `Area searched ${this.when(o.etaS ?? 0)}` + (late === undefined ? "." : late > 0 ? `: ${mins(late)} after the deadline.` : `: ${mins(-late)} before the deadline.`)
+              : "No aircraft can search right now. SHEPHERD tries again as soon as one is free.",
+            tone: !o ? "warn" : late !== undefined && late > 0 ? "warn" : "ok",
+            focus: [t.area!.center, ...(o ? [this.posOf(o.vehicle)!].filter(Boolean) : [])],
+          },
+          problem: `Search request: ${t.label}.`,
+          cause: t.requester ? `Requested by ${t.requester}.` : "Requested by a unit.",
+          solution: o ? `${o.phrase}.` : `No aircraft can search right now (${summarize(options[i])}).`,
+        });
+        if (!o) this.noSolution(n.key, `No aircraft can search now: ${summarize(options[i])}`);
       } else {
         const idx = stepFor(i);
         const steps = idx !== null ? [idx] : [];
@@ -1047,6 +1074,84 @@ export class Planner {
     return out;
   }
 
+  /** Search: which aircraft can reach the area and sweep it (transit + lawnmower sweep), with battery to get home. */
+  private searchOptions(task: Task, busy: Set<string>): Option[] {
+    const out: Option[] = [];
+    const area = task.area!;
+    const p = task.priority;
+    const capable = (v: Simulation["vehicles"][number]) => isAir(v.report.type) && v.profile.sensorSwathM > 0
+      && (v.spec.capabilities.includes("search") || v.spec.capabilities.includes("recon.eo_ir"));
+    const near = this.sim.vehicles.filter((v) => capable(v) && !this.unusable(v.report.id) && !busy.has(v.report.id))
+      .sort((a, b) => haversineM(a.report.pos, area.center) - haversineM(b.report.pos, area.center));
+    const considered = new Set(near.slice(0, CANDIDATES).map((v) => v.report.id));
+    const wx = weatherAt(this.sim.known, area.center);
+    for (const v of this.sim.vehicles) {
+      if (!capable(v)) continue;
+      const r = v.report;
+      const no = (note: string, value = "—"): Option => ({ vehicle: r.id, feasible: false, cost: Infinity, value, note, run: () => {} });
+      if (near.includes(v) && !considered.has(r.id)) { out.push({ ...no(`farther away than the ${CANDIDATES} nearest aircraft`), hidden: true }); continue; }
+      const off = this.unusable(r.id);
+      if (off) { out.push(no(off)); continue; }
+      if (busy.has(r.id)) { out.push(no("already used in this plan")); continue; }
+      if (this.excluded(r.id)) { out.push(no("you excluded it")); continue; }
+      if (r.faults.includes("sensor") || r.faults.includes("motor")) { out.push(no(r.faults.includes("sensor") ? "camera failure" : "motor failure")); continue; }
+      if (r.status === "rtb" || r.status === "down" || (r.status === "landed" && r.energy < 0.9)) { out.push(no(r.status === "landed" ? "battery swap in progress" : r.status === "rtb" ? "returning to base" : r.status)); continue; }
+      if (v.mode.kind === "orbit" && v.mode.relay) { out.push(no("already relaying for other units")); continue; }
+      const own = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
+      if (own && own.type === "search") { out.push(no("already searching")); continue; }
+      const pf = v.profile;
+      const air = airEffect(pf, wx, bearingDeg(r.pos, area.center));
+      if (air.grounded) { out.push(no(`grounded: wind ${Math.round(wx.windKmh)} km/h over its ${pf.maxWindKmh} km/h limit`)); continue; }
+      // known fog narrows the footprint: more sweep lines, longer search
+      const swath = Math.max(100, pf.sensorSwathM * (wx.fog ? 0.35 : 1) * 0.8);
+      const pattern = lawnmower(area.center, area.radiusM, swath);
+      const transitS = (haversineM(r.pos, area.center) / 1000 / air.groundKmh) * 3600;
+      const sweepS = (pathLength(pattern) / 1000 / pf.cruiseKmh) * 3600;
+      const etaS = transitS + sweepS;
+      const need = energyForMinutes(pf, etaS / 60) * air.energyFactor + this.sim.bingo(r, area.center);
+      if (r.energy < need) { out.push(no(`battery ${pct(r.energy)} short of the ${pct(need)} needed`, `${mins(etaS)} total`)); continue; }
+      const lateS = task.deadline !== undefined ? Math.max(0, this.sim.t + etaS - task.deadline) : 0;
+      const breakdown = parts([
+        ["Travel time", (etaS / 60) * (TIME_W[p] ?? 1)],
+        ["Lateness", (lateS / 60) * (LATE_W[p] ?? 3)],
+        ["Drops another task", own && own.priority <= 2 ? 200 : own ? 40 : 0],
+      ]);
+      const cost = breakdown.reduce((n, x) => n + x.value, 0);
+      const leaving = r.status === "landed" ? "takes off from base and" : own ? `stops "${own.label}" and` : "";
+      out.push({
+        vehicle: r.id, feasible: true, cost, breakdown, etaS, path: [r.pos, ...pattern],
+        drops: own ? (own.type === "recon" ? "its scouting job" : "its current job") : undefined, dropsPriority: own?.priority,
+        plain: `${leaving} flies there and sweeps the area in a lawnmower pattern (about ${mins(sweepS)} over the area)`.trim(),
+        value: `area searched ${this.clock(this.sim.t + etaS)}`,
+        note: `${km(haversineM(r.pos, area.center))} away · ${mins(sweepS)} sweep${wx.fog ? " (fog: narrow footprint)" : ""}`,
+        phrase: `${r.id} ${leaving} flies ${km(haversineM(r.pos, area.center))} (${mins(transitS)}) and sweeps the ${km(area.radiusM * 2)}-wide area in ${mins(sweepS)}`.replace("  ", " "),
+        run: () => this.sim.cmdSearch(r.id, task.id),
+        draft: {
+          kind: "search", vehicle: r.id, task: task.id,
+          title: `${r.id} searches: ${task.label}`,
+          summary: `Fly to the area and sweep it until ${Math.round(SEARCH_DONE * 100)} % has been seen.`,
+          reasons: [
+            { label: "Task", value: `P${p} · ${task.label}`, tone: p === 1 ? "crit" : undefined },
+            { label: "Over the area", value: `in ${mins(transitS)} (${km(haversineM(r.pos, area.center))})`, tone: "ok" },
+            { label: "Sweep", value: `${pattern.length / 2} passes, ${mins(sweepS)}${wx.fog ? " · fog narrows the camera footprint" : ""}`, tone: wx.fog ? "warn" : "ok" },
+            { label: "Done", value: `${this.clock(this.sim.t + etaS)}${task.deadline !== undefined ? (lateS > 0 ? ` · ${mins(lateS)} late` : ` · ${mins(task.deadline - this.sim.t - etaS)} before the deadline`) : ""}`, tone: lateS > 0 ? "crit" : "ok" },
+            { label: "What it gives up", value: own ? `pauses "${own.label}"` : "nothing (free)", tone: own ? "warn" : "ok" },
+          ],
+          alternatives: [],
+          ifRejected: `Nobody searches the area${task.deadline !== undefined ? `; the deadline ${this.clock(task.deadline)} is missed` : ""}.`,
+          path: [r.pos, ...pattern], etaS,
+          deadlineS: task.deadline !== undefined ? task.deadline - this.sim.t : undefined,
+          timeline: [
+            { label: "→ area", kind: "fly", startS: 0, endS: transitS },
+            { label: "sweep", kind: "scan", startS: transitS, endS: etaS },
+          ],
+          before: this.sim.currentPath(r.id),
+        },
+      });
+    }
+    return out;
+  }
+
   /** P1/P2 delivery on a poorly scouted route: add a recon aircraft flying it ahead. */
   private reconStep(need: Extract<Need, { kind: "deliver" }>, opt: Option, busy: Set<string>, drafts: (Draft & { key: string; run: () => void; check: () => string | null; alts: Map<string, () => void> })[]): number | null {
     if (need.task.priority > 2 || !opt.path || (opt.scoutedFraction ?? 1) >= 0.6) return null;
@@ -1269,6 +1374,14 @@ export class Planner {
         }
         if (v.mode.kind === "goto" && v.mode.label === "relay") return { state: "underway", text: "Flying to position" };
         return { state: "failed", text: r.status === "rtb" ? "Had to return to base (battery)" : "Left the relay position" };
+      case "search": {
+        const task = c.task ? this.sim.tasks.get(c.task) : undefined;
+        if (task?.status === "done") return { state: "done", text: `Area searched (${Math.round((task.coverage ?? 1) * 100)} % seen)` };
+        if (task && task.assignee !== c.vehicle) return { state: "failed", text: `${c.vehicle} had to stop the search${task.note ? ` (${task.note.replace(`${c.vehicle} `, "")})` : ""}` };
+        if (v.mode.kind === "goto" && v.mode.label === "search") return { state: "underway", text: "Flying to the area" };
+        if (v.mode.kind === "waypoints") return { state: "underway", text: `Sweeping: ${Math.round((task?.coverage ?? 0) * 100)} % seen` };
+        return { state: "failed", text: r.status === "rtb" ? "Had to return to base" : "Stopped searching" };
+      }
       case "recon":
         if (v.mode.kind === "goto" && v.mode.label === "recon") return { state: "underway", text: "Flying to the route" };
         if (v.mode.kind === "waypoints") return { state: "underway", text: "Scouting the route" };

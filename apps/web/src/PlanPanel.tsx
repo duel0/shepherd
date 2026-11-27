@@ -14,6 +14,7 @@ const KIND: Record<Change["kind"], { label: string; cls: string }> = {
   relay: { label: "RELAY", cls: "k-relay" },
   recon: { label: "RECON", cls: "k-recon" },
   recovery: { label: "RECOVERY", cls: "k-recovery" },
+  search: { label: "SEARCH", cls: "k-search" },
 };
 
 const AUTHORITY: { level: Authority; label: string; help: string }[] = [

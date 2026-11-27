@@ -87,6 +87,8 @@ export function Injector() {
     { name: "Mass casualty", desc: "Three P1 medical requests from three different units.", run: () => {
       for (const s of pick(units, 3)) inject({ kind: "request", to: s.id, priority: 1, cargo: { kind: "medical", kg: 80 + Math.round(Math.random() * 80) }, label: "medical" }, `P1 medical → ${s.name}`);
     } },
+    { name: "Downed crew search", desc: "A P1 search: sweep a 3 km-wide area for a downed crew.", run: () =>
+      inject({ kind: "search-request", center: [25.24 + Math.random() * 0.12, 54.33 + Math.random() * 0.08], radiusM: 1500, priority: 1, label: "Search for a downed crew" }, "P1 search: downed crew") },
     { name: "Lose the relays", desc: "Both relay drones' radios fail.", run: () => {
       for (const v of real.filter((x) => x.id.startsWith("RELAY"))) inject({ kind: "radio", vehicle: v.id }, `${v.id} radio failure`);
     } },

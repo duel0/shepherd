@@ -101,6 +101,39 @@ export const RECOVERY_AIR_S = 30 * 60;
 export const PACK_SWAP_S = 15 * 60;
 /** Weather forecast refresh: between forecasts the operator only knows what vehicles report. */
 export const FORECAST_S = 10 * 60;
+/** A search is complete when this fraction of its area has been seen. */
+export const SEARCH_DONE = 0.9;
+/** Search coverage grid cell, metres. */
+const SEARCH_CELL_M = 200;
+
+/** Lawnmower sweep over a circle: parallel east–west lines `spacing` apart, alternating direction. */
+export function lawnmower(center: LonLat, radiusM: number, spacing: number): LonLat[] {
+  const mLat = 111_320, mLon = 111_320 * Math.cos((center[1] * Math.PI) / 180);
+  const pts: LonLat[] = [];
+  let flip = false;
+  // enough lines to cover the whole diameter, spread evenly (never further apart than `spacing`)
+  const lines = Math.max(1, Math.ceil((2 * radiusM) / spacing));
+  const step = (2 * radiusM) / lines;
+  for (let k = 0; k < lines; k++) {
+    const y = -radiusM + step / 2 + k * step;
+    // overshoot the edge by half a pass so the curved rim between lines is covered too
+    const w = Math.sqrt(Math.max(0, radiusM * radiusM - y * y)) + step / 2;
+    const a: LonLat = [center[0] - w / mLon, center[1] + y / mLat], b: LonLat = [center[0] + w / mLon, center[1] + y / mLat];
+    pts.push(...(flip ? [b, a] : [a, b]));
+    flip = !flip;
+  }
+  return pts.length ? pts : [center];
+}
+
+/** Grid cells (centres) inside a search circle. */
+function searchCells(center: LonLat, radiusM: number): LonLat[] {
+  const mLat = 111_320, mLon = 111_320 * Math.cos((center[1] * Math.PI) / 180);
+  const out: LonLat[] = [];
+  for (let x = -radiusM; x <= radiusM; x += SEARCH_CELL_M) for (let y = -radiusM; y <= radiusM; y += SEARCH_CELL_M) {
+    if (x * x + y * y <= radiusM * radiusM) out.push([center[0] + x / mLon, center[1] + y / mLat]);
+  }
+  return out;
+}
 
 export class Simulation {
   t = 0;
@@ -305,6 +338,45 @@ export class Simulation {
     this.acknowledge(id);
   }
 
+  /** Aircraft: fly to a search area and sweep it in a lawnmower pattern spaced by its sensor footprint. */
+  cmdSearch(id: string, taskId: string) {
+    const v = this.vehicle(id)!;
+    const task = this.tasks.get(taskId)!;
+    this.takeOff(v);
+    this.unassign(id);
+    this.assign(task, id);
+    const area = task.area!;
+    const pts = lawnmower(area.center, area.radiusM, Math.max(100, v.profile.sensorSwathM * 0.8));
+    v.legs = [];
+    v.mode = { kind: "goto", target: pts[0], then: { kind: "waypoints", pts, i: 0, dir: 1 }, label: "search" };
+    v.state.order = `→ ${task.label}`;
+    this.acknowledge(id);
+  }
+
+  /** Search coverage: cells within half the (weather-reduced) sensor footprint of a searching aircraft count as seen. */
+  private searchCells = new Map<string, { cells: LonLat[]; seen: Set<number> }>();
+  private sweep(v: Vehicle) {
+    const s = v.state;
+    const task = s.taskId ? this.tasks.get(s.taskId) : undefined;
+    if (!task || task.type !== "search" || task.status !== "assigned" || !task.area || v.depleted || s.faults.includes("sensor") || s.status === "landed") return;
+    let g = this.searchCells.get(task.id);
+    if (!g) this.searchCells.set(task.id, (g = { cells: searchCells(task.area.center, task.area.radiusM), seen: new Set() }));
+    const half = (v.profile.sensorSwathM * sensorFactor(weatherAt(this.environment, s.pos))) / 2;
+    if (haversineM(s.pos, task.area.center) > task.area.radiusM + half) return;
+    g.cells.forEach((c, i) => { if (!g!.seen.has(i) && haversineM(c, s.pos) <= half) g!.seen.add(i); });
+    task.coverage = g.cells.length ? g.seen.size / g.cells.length : 1;
+    if (task.coverage >= SEARCH_DONE) {
+      task.status = "done";
+      task.doneT = this.t;
+      s.taskId = null;
+      v.mode = { kind: "goto", target: this.home(v), then: "land", label: "RTB" };
+      s.order = "RTB · search complete";
+      this.emit(v.spec.id, "info", "delivered", `Search complete: ${Math.round(task.coverage * 100)} % of the area seen`);
+      this.triggers.push(`task ${task.id} done`);
+      this.planVersion++;
+    }
+  }
+
   /** Stop where it is (e.g. not enough energy to get home) and wait. */
   cmdHold(id: string, reason: string) {
     const v = this.vehicle(id)!;
@@ -486,6 +558,20 @@ export class Simulation {
       if (z) { z.active = false; this.emit("EW", "info", "jamming", `${z.name}: jamming stopped`); this.triggers.push(`jamming ${z.id} stopped`); }
       return;
     }
+    if (f.kind === "search-request") {
+      const id = `T-SRCH-${++this.reqSeq}`;
+      const near = [...this.sites.values()].sort((a, b) => haversineM(a.pos, f.center) - haversineM(b.pos, f.center))[0];
+      const label = f.label ?? `Search a ${(f.radiusM / 1000).toFixed(1)} km area near ${near?.name ?? "the front"}`;
+      this.addTask({
+        id, type: "search", label, priority: f.priority, status: "pending", assignee: null, createdT: this.t,
+        area: { center: f.center, radiusM: f.radiusM }, coverage: 0, requester: near?.name,
+        deadline: this.t + (f.priority === 1 ? 60 : f.priority === 2 ? 120 : 240) * 60,
+        completion: `${Math.round(SEARCH_DONE * 100)} % of the area seen by an aircraft camera`,
+      });
+      this.emit(near?.id ?? "SAR", f.priority <= 2 ? "crit" : "warn", "new-task", `P${f.priority} search request: ${label}`);
+      this.triggers.push(`new task ${id}`);
+      return;
+    }
     if (f.kind === "request") {
       const id = `T-REQ-${++this.reqSeq}`;
       this.addTask({
@@ -621,6 +707,7 @@ export class Simulation {
       updateSensors(v.state, v.prev, dt, this.t, this.dem);
       this.consequences(v);
       this.scout(v);
+      this.sweep(v);
       if (!v.depleted && v.state.link >= LINK_LOST) this.report(v);
       else if (v.report.contact) v.report = { ...v.report, contact: false };
     }

@@ -18,6 +18,7 @@ const injection = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("river-current"), waterway: id, currentKmh: z.number().min(0).max(40) }),
   z.object({ kind: z.literal("road-condition"), center: pos, radiusM: z.number().positive().max(20_000), condition: z.enum(["rough", "blocked"]), name: z.string().max(100).optional() }),
   z.object({ kind: z.literal("clear-road-condition"), id }),
+  z.object({ kind: z.literal("search-request"), center: pos, radiusM: z.number().min(200).max(10_000), priority: z.number().int().min(1).max(4), label: z.string().max(100).optional() }),
 ]);
 const payload = z.discriminatedUnion("type", [
   z.object({ type: z.literal("setSpeed"), speed: z.number().min(0).max(120) }),

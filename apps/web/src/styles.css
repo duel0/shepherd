@@ -392,6 +392,7 @@ html.redlight body { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6
 .ch-kind { font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 1px 5px; border-radius: 2px; }
 .k-rtb { background: #c12d3033; color: #ff7b7b; }
 .k-recovery { background: #e0802a33; color: #ffb066; }
+.k-search { background: #9085e933; color: #c3bcff; }
 .k-assign { background: var(--accent-surface); color: var(--accent); }
 .k-relay { background: #3284d033; color: #7fb6ff; }
 .k-recon { background: #50d47722; color: var(--ok); }

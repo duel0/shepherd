@@ -212,10 +212,12 @@ export type Injection =
   | { kind: "clear-weather"; id: string }
   | { kind: "river-current"; waterway: string; currentKmh: number }
   | { kind: "road-condition"; center: LonLat; radiusM: number; condition: "rough" | "blocked"; name?: string }
-  | { kind: "clear-road-condition"; id: string };
+  | { kind: "clear-road-condition"; id: string }
+  /** a new search task: sweep an area (e.g. a downed crew, a missing patrol) */
+  | { kind: "search-request"; center: LonLat; radiusM: number; priority: number; label?: string };
 
 // ---------------------------------------------------------------- tasks & planning
-export type TaskType = "deliver" | "recon" | "relay" | "patrol";
+export type TaskType = "deliver" | "recon" | "relay" | "patrol" | "search";
 export type TaskStatus = "pending" | "assigned" | "done" | "failed";
 
 export interface Task {
@@ -239,6 +241,10 @@ export interface Task {
   requester?: string;
   /** why it lost its vehicle, if it did */
   note?: string;
+  /** search tasks: the area to sweep */
+  area?: { center: LonLat; radiusM: number };
+  /** search tasks: fraction of the area seen so far (0–1); done at SEARCH_DONE */
+  coverage?: number;
 }
 
 export interface Zone extends ZoneSpec {}
@@ -258,7 +264,7 @@ export interface Alternative {
   breakdown?: CostPart[];
 }
 
-export type ChangeKind = "rtb" | "assign" | "relay" | "recon" | "recovery";
+export type ChangeKind = "rtb" | "assign" | "relay" | "recon" | "recovery" | "search";
 export type ChangeStatus = "pending" | "approved" | "rejected" | "overridden" | "superseded";
 
 export interface Change {

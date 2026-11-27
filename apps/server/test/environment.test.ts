@@ -97,3 +97,26 @@ test("river current: the boats are faster downstream than upstream", () => {
   const boat = w.v("SKIFF-1").profile.cruiseKmh;
   assert.ok([...speeds].some((s) => s > boat) && [...speeds].some((s) => s < boat), `saw ${[...speeds].join(", ")} km/h around ${boat}`);
 });
+
+test("search: SHEPHERD sends the best drone, it sweeps the area and the task completes; fog makes it slower", async () => {
+  const run = (fog: boolean) => {
+    const w = new World();
+    w.until(60);
+    if (fog) { w.sim.inject({ kind: "weather", fog: true }); w.for(11 * 60); }
+    w.operator = (p, h) => h.planner.approveAll(p.id);
+    const t0 = w.sim.t;
+    w.sim.inject({ kind: "search-request", center: [25.22, 54.40], radiusM: 1500, priority: 1, label: "Search for a downed crew near Rūdninkai" });
+    w.for(90 * 60);
+    const task = [...w.sim.tasks.values()].find((t) => t.type === "search")!;
+    const step = w.planner.proposals.flatMap((p) => p.changes).find((c) => c.kind === "search");
+    return { task, step, took: (task.doneT ?? Infinity) - t0, story: w.planner.proposals.flatMap((p) => p.issues).find((i) => /search/i.test(i.story?.headline ?? "")) };
+  };
+  const clear = run(false);
+  assert.ok(clear.step, "a search step was proposed");
+  assert.match(clear.step!.vehicle, /^HAWK/, "a camera drone searches");
+  assert.equal(clear.task.status, "done", `search done (coverage ${Math.round((clear.task.coverage ?? 0) * 100)} %)`);
+  assert.ok((clear.task.coverage ?? 0) >= 0.9);
+  assert.match(clear.story?.story?.steps[0]?.text ?? "", /lawnmower/);
+  const foggy = run(true);
+  assert.ok(foggy.took > clear.took, `fog: ${Math.round(foggy.took / 60)} min vs ${Math.round(clear.took / 60)} min in clear weather`);
+});
