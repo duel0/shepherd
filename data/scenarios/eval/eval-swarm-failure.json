@@ -1,0 +1,9 @@
+{ "name": "Swarm battery failure", "set": "evaluation", "description": "Three delivering UGVs lose battery cells at once, then two new requests.",
+  "base": "lt-brigade45-0310", "keepScript": true, "until": "05:00",
+  "events": [
+    { "at": "03:05", "injection": { "kind": "battery", "vehicle": "ROVER-1", "energy": 0.2 } },
+    { "at": "03:05", "injection": { "kind": "battery", "vehicle": "ROVER-2", "energy": 0.22 } },
+    { "at": "03:05", "injection": { "kind": "battery", "vehicle": "ROVER-4", "energy": 0.18 } },
+    { "at": "03:20", "injection": { "kind": "request", "to": "COY3", "priority": 2, "cargo": { "kind": "ammo", "kg": 300 }, "label": "ammo" } },
+    { "at": "03:30", "injection": { "kind": "request", "to": "PLT2-1", "priority": 1, "cargo": { "kind": "medical", "kg": 80 }, "label": "medical" } }
+  ] }

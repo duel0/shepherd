@@ -17,6 +17,7 @@ import {
   energyForMetres, loadSpeedFactor, type VehicleProfile,
   roadEffect, weatherAt, airEffect, coldFactor, energyForMinutes, bearingDeg,
   carries, cannotCarry,
+  DEFAULT_OBJECTIVE, type Objective,
 } from "@shepherd/shared";
 import { PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, segmentAt, type Simulation } from "./sim";
 
@@ -64,6 +65,10 @@ interface Option {
   stayMin?: number;
   /** what this option takes the vehicle away from, if anything (a trade-off for the operator) */
   drops?: string;
+  /** priority of the task it drops, for the ranked objective */
+  dropsPriority?: number;
+  /** ranked cost in the scenario's objective order (set by run) */
+  vec?: number[];
 }
 
 /** A story whose steps still point at draft indices (turned into change ids at the end). */
@@ -103,6 +108,8 @@ export class Planner {
   private carry: string[] = [];
   private reported = new Set<string>();
   private constraintSeq = 0;
+  /** how plans are produced: exact optimum (default), or a baseline for comparison */
+  strategy: "optimal" | "greedy" | "priority-rule" = "optimal";
   /** delegated authority: what SHEPHERD may approve on its own */
   authority: Authority = "ask-all";
   /** proposals created before this sim time stay with the operator after a level change */
@@ -467,11 +474,34 @@ export class Planner {
       }
       return opts;
     });
-    const unserved = needs.map((n) => (n.kind === "deliver" ? UNSERVED[n.task.priority] ?? 1500 : RELAY_UNSERVED_PER_UNIT * n.covers.length));
+    // ---- 3. ranked objective: [primary deadlines missed, value lost, cost], in the scenario's order
+    const obj: Objective = this.sim.scenario.objective ?? DEFAULT_OBJECTIVE;
+    const value = (p: number) => obj.taskValue[String(p)] ?? 0;
+    const primary = (p: number) => p <= obj.primaryMaxPriority;
+    type Canon = { deadlines: number; value: number; cost: number };
+    const toVec = (c: Canon) => obj.order.map((k) => c[k]);
+    const optCanon = (n: Need, o: Option): Canon => ({
+      deadlines: n.kind === "deliver" && primary(n.task.priority) && (o.breakdown?.some((b) => b.label === "Lateness" && b.value > 0) ?? false) ? 1 : 0,
+      value: o.dropsPriority !== undefined ? value(o.dropsPriority) : 0,
+      cost: o.cost,
+    });
+    const unservedCanon: Canon[] = needs.map((n) => n.kind === "deliver"
+      ? { deadlines: primary(n.task.priority) ? 1 : 0, value: value(n.task.priority), cost: UNSERVED[n.task.priority] ?? 1500 }
+      : { deadlines: 0, value: obj.relayValuePerUnit * n.covers.length, cost: RELAY_UNSERVED_PER_UNIT * n.covers.length });
+    needs.forEach((n, i) => { for (const o of options[i]) if (o.feasible) o.vec = toVec(optCanon(n, o)); });
+    const unserved = unservedCanon.map(toVec);
 
-    // ---- 3. optimal assignment by branch and bound (vehicles used at most once)
-    const result = branchAndBound(options, unserved);
-    const greedy = greedyCost(options, unserved);
+    // ---- 4. choose: exact optimum by branch and bound (vehicles used at most once), or a baseline
+    const bb = branchAndBound(options, unserved);
+    const greedyPick = greedyChoice(options, unserved);
+    const result = this.strategy === "greedy" ? { ...bb, choice: greedyPick.choice }
+      : this.strategy === "priority-rule" ? { ...bb, choice: priorityRuleChoice(options, needs.map((n) => (n.kind === "deliver" ? n.task.priority : 2))).choice }
+      : bb;
+    const outcome = (choice: number[]): Canon => choice.reduce<Canon>((acc, j, i) => {
+      const c = j >= 0 ? optCanon(needs[i], options[i][j]) : unservedCanon[i];
+      return { deadlines: acc.deadlines + c.deadlines, value: acc.value + c.value, cost: acc.cost + c.cost };
+    }, { deadlines: 0, value: 0, cost: 0 });
+    const chosenOutcome = outcome(result.choice), greedyOutcome = outcome(greedyPick.choice);
 
     // ---- 4. turn the chosen options into steps and plain-language issues
     const chosen = result.choice.map((j, i) => (j >= 0 ? options[i][j] : null));
@@ -709,10 +739,14 @@ export class Planner {
     this.carry = [];
 
     const search: SearchStats = {
-      method: "Branch and bound over all vehicle assignments · A* road routing",
+      method: this.strategy === "optimal" ? `Branch and bound over all vehicle assignments, ranked: ${obj.order.join(" → ")} · A* road routing`
+        : this.strategy === "greedy" ? "Greedy baseline: most valuable need first, best free vehicle" : "Priority rule baseline: highest priority first, soonest vehicle",
       needs: needs.length, plansEvaluated: result.plans, nodes: result.nodes,
       possiblePlans: options.reduce((n, o) => n * (o.filter((x) => x.feasible).length + 1), 1),
-      cost: Math.round(result.cost), greedyCost: Math.round(greedy),
+      cost: Math.round(chosenOutcome.cost), greedyCost: Math.round(greedyOutcome.cost),
+      objective: { deadlinesMissed: chosenOutcome.deadlines, valueLost: chosenOutcome.value, cost: chosenOutcome.cost },
+      greedyObjective: { deadlinesMissed: greedyOutcome.deadlines, valueLost: greedyOutcome.value, cost: greedyOutcome.cost },
+      strategy: this.strategy,
     };
     const pid = `P${++this.seq}`;
     const changes: Change[] = drafts.map((d, i) => {
@@ -832,6 +866,7 @@ export class Planner {
       out.push({
         vehicle: r.id, feasible: true, cost, phrase, path: plan.path, scoutedFraction: sc.fraction, edges: plan.edges, etaS, breakdown,
         drops: preempt ? `its own ${preempt.cargo?.kind ?? ""} delivery`.replace("  ", " ") : undefined,
+        dropsPriority: preempt?.priority,
         plain: (hasCargo ? `already has the ${cargoWord(task.cargo?.kind)} on board and drives it to ${plainSite(destName)}`
           : atFsp ? `loads the ${task.cargo?.kg} kg of ${cargoWord(task.cargo?.kind)} at base and drives it to ${plainSite(destName)}`
           : `drives back to base, loads the ${cargoWord(task.cargo?.kind)} and takes it to ${plainSite(destName)}`)
@@ -928,6 +963,7 @@ export class Planner {
       out.push({
         vehicle: r.id, feasible: true, cost, breakdown, etaS: transitS, path: [r.pos, at], stayMin: Math.round(onStation),
         drops: own ? (own.type === "recon" ? "its scouting job" : "its current job") : undefined,
+        dropsPriority: own?.priority,
         plain: `${r.status === "landed" ? "takes off from base and" : own ? "stops its scouting job and" : ""} flies above them to pass their radio messages along (a flying "relay")`.trim(),
         value: `on station in ${mins(transitS)}`,
         note: `${km(transitM)} · can stay ~${Math.round(onStation)} min · ${leaving}`,
@@ -1234,31 +1270,49 @@ export class Planner {
 }
 
 // ==================================================================== search
-/**
- * Exact assignment: choose at most one option per need, each vehicle at most once,
- * minimising total cost (an unserved need costs `unserved[i]`). Depth-first branch and
- * bound: needs are ordered most-constrained first, options cheapest first, and a branch
- * is cut when its cost plus an optimistic bound for the remaining needs cannot beat the
- * best complete plan found so far.
- */
-export function branchAndBound(options: Option[][], unserved: number[]) {
-  const n = options.length;
-  const order = [...Array(n).keys()].sort((a, b) => feasibleCount(options[a]) - feasibleCount(options[b]) || unserved[b] - unserved[a]);
-  const sorted = order.map((i) => options[i].map((o, j) => ({ o, j })).filter((x) => x.o.feasible).sort((a, b) => a.o.cost - b.o.cost));
-  // optimistic remaining cost: each need's cheapest choice, ignoring vehicle conflicts
-  const lb = order.map((i, k) => Math.min(unserved[i], sorted[k][0]?.o.cost ?? Infinity));
-  const suffix = new Array(n + 1).fill(0);
-  for (let k = n - 1; k >= 0; k--) suffix[k] = suffix[k + 1] + lb[k];
+/** Ranked cost: compared component by component (lexicographic). A plain number is a one-component vector. */
+export type Vec = number[];
+const vecOf = (x: number | Vec): Vec => (typeof x === "number" ? [x] : x);
+const add = (a: Vec, b: Vec): Vec => a.map((v, k) => v + (b[k] ?? 0));
+/** a < b by the first component that differs (tiny tolerance so float noise doesn't decide) */
+export function lexLess(a: Vec, b: Vec): boolean {
+  for (let k = 0; k < Math.max(a.length, b.length); k++) {
+    const x = a[k] ?? 0, y = b[k] ?? 0;
+    if (Math.abs(x - y) > 1e-9 * Math.max(1, Math.abs(x), Math.abs(y))) return x < y;
+  }
+  return false;
+}
+const lexMin = (a: Vec, b: Vec) => (lexLess(b, a) ? b : a);
 
-  let best = Infinity;
+/**
+ * Exact assignment: choose at most one option per need, each vehicle at most once, minimising the RANKED total
+ * cost (an unserved need costs `unserved[i]`). Costs are vectors compared lexicographically, e.g.
+ * [primary deadlines missed, value lost, cost]; sums of vectors keep that order, so the bound stays valid.
+ * Depth-first branch and bound: needs are ordered most-constrained first, options best first, and a branch is
+ * cut when its cost plus an optimistic bound for the remaining needs cannot beat the best complete plan.
+ */
+export function branchAndBound(options: Option[][], unserved: (number | Vec)[]) {
+  const n = options.length;
+  const U = unserved.map(vecOf);
+  const V = (o: Option) => o.vec ?? [o.cost];
+  const dim = Math.max(1, ...U.map((u) => u.length), ...options.flat().map((o) => V(o).length));
+  const zero: Vec = new Array(dim).fill(0);
+  const order = [...Array(n).keys()].sort((a, b) => feasibleCount(options[a]) - feasibleCount(options[b]) || (lexLess(U[a], U[b]) ? 1 : lexLess(U[b], U[a]) ? -1 : 0));
+  const sorted = order.map((i) => options[i].map((o, j) => ({ o, j })).filter((x) => x.o.feasible).sort((a, b) => (lexLess(V(a.o), V(b.o)) ? -1 : lexLess(V(b.o), V(a.o)) ? 1 : 0)));
+  // optimistic remaining cost: each need's best choice, ignoring vehicle conflicts
+  const lb = order.map((i, k) => (sorted[k][0] ? lexMin(U[i], V(sorted[k][0].o)) : U[i]));
+  const suffix: Vec[] = new Array(n + 1).fill(zero);
+  for (let k = n - 1; k >= 0; k--) suffix[k] = add(suffix[k + 1], lb[k]);
+
+  let best: Vec | null = null;
   let bestChoice: number[] = new Array(n).fill(-1);
   const choice: number[] = new Array(n).fill(-1);
   const used = new Set<string>();
   let nodes = 0, plans = 0;
 
-  const dfs = (k: number, cost: number) => {
+  const dfs = (k: number, cost: Vec) => {
     nodes++;
-    if (cost + suffix[k] >= best) return;
+    if (best && !lexLess(add(cost, suffix[k]), best)) return;
     if (k === n) {
       plans++;
       best = cost;
@@ -1270,26 +1324,47 @@ export function branchAndBound(options: Option[][], unserved: number[]) {
       if (used.has(o.vehicle)) continue;
       used.add(o.vehicle);
       choice[i] = j;
-      dfs(k + 1, cost + o.cost);
+      dfs(k + 1, add(cost, V(o)));
       used.delete(o.vehicle);
     }
     choice[i] = -1;
-    dfs(k + 1, cost + unserved[i]);
+    dfs(k + 1, add(cost, U[i]));
   };
-  dfs(0, 0);
-  return { choice: bestChoice, cost: best === Infinity ? 0 : best, nodes, plans };
+  dfs(0, zero);
+  const costVec: Vec = best ?? zero;
+  return { choice: bestChoice, costVec, cost: costVec[costVec.length - 1], nodes, plans };
 }
 
-/** The obvious baseline: most urgent need first, cheapest free vehicle. */
-function greedyCost(options: Option[][], unserved: number[]): number {
-  const order = [...options.keys()].sort((a, b) => unserved[b] - unserved[a]);
+/** The obvious baseline: most valuable need first, best free vehicle for it (same ranked costs). */
+export function greedyChoice(options: Option[][], unserved: (number | Vec)[]) {
+  const U = unserved.map(vecOf);
+  const V = (o: Option) => o.vec ?? [o.cost];
+  const order = [...options.keys()].sort((a, b) => (lexLess(U[b], U[a]) ? -1 : lexLess(U[a], U[b]) ? 1 : 0));
   const used = new Set<string>();
-  let cost = 0;
+  const choice = new Array(options.length).fill(-1);
+  let total: Vec = new Array(Math.max(1, ...U.map((u) => u.length))).fill(0);
   for (const i of order) {
-    const o = options[i].filter((x) => x.feasible && !used.has(x.vehicle)).sort((a, b) => a.cost - b.cost)[0];
-    if (o && o.cost < unserved[i]) { used.add(o.vehicle); cost += o.cost; } else cost += unserved[i];
+    const best = options[i].map((o, j) => ({ o, j })).filter((x) => x.o.feasible && !used.has(x.o.vehicle))
+      .sort((a, b) => (lexLess(V(a.o), V(b.o)) ? -1 : lexLess(V(b.o), V(a.o)) ? 1 : 0))[0];
+    if (best && lexLess(V(best.o), U[i])) { used.add(best.o.vehicle); choice[i] = best.j; total = add(total, V(best.o)); } else total = add(total, U[i]);
   }
-  return cost;
+  return { choice, costVec: total };
+}
+
+/**
+ * A simple dispatcher's rule, for comparison: highest priority first, the vehicle that gets there soonest,
+ * ignoring the cost model entirely.
+ */
+export function priorityRuleChoice(options: Option[][], priority: number[]) {
+  const order = [...options.keys()].sort((a, b) => priority[a] - priority[b]);
+  const used = new Set<string>();
+  const choice = new Array(options.length).fill(-1);
+  for (const i of order) {
+    const best = options[i].map((o, j) => ({ o, j })).filter((x) => x.o.feasible && !used.has(x.o.vehicle))
+      .sort((a, b) => (a.o.etaS ?? Infinity) - (b.o.etaS ?? Infinity))[0];
+    if (best) { used.add(best.o.vehicle); choice[i] = best.j; }
+  }
+  return { choice };
 }
 
 const feasibleCount = (os: Option[]) => os.filter((o) => o.feasible).length;

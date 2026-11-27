@@ -230,7 +230,12 @@ test("cost sanity: branch and bound equals brute force on random instances; ever
   const w = new World();
   w.until(at("03:18"));
   for (const p of w.planner.proposals) {
-    assert.ok(p.search.cost <= p.search.greedyCost + 1e-6, `${p.label}: optimal ${p.search.cost} > greedy ${p.search.greedyCost}`);
+    // ranked: fewer missed primary deadlines, then less value lost, then lower cost
+    const o = p.search.objective!, g = p.search.greedyObjective!;
+    const rank = (x: typeof o) => [x.deadlinesMissed, x.valueLost, x.cost];
+    const [a, b] = [rank(o), rank(g)];
+    const k = a.findIndex((v, i) => Math.abs(v - b[i]) > 1e-6);
+    assert.ok(k < 0 || a[k] < b[k], `${p.label}: optimal ${a} ranks worse than greedy ${b}`);
     for (const c of p.changes) if (c.cost !== undefined && c.breakdown) {
       const sum = c.breakdown.reduce((n, b) => n + b.value, 0);
       assert.ok(Math.abs(sum - c.cost) < 1e-9, `${c.title}: cost ${c.cost} vs parts ${sum}`);
@@ -267,4 +272,16 @@ test("cargo on board counts only if there is enough of it, and loading happens a
   const m = w.v("ROVER-5").mode;
   assert.equal(m.kind, "drive");
   if (m.kind === "drive") assert.ok(haversineM(m.leg.to, w.sim.site("COY1")) < 1, "first leg goes to the origin (COY1) to load");
+});
+
+test("evaluation: runScenario is deterministic and reports the outcome", async () => {
+  const { runScenario, listScenarios } = await import("./harness");
+  const sets = new Set(listScenarios().map((s) => s.set));
+  assert.ok(sets.has("tuning") && sets.has("evaluation"), "both scenario sets exist");
+  const a = runScenario("tuning-storyline", { checks: false });
+  const b = runScenario("tuning-storyline", { checks: false });
+  const { computeMs: _a, ...ma } = a, { computeMs: _b, ...mb } = b;
+  assert.deepEqual(ma, mb, "same scenario, same outcome");
+  assert.equal(a.primaryMissed, 0, "the medical request is on time in the storyline");
+  assert.ok(a.deliveriesDone >= 4);
 });

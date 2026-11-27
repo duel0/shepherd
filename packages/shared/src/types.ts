@@ -98,6 +98,22 @@ export const ScriptEventSchema = z.discriminatedUnion("kind", [
 ]);
 export type ScriptEvent = z.infer<typeof ScriptEventSchema>;
 
+/**
+ * How plans are ranked (configurable per scenario). Plans are compared component by component, in `order`:
+ *  - "deadlines": primary objectives (tasks with priority ≤ primaryMaxPriority) that miss their deadline or go unserved
+ *  - "value": value of tasks left unserved or dropped (taskValue by priority; relayValuePerUnit per unit left out of contact)
+ *  - "cost": priority-weighted travel time, lateness, energy risk and plan changes (the old single cost)
+ * A component left out of `order` is ignored. E.g. a game that only rewards speed: ["cost"].
+ */
+export const ObjectiveSchema = z.object({
+  order: z.array(z.enum(["deadlines", "value", "cost"])).min(1).default(["deadlines", "value", "cost"]),
+  primaryMaxPriority: z.number().int().min(1).max(4).default(1),
+  taskValue: z.record(z.string(), z.number().min(0)).default({ "1": 100, "2": 40, "3": 10, "4": 4 }),
+  relayValuePerUnit: z.number().min(0).default(30),
+});
+export type Objective = z.infer<typeof ObjectiveSchema>;
+export const DEFAULT_OBJECTIVE: Objective = ObjectiveSchema.parse({});
+
 export const ScenarioSchema = z.object({
   schema: z.literal("shepherd.scenario/v1"),
   id: z.string(),
@@ -110,6 +126,8 @@ export const ScenarioSchema = z.object({
   graphics: GraphicsSchema.optional(),
   zones: z.array(ZoneSchema).default([]),
   script: z.array(ScriptEventSchema).default([]),
+  /** how plans are ranked; omitted = DEFAULT_OBJECTIVE */
+  objective: ObjectiveSchema.optional(),
 });
 export type Scenario = z.infer<typeof ScenarioSchema>;
 
@@ -336,6 +354,11 @@ export interface SearchStats {
   /** total cost of the chosen plan and of a greedy plan, same cost model */
   cost: number;
   greedyCost: number;
+  /** ranked outcome of the chosen plan and of the greedy plan: primary deadlines missed, value lost, cost */
+  objective?: { deadlinesMissed: number; valueLost: number; cost: number };
+  greedyObjective?: { deadlinesMissed: number; valueLost: number; cost: number };
+  /** which strategy produced the plan */
+  strategy?: "optimal" | "greedy" | "priority-rule";
 }
 
 export interface Proposal {

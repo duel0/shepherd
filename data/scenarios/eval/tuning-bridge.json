@@ -1,0 +1,3 @@
+{ "name": "Storyline with the main route cut", "set": "tuning", "description": "A bridge on the FSP–2nd Company route is out from 03:05.",
+  "base": "lt-brigade45-0310", "keepScript": true, "until": "05:00",
+  "events": [ { "at": "03:05", "injection": { "kind": "road-condition", "center": [25.27105, 54.44284], "radiusM": 250, "condition": "blocked", "name": "bridge out on the main route" } } ] }

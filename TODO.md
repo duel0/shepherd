@@ -100,12 +100,15 @@ Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `ap
   - `fleetSig()`: use only observed data (`v.report`), and include position and energy buckets.
   - *Done when:* new tests cover each case, plus a **cost sanity test** that recomputes each chosen plan's cost from
     scratch and fails on any mismatch; the storyline still plays.
-- [ ] **2. Ranked objective and evaluation scenarios** (P1, Vincenzo's evaluation depends on it).
+- [x] **2. Ranked objective and evaluation scenarios** (P1, Vincenzo's evaluation depends on it).
   - Compare plans in this order (configurable per scenario): hard constraints → primary objectives met before deadline →
     value of other completed tasks → delays, energy, plan changes.
   - Add `data/scenarios/eval/` with repeatable event sequences (separate tuning and evaluation sets) and a function
     in the test harness that runs a scenario to the end and returns metrics (objectives done, deadlines met, energy, reassignments, compute time).
   - *Done when:* Vincenzo can call that function with different strategies; document it at the top of `harness.ts`.
+  - **Note for Vincenzo (first results):** on these 6 scenarios optimal, greedy and priority-rule give almost the same
+    outcome (6 rovers, few simultaneous problems: little competition for vehicles). To show what optimisation buys,
+    the stress scenario needs scarcity: fewer free vehicles than urgent tasks, vehicles in different places, tight deadlines.
 - [ ] **3. Scale** (P1, challenge deliverable: "show how the workflow changes as the fleet grows").
   - Scenarios with 50 and 200 vehicles built from the real one, selectable at reset (and from the Injector Engine).
   - Faster re-planning: cache road routes, skip far-away vehicles. Today 1.2 s worst case at 200 vehicles; *target* under 300 ms.
