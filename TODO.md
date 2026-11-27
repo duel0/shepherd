@@ -135,19 +135,33 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
   - Port the 03:10 storyline test to the live path (worker + command batch); the original tests run the planner in-process.
   - Relay status: a receipt can read "COMPLETED" above "waiting to verify supported contacts"; align states and wording.
   - *Done when:* the full demo runs with Wi-Fi off and the new tests pass.
+  - Vincenzo progress: event replay after seek fixed; live WebSocket/worker/batch storyline, separate route-override,
+    and relay receipt regressions pass. Offline PMTiles basemap/terrain and local camera fallback are implemented;
+    both frontend builds pass. **Not done:** fresh-cache visual/offline rehearsal is blocked because browser access
+    is unavailable (native Chrome access approval timed out); Cemre's external-font task is also still pending.
+    Frontend changes remain uncommitted until the required browser check is possible.
 - [ ] **2. Integration** (P1, challenge deliverable, currently missing).
   - CoT export for ATAK / TAK: vehicles (APP-6 type), last known positions and approved routes as Cursor-on-Target over UDP/TCP.
   - Documented JSON / WebSocket API (read fleet, plans, tasks; send decisions) with a short example client.
   - `docs/INTEGRATION.md`: C2 feed, STANAG 4586 / MAVLink vehicle adapters, where human approval sits, what stays on the vehicle; one diagram.
   - *Done when:* the fleet shows live in ATAK or WinTAK during a test run.
+  - Vincenzo progress: opt-in CoT UDP/TCP exporter, observed-state read APIs, decision example client and
+    `docs/INTEGRATION.md` implemented with loopback/live-server tests. **Not done:** a real ATAK/WinTAK receiver
+    endpoint is needed for rendering acceptance; do not claim a demonstrated vehicle adapter.
 - [ ] **3. Evaluation** (P1, needs Francesco's task 2).
   - Strategy comparison on identical information: simple priority rule · current planner · new planner · exhaustive
     reference on tiny cases. Metrics: objectives done, deadlines met, energy, reassignments, compute time.
   - Greedy vs optimal on a stress scenario where they differ.
   - *Done when:* one command prints a comparison table; numbers go to Cemre for the slides.
+  - Blocked: Francesco's task 2 has not supplied the end-to-end strategy evaluation harness/scenarios yet;
+    `harness.ts` still runs only the current in-process planner. No comparison numbers have been invented.
 - [ ] **4. After-action view** (P2): timeline of the night (events, plans, decisions), ending on Cemre's scoreboard.
+  - Pending coordination: Cemre's scoreboard component is not present yet; the view also needs the unavailable
+    browser check. Keep the existing event/decision history intact until that UI can be integrated and verified.
 - [ ] **5. Later** (P2): anytime planning (feasible plan fast, improved within the time limit, labelled "feasible /
       best within time / proven optimal"); explicit re-plan conditions (deadline threatened, resource freed, big improvement).
+  - Pending coordination with Francesco: streaming improved solutions and claiming optimality require changes to
+    the solver in his `planner.ts`; do not label the current worker output with unimplemented quality guarantees.
 
 ---
 

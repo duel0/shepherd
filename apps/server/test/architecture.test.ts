@@ -5,6 +5,44 @@ import { PlannerHost } from "../src/planner-host";
 import { Monitor } from "../src/monitor";
 import { executeBatch } from "../src/commands";
 import { ClientSchema } from "../src/client-schema";
+import { createWorld } from "../src/world";
+
+test("relay receipts distinguish transit, verified restoration and later contact loss", async () => {
+  const { sim } = createWorld();
+  const host = new PlannerHost(10_000);
+  try {
+    sim.seek(at("03:13") + 21);
+    const reply = await host.request({ frame: sim.observedFrame(), triggers: ["jamming"] });
+    const proposal = reply.plan.proposals.find((p) => p.changes.some((c) => c.kind === "relay" && c.status === "pending"))!;
+    assert.ok(proposal);
+    const relay = proposal.changes.find((c) => c.kind === "relay")!;
+    const decision = await host.request({ frame: sim.observedFrame(), triggers: [], decision: { type: "decide", proposalId: proposal.id, changeId: relay.id, action: "approve" } });
+    const receipt = executeBatch(sim, decision.intents);
+    assert.equal(receipt.ok, true, receipt.detail);
+    const find = (r: typeof reply) => r.plan.proposals.flatMap((p) => p.changes).find((c) => c.id === relay.id)!;
+    const accepted = find(await host.request({ frame: sim.observedFrame(), triggers: [], receipt }));
+    assert.equal(accepted.execution?.state, "confirmed");
+    assert.notEqual(accepted.progress?.state, "done", "acceptance alone cannot establish contact restoration");
+    const unverified = sim.observedFrame();
+    const aircraft = unverified.vehicles.find((v) => v.spec.id === relay.vehicle)!;
+    aircraft.mode = { kind: "orbit", center: relay.at!, radiusM: 100, angle: 0, relay: true };
+    for (const id of relay.verifies ?? []) unverified.vehicles.find((v) => v.spec.id === id)!.report.contact = false;
+    const waiting = find(await host.request({ frame: unverified, triggers: [] }));
+    assert.equal(waiting.execution?.state, "confirmed");
+    assert.match(waiting.progress!.text, /waiting to verify/);
+    sim.seek(at("03:17"));
+    const verified = find(await host.request({ frame: sim.observedFrame(), triggers: [] }));
+    assert.equal(verified.execution?.state, "completed");
+    assert.match(verified.progress!.text, /supported contacts verified/);
+    const lost = sim.observedFrame();
+    lost.vehicles.find((v) => v.spec.id === relay.verifies![0])!.report.contact = false;
+    const historical = find(await host.request({ frame: lost, triggers: [] }));
+    assert.equal(historical.execution?.state, "completed", "an observed restoration remains a historical achievement");
+    assert.equal(historical.progress?.state, "done");
+    assert.doesNotMatch(historical.progress!.text, /waiting to verify/);
+    assert.match(historical.progress!.text, /out of contact again/);
+  } finally { host.close(); }
+});
 
 test("observed snapshots do not reveal hidden movement, health or task completion", () => {
   const w = new World();

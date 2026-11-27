@@ -1,0 +1,235 @@
+# SHEPHERD integration
+
+## What works today
+
+The server runs simulated vehicles. Its JSON/WebSocket interface and optional
+read-only Cursor-on-Target (CoT) exporter use the operator's **observed picture**.
+Neither exports hidden simulation movement, health or task completion.
+
+The CoT encoder, UDP/TCP transports, live server wiring and example client have
+automated loopback tests. **Rendering in ATAK/WinTAK has not yet been verified.**
+MAVLink and STANAG 4586 vehicle adapters are target architecture, not implemented
+interfaces or a claim of interoperability certification.
+
+## Logical interface architecture
+
+```mermaid
+classDiagram
+    direction LR
+    class Operator {
+        <<actor>>
+        reviewProposal()
+        authorizeChange()
+    }
+    class SHEPHERD {
+        <<implemented>>
+        observedFleetPicture
+        independentMonitor
+        planningWorker
+        approvalAndPreflight
+        commandReceipts
+    }
+    class JSONWebSocketAPI {
+        <<implemented>>
+        readObservedState()
+        submitSessionBoundDecision()
+    }
+    class CoTExporter {
+        <<implemented_read_only>>
+        observedVehicleTracks
+        acceptedApprovedRoutes
+        publishUDP()
+        publishTCP()
+    }
+    class TAKClient {
+        <<external_acceptance_pending>>
+        displayTracksAndRoutes()
+    }
+    class Simulator {
+        <<implemented>>
+        syntheticTelemetry
+        synchronousCommandAcceptance
+    }
+    class VehicleGateway {
+        <<planned>>
+        normalizeTelemetry()
+        translateApprovedCommands()
+        reportAcknowledgements()
+    }
+    class VehicleAutonomy {
+        <<external_planned>>
+        executeMission()
+        enforceOnboardSafety()
+    }
+    Operator --> JSONWebSocketAPI : reviews and decides
+    JSONWebSocketAPI --> SHEPHERD : validated client messages
+    SHEPHERD --> CoTExporter : observed state and accepted routes
+    CoTExporter --> TAKClient : CoT XML over UDP or TCP
+    SHEPHERD --> Simulator : current command path
+    Simulator --> SHEPHERD : received observations
+    SHEPHERD ..> VehicleGateway : future command path
+    VehicleGateway ..> SHEPHERD : future telemetry and receipts
+    VehicleGateway ..> VehicleAutonomy : MAVLink or platform-specific interface
+```
+
+CoT is a display feed: receiving a TAK track never authorizes a command.
+The simulator currently accepts a validated batch synchronously. A future
+gateway must distinguish operator approval, dispatch, vehicle acceptance and
+observed completion; it cannot inherit the simulator's atomic-batch assumption.
+
+## JSON read API
+
+Default server: `http://127.0.0.1:8787`. All responses are JSON. Positions are
+`[longitude, latitude]` in WGS84 degrees; mission times and deadlines are seconds
+since the scenario start, speed is a simulation-time multiplier, energy is 0–1.
+
+| Endpoint | Response fields |
+|---|---|
+| `GET /api/health` | `ok`, `session`, `t`, vehicle count, planner status |
+| `GET /api/state` | `schema: shepherd.state/v1`, `session`, `t`, `speed`, observed `vehicles`, `plan`, `monitor` |
+| `GET /api/fleet` | `session`, `t`, observed `vehicles` |
+| `GET /api/plan` | `session`, `t`, `plan` (tasks, proposals, constraints, zones, next script time, authority) |
+| `GET /api/tasks` | `session`, `t`, observed `tasks` |
+| `GET /api/integration` | CoT configuration/status, counters and latest transport error |
+
+Use `/api/state` when a coherent read is needed; separate requests may span
+simulation updates. Planning is asynchronous, so a proposal may precede the
+latest observation. Dispatch always rechecks feasibility. Planned ETAs are not
+completion evidence. A disconnected vehicle's fields retain their last received
+values; inspect `contact` and `lastContact` before treating them as current.
+
+## WebSocket protocol and decisions
+
+Connect to `ws://127.0.0.1:8787/ws` for the operator picture. The separate exercise
+control connection `/ws?role=instructor` also receives synthetic ground truth;
+the role parameter is not authentication.
+
+Every server message has `session` and an increasing `seq`. Sequence gaps are
+normal because some messages go to a single client. Discard wrong-session,
+duplicate and out-of-order updates. An `init` replaces the client's snapshot;
+it is sent at connection, reset and after fast-forward. Reset changes session.
+
+| Message | Main content |
+|---|---|
+| `init` | Scenario metadata, sites, routes, waterways, last 50 visible events, graphics, plan, clock, vehicles, monitor |
+| `tick` | `t`, `speed`, observed `vehicles`; 10 Hz, including while paused |
+| `plan` | Complete `plan` snapshot |
+| `routes` | Observed route geometry keyed by vehicle |
+| `events` | Newly visible events to append; hidden simulation events are excluded |
+| `monitor` | Anomaly lifecycle and planner status |
+| `error` | Human-readable `message`; no success should be inferred |
+
+Send a decision only after initialization and a fresh tick. Include the current
+session on **every** command. For example:
+
+```json
+{"type":"decide","session":"<current-session>","proposalId":"P1","changeId":"P1-1","action":"approve"}
+```
+
+Supported review messages:
+
+- `decide`: `proposalId`, `changeId`, `action` (`approve` / `reject`), optional
+  `override` (`avoid-route`, `block-route`, `exclude-vehicle`) or `alternative` vehicle ID.
+- `decide-issue`: `proposalId`, `issueId`, `action`, optional `override`.
+- `approve-all`: `proposalId`.
+- `remove-constraint`: `id`.
+- `acknowledge-anomaly`: `id`.
+- `retry-planner`: retry after a planner failure.
+- `set-authority`: `level` (`ask-all`, `routine`, `auto`); changes delegated policy.
+
+Exercise controls (`setSpeed`, `seek`, `reset`, `inject`, `fire-script`) are defined
+in `apps/server/src/client-schema.ts`. They are not vehicle-adapter commands.
+This demo has no authentication, authorization roles or TLS; those are deployment
+work, not properties supplied by the session ID.
+
+Observe the resulting plan's change status, `execution` and `progress`. No separate
+success acknowledgement is sent for receipt of a client message. An approved
+change can still fail preflight. `confirmed` means the simulator accepted the
+command; `completed` requires an observed effect. Never queue commands for replay
+after reconnect or reset.
+
+Run the example client with Node 22+:
+
+```powershell
+node scripts/example-client.mjs
+# After reviewing the current proposal, explicit mutation:
+node scripts/example-client.mjs --approve P1
+```
+
+It reads the API, waits for a live WebSocket tick and closes. The default sends
+no commands. Set `SHEPHERD_URL` to change the server URL.
+
+## CoT / ATAK / WinTAK setup
+
+The exporter is off by default. Configure the intended receiver before starting
+the server, for example in PowerShell:
+
+```powershell
+$env:SHEPHERD_COT_URL = 'udp://127.0.0.1:4242'
+npm.cmd run dev
+```
+
+For a phone, replace loopback with that phone's reachable IP and the port of its
+configured CoT UDP input. Both devices must be on the same reachable network.
+For a compatible XML TCP input use `tcp://<host>:<port>`. The exporter initiates
+the connection, streams newline-separated XML, and retries connection setup on
+later publish intervals. TLS and TAK Protocol protobuf negotiation are not built.
+Configure the TAK client's input explicitly; a product's default port is not
+assumed by SHEPHERD.
+
+At approximately 1 Hz of wall time, including a paused scenario, the feed sends:
+
+- Stable session-scoped vehicle UIDs, friendly ground/air/surface CoT types,
+  callsigns, observed positions, and speed in m/s for vehicles in contact.
+- Clearly marked **SIMULATED** remarks. Disconnected units are labelled as last
+  known positions. Their observation timestamp and expiry do not advance merely
+  because the exporter republishes them. Expiry is 60 seconds after observation.
+- The latest approved, **confirmed** route per vehicle as a `b-m-r` route with
+  waypoint/control-point links. Pending, failed, unconfirmed and finished routes
+  are not refreshed. Replaced/finished routes expire at the receiver.
+
+The simulation supplies MSL height without an ellipsoid conversion or validated
+accuracy estimate, so CoT HAE/CE/LE use the unknown sentinel instead of false
+precision. Exact platform glyphs and route rendering require receiver validation.
+
+Each UDP event is one datagram. Oversized events (>60,000 bytes) are dropped,
+counted and retried on future snapshots; route geometry is never silently
+simplified into shortcut segments. UDP has no receipt guarantee. TCP has bounded
+buffering; `sent` means handed to the transport, not displayed or accepted by TAK.
+An unavailable receiver does not block simulation or monitoring.
+
+Acceptance check on a real receiver, still pending:
+
+1. Start with export enabled and configure the receiver's matching input.
+2. Confirm all fleet callsigns, symbol dimensions and positions on the map.
+3. Advance to 03:10; confirm proposed routes are absent until approved.
+4. Approve; confirm the new route appears with the accepted geometry.
+5. Inject radio loss; check LKP wording and eventual expiry without false updates.
+6. Reset; check that new session UIDs appear and old tracks/routes expire.
+
+## Future vehicle gateways
+
+| Boundary | Required behavior | Current status |
+|---|---|---|
+| C2 situation feed | Observed tracks and accepted routes through CoT or JSON | Implemented; TAK rendering acceptance pending |
+| MAVLink gateway | Normalize telemetry; translate approved task/route intents; correlate vehicle acknowledgements and observed effects | Not implemented; requires SITL acceptance before hardware |
+| STANAG 4586 gateway | Integrate through a platform-specific interface with defined control authority and message mappings | Architecture only; compliance not demonstrated |
+| Onboard autonomy | Retain vehicle-level lost-link behavior, geofences, collision avoidance and platform limits | Represented by simplified simulator behaviors; physical behavior not validated |
+
+The supervisory approval gate remains in SHEPHERD. Gateways may reject commands
+that violate platform limits. A transport connection or mission-upload receipt
+must never bypass human authority or count as mission completion.
+
+## Validation and references
+
+`npm test` covers XML escaping, coordinates, LKP expiry, reset isolation, approved
+route filtering, bounded UDP/TCP transport, live server export, read APIs and the
+read-only example client. It also runs the 03:10 storyline through WebSocket,
+the real worker and command batch, including a separate route-override test.
+
+CoT route type and link attributes follow the public
+[ATAK route implementation](https://github.com/deptofdefense/AndroidTacticalAssaultKit-CIV/blob/main/atak/ATAK/app/src/main/java/com/atakmap/android/routes/Route.java).
+TAK XML versus protobuf negotiation is documented in the public
+[TAK transport protocol](https://github.com/deptofdefense/AndroidTacticalAssaultKit-CIV/blob/main/commoncommo/core/impl/protobuf/protocol.txt).
+These references define format expectations; loopback tests do not establish
+end-to-end ATAK/WinTAK interoperability.
