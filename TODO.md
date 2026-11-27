@@ -140,6 +140,9 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
     both frontend builds pass. **Not done:** fresh-cache visual/offline rehearsal is blocked because browser access
     is unavailable (native Chrome access approval timed out); Cemre's external-font task is also still pending.
     Frontend changes remain uncommitted until the required browser check is possible.
+  - Additional reliability fix: a reproduced structured-clone failure no longer leaves the planner host busy.
+    Startup failures, malformed worker replies, worker exits, wrong IDs and concurrent requests now have
+    recovery regressions; failed replies preserve the last good checkpoint. This does not replace offline/UI acceptance.
 - [ ] **2. Integration** (P1, challenge deliverable, currently missing).
   - CoT export for ATAK / TAK: vehicles (APP-6 type), last known positions and approved routes as Cursor-on-Target over UDP/TCP.
   - Documented JSON / WebSocket API (read fleet, plans, tasks; send decisions) with a short example client.

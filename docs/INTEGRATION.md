@@ -152,6 +152,14 @@ Supported review messages:
 - `retry-planner`: retry after a planner failure.
 - `set-authority`: `level` (`ask-all`, `routine`, `auto`); changes delegated policy.
 
+Worker startup and request-cloning failures reject the job without leaving the
+host stuck busy. A malformed reply envelope, malformed event list or unsupported
+command kind fails the worker job before replacing the last good checkpoint.
+Wrong request IDs cannot settle the active request. Recovery uses the preserved
+checkpoint and the current observed frame; it does not replay old command intents.
+These are internal protocol checks; command feasibility is still rechecked by the
+dispatcher, and external client commands still pass the client schema.
+
 Exercise controls (`setSpeed`, `seek`, `reset`, `inject`, `fire-script`) are defined
 in `apps/server/src/client-schema.ts`. They are not vehicle-adapter commands.
 This demo has no authentication, authorization roles or TLS; those are deployment
