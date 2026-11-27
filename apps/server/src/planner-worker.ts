@@ -20,6 +20,8 @@ sim.cmdRecovery = (vehicle) => { intents.push({ kind: "recovery", vehicle }); re
 
 parentPort!.on("message", (request: PlannerRequest) => {
   sim.loadObservedFrame(request.frame);
+  // Opt-in internal capability. Default stays exact until UI proof labels are verified.
+  planner.setSearchBudget(request.searchBudget);
   sim.events.length = 0;
   intents = [];
   if (request.checkpoint) { planner.restore(request.checkpoint); planner.run(["worker recovered"]); }

@@ -168,8 +168,12 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
     the solver in his `planner.ts`; do not label the current worker output with unimplemented quality guarantees.
   - Vincenzo progress: additional observed-state triggers now detect resources becoming free and threatened
     delivery deadlines (including unloading), once per episode. Missing telemetry does not create a fresh ETA claim.
-    Periodic/event planning and the approval gate remain in place. Anytime result streaming and material-improvement
-    thresholds are still pending; this task is not complete.
+    Periodic/event planning and the approval gate remain in place. A budgeted assignment search is now implemented
+    and checked against an independent exhaustive reference on 120 scalar/ranked cases; the real worker exposes
+    explicit feasible / best-within-budget / proven-optimal metadata through an opt-in internal request.
+    The default live path remains exact until the local proof-label UI update can be visually checked and committed.
+    Intermediate proposal streaming, material-improvement thresholds and integration with Francesco's newer planner
+    are still pending; this task is not complete.
 
 ---
 

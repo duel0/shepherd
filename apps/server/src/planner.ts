@@ -7,8 +7,8 @@
 //      the OPTIONS: each vehicle that could do it, with a cost (priority-weighted arrival time
 //      and lateness, what it has to drop, energy risk). Routes come from A* on the road graph.
 //   3. BRANCH AND BOUND over every combination of options (plus "leave unserved") finds the
-//      plan with the lowest total cost: provably optimal under the cost model. A greedy plan
-//      is scored too, so the gain is visible.
+//      plan with the lowest total cost when search finishes. Optional bounded search
+//      reports its proof status explicitly. A greedy baseline is scored too.
 //   4. Explain each problem in plain language: problem → why → solution, with the steps.
 import {
   haversineM, isAir,
@@ -16,6 +16,7 @@ import {
   type SearchStats, type Story, type StoryStep, type Task, type VehicleState,
 } from "@shepherd/shared";
 import { ENERGY_PER_MIN, PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, RANGE_AIR_M, RANGE_HOP_M, SCOUT_FRESH_S, SPEED_KMH, UGV_ENERGY_PER_KM, type Simulation } from "./sim";
+import { anytimeAssignment, type SearchBudget } from "./integration/anytime-assignment";
 
 const RESERVE = 0.03; // UGV energy kept back on arrival
 const ROAD_FACTOR = 1.35; // straight line → road distance estimate
@@ -103,7 +104,8 @@ export class Planner {
   private constraintRevision = 0;
   private proposalConstraintRevision = -1;
 
-  constructor(private sim: Simulation) {}
+  constructor(private sim: Simulation, private searchBudget?: SearchBudget) {}
+  setSearchBudget(budget?: SearchBudget) { this.searchBudget = budget; }
 
   setAuthority(level: Authority) {
     if (level === this.authority) return;
@@ -386,7 +388,7 @@ export class Planner {
     const unserved = needs.map((n) => (n.kind === "deliver" ? UNSERVED[n.task.priority] ?? 1500 : RELAY_UNSERVED_PER_UNIT * n.covers.length));
 
     // ---- 3. optimal assignment by branch and bound (vehicles used at most once)
-    const result = branchAndBound(options, unserved);
+    const result = branchAndBound(options, unserved, this.searchBudget);
     const greedy = greedyCost(options, unserved);
 
     // ---- 4. turn the chosen options into steps and plain-language issues
@@ -597,8 +599,12 @@ export class Planner {
     }
     this.carry = [];
 
+    const quality = "quality" in result ? result.quality : "proven-optimal";
+    const qualityLabel = { feasible: "Feasible assignment", "best-within-budget": "Best assignment found within search budget", "proven-optimal": "Proven optimal assignment under the cost model" }[quality];
     const search: SearchStats = {
-      method: "Branch and bound over all vehicle assignments · A* road routing",
+      method: `${qualityLabel} · A* road routing`,
+      quality,
+      ...("firstFeasibleMs" in result ? { firstFeasibleMs: result.firstFeasibleMs, searchMs: result.searchMs } : {}),
       needs: needs.length, plansEvaluated: result.plans, nodes: result.nodes,
       possiblePlans: options.reduce((n, o) => n * (o.filter((x) => x.feasible).length + 1), 1),
       cost: Math.round(result.cost), greedyCost: Math.round(greedy),
@@ -629,7 +635,7 @@ export class Planner {
     this.proposals.push(proposal);
     this.proposalConstraintRevision = this.constraintRevision;
     this.version++;
-    this.sim.emit("SHEPHERD", "warn", "plan", `${proposal.label}: ${proposal.issues.map((x) => x.problem).join(" ")} (optimal of ${search.possiblePlans} plans, ${proposal.solveMs} ms)`);
+    this.sim.emit("SHEPHERD", "warn", "plan", `${proposal.label}: ${proposal.issues.map((x) => x.problem).join(" ")} (${qualityLabel}; ${search.possiblePlans} possible plans, ${proposal.solveMs} ms)`);
     return proposal;
   }
 
@@ -1108,7 +1114,8 @@ export class Planner {
  * is cut when its cost plus an optimistic bound for the remaining needs cannot beat the
  * best complete plan found so far.
  */
-export function branchAndBound(options: Option[][], unserved: number[]) {
+export function branchAndBound(options: Option[][], unserved: number[], budget?: SearchBudget) {
+  if (budget) return anytimeAssignment(options, unserved, budget);
   const n = options.length;
   const order = [...Array(n).keys()].sort((a, b) => feasibleCount(options[a]) - feasibleCount(options[b]) || unserved[b] - unserved[a]);
   const sorted = order.map((i) => options[i].map((o, j) => ({ o, j })).filter((x) => x.o.feasible).sort((a, b) => a.o.cost - b.o.cost));

@@ -1,5 +1,6 @@
 import type { ClientMessage, LonLat, PlanState, SimEvent } from "@shepherd/shared";
 import type { ObservedFrame } from "./sim";
+import type { SearchBudget } from "./integration/anytime-assignment";
 
 export type DecisionMessage = Extract<ClientMessage, { type: "decide" | "decide-issue" | "approve-all" | "remove-constraint" | "set-authority" }>;
 export type Intent =
@@ -8,5 +9,5 @@ export type Intent =
   | { kind: "relay"; vehicle: string; at: LonLat; radius: number; label: string }
   | { kind: "recon"; vehicle: string; path: LonLat[]; label: string }
   | { kind: "recovery"; vehicle: string };
-export interface PlannerRequest { id: number; frame: ObservedFrame; triggers: string[]; decision?: DecisionMessage; receipt?: { ok: boolean; detail?: string }; checkpoint?: unknown }
+export interface PlannerRequest { id: number; frame: ObservedFrame; triggers: string[]; decision?: DecisionMessage; receipt?: { ok: boolean; detail?: string }; checkpoint?: unknown; searchBudget?: SearchBudget }
 export interface PlannerReply { id: number; plan: PlanState; events: SimEvent[]; intents: Intent[]; checkpoint: unknown }

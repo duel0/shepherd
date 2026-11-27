@@ -168,8 +168,23 @@ replanning when a received vehicle report becomes free for reassessment or an
 observed delivery ETA plus the two-minute unload phase exceeds its deadline.
 Unassigned deliveries also trigger within 60 seconds of their deadline. These
 triggers are coalesced per episode and never authorize action. Missing telemetry
-does not support a fresh ETA claim. Anytime solver streaming and material-cost
-improvement thresholds are not implemented by these checks.
+does not support a fresh ETA claim. Material-cost improvement thresholds are
+not implemented by these checks.
+
+The worker also supports an **opt-in internal** `searchBudget` with `milliseconds`
+and optional `maxNodes`. It builds a greedy feasible incumbent, then improves it
+within that budget. Returned search metadata distinguishes `feasible`,
+`best-within-budget` and `proven-optimal`; the proof concerns one assignment under
+the current cost model. `firstFeasibleMs` measures incumbent construction;
+`searchMs` includes construction and improvement. Candidate generation/routing
+precede this search, and the outer worker timeout still covers the whole job.
+
+The default server does not supply a budget, so its live path remains exact.
+No public WebSocket command enables the internal option. This prevents the old
+frontend's unconditional optimum wording from mislabelling a budget-limited
+result. The small frontend proof-label update is prepared locally but requires
+browser verification before commit/activation. Incumbents are improved inside the
+worker; intermediate full proposals are not streamed to the operator.
 
 Run the example client with Node 22+:
 

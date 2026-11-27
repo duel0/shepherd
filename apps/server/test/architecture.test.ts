@@ -15,6 +15,7 @@ test("relay receipts distinguish transit, verified restoration and later contact
     const reply = await host.request({ frame: sim.observedFrame(), triggers: ["jamming"] });
     const proposal = reply.plan.proposals.find((p) => p.changes.some((c) => c.kind === "relay" && c.status === "pending"))!;
     assert.ok(proposal);
+    assert.ok(["feasible", "best-within-budget", "proven-optimal"].includes(proposal.search.quality ?? ""));
     const relay = proposal.changes.find((c) => c.kind === "relay")!;
     const decision = await host.request({ frame: sim.observedFrame(), triggers: [], decision: { type: "decide", proposalId: proposal.id, changeId: relay.id, action: "approve" } });
     const receipt = executeBatch(sim, decision.intents);
@@ -106,9 +107,11 @@ test("real worker computes proposals, dispatches intents and confirms receipts",
   w.until(at("03:11"));
   const host = new PlannerHost(10_000);
   try {
-    const reply = await host.request({ frame: w.sim.observedFrame(), triggers: ["test"] });
+    const reply = await host.request({ frame: w.sim.observedFrame(), triggers: ["test"], searchBudget: { milliseconds: 0 } });
     const proposal = reply.plan.proposals.find((p) => p.changes.some((c) => c.status === "pending"));
     assert.ok(proposal);
+    assert.equal(proposal.search.quality, "feasible", "budgeted worker cannot claim an unproven optimum");
+    assert.ok(reply.events.some((e) => e.code === "plan" && e.text.includes("Feasible assignment")));
     const decision = await host.request({ frame: w.sim.observedFrame(), triggers: [], decision: { type: "approve-all", proposalId: proposal.id } });
     assert.ok(decision.intents.length > 0);
     assert.ok(decision.plan.proposals.flatMap((p) => p.changes).some((c) => c.execution?.state === "sent"));

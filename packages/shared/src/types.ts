@@ -303,6 +303,10 @@ export interface Issue {
 /** How the plan was found. */
 export interface SearchStats {
   method: string;
+  /** Proof scope is this assignment under its stated cost model, not the whole mission. */
+  quality?: "feasible" | "best-within-budget" | "proven-optimal";
+  firstFeasibleMs?: number;
+  searchMs?: number;
   /** decisions the search had to make (deliveries, relays) */
   needs: number;
   /** complete plans scored */
