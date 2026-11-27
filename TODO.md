@@ -1,0 +1,169 @@
+# SHEPHERD · TODO before the demo
+
+Team: **Francesco**, **Vincenzo**, **Cemre**. Each person has one branch and one section below.
+To start, tell your coding agent: **"Read TODO.md. I am <name>. Start."**
+
+---
+
+## Instructions for the agent (read fully before doing anything)
+
+1. **Find your person's section** below and work only on it, top to bottom. Tasks are in priority order;
+   finish one (including its "Done when") before starting the next.
+2. **Branch:** work on the person's branch (`francesco`, `vincenzo` or `cemre`). If it doesn't exist:
+   `git checkout main && git pull && git checkout -b <name>`. If it exists: `git checkout <name> && git pull --rebase origin main`.
+3. **Read for context first:** [README.md](README.md) (the challenge), [SPEC.md](SPEC.md),
+   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (state ownership, worker, protocol), [docs/ALGORITHMS.md](docs/ALGORITHMS.md)
+   (how the planner decides). Then the files named in your task.
+4. **Stay in your files.** Each section lists the files that person owns. If you must change a file owned by someone else,
+   keep the change minimal and additive, and say so in the commit message. `packages/shared/src/types.ts` is shared:
+   only add fields/types, never rename or remove.
+5. **Before every commit:** `npm run typecheck`, `npm test`, `npm run test:web` must pass. For UI work, also open the app
+   and check it in the browser. Never commit with failing checks.
+6. **Commit small and often** with clear messages. Push your branch. Merge into `main` only when a whole task is done and
+   checks pass: `git checkout main && git pull && git merge --no-ff <name> && git push`, then rebase your branch on `main`.
+7. **Tick the box** (`- [x]`) in your own section when a task is done (in the same commit). Don't edit other sections.
+8. **`main` must always run the demo** (the 03:10 storyline, see below). Merge freeze 2 h before the demo: fixes only.
+9. If a task is unclear or blocked by someone else's work, skip to the next one and leave a short note under the task.
+
+### Run and check
+
+```bash
+npm install
+npm run dev            # server :8787 · SHEPHERD (operator) http://localhost:5173 · Injector Engine http://localhost:5174
+npm run typecheck && npm test && npm run test:web
+```
+
+**The 03:10 storyline (must keep working):** in SHEPHERD press ⏭ once per event. At 03:10 ROVER-3's battery fails →
+plan "ROVER-3 home, ROVER-5 takes the ammo". At 03:13 jamming cuts ROVER-2/4 off → plan "HAWK-2 becomes a relay".
+At 03:17 a P1 medical request → plan "ROVER-6 delivers, before the deadline". Approve; rejecting a route with
+"prefer another route" must re-plan around it.
+
+### Code map
+
+| Area | Files |
+|---|---|
+| Simulation (vehicles, energy, comms, faults, scripted events) | `apps/server/src/sim.ts`, `sensors.ts`, `roads.ts` (A*), `dem.ts` |
+| Planner (problems → options → branch and bound → plain-language cards) | `apps/server/src/planner.ts` |
+| Server loop, protocol, worker, command batch, monitoring | `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `planner-protocol.ts`, `commands.ts`, `monitor.ts`, `client-schema.ts` |
+| Shared types | `packages/shared/src/types.ts` |
+| Scenario data | `data/scenarios/lt-brigade45-0310.json`, `data/roads.json` |
+| Operator UI (:5173) | `apps/web/src/` (`MapView.tsx`, `PlanPanel.tsx`, `Story.tsx`, `PlanViz.tsx`, `FleetPanel.tsx`, `MonitoringPanel.tsx`, `TopBar.tsx`, `store.ts`, `ws.ts`, `styles.css`) |
+| Injector Engine UI (:5174) | `apps/web/src/injector/`, `apps/web/injector.html`, `apps/web/vite.injector.config.ts` |
+| Tests | `apps/server/test/*.test.ts` (harness in `harness.ts`), `apps/web/test/*.test.ts` |
+
+---
+
+## Francesco · branch `francesco` · model, planner core, scale
+
+Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `apps/server/test/planner.test.ts`,
+`apps/server/test/harness.ts`, `apps/web/src/MapView.tsx`, `apps/web/src/symbols.ts`.
+
+- [ ] **1. Planner correctness** (P1, first: every later measurement depends on it). In `planner.ts` (`deliveryOptions`, energy checks):
+  - Vehicle capacity: add `capacityKg` to the vehicle spec (shared types + scenario JSON); an option is infeasible if the load exceeds it.
+  - "Already carrying it" (`hasCargo`) must check quantity, not only cargo kind.
+  - Load at the task's declared `from` site, not always the base (or restrict scenarios to one origin and document it).
+  - Return trip: replace `haversine × ROAD_FACTOR` with a real road route that respects forbidden roads.
+  - Costs: stop rounding cost parts before summing (`parts()`); round only for display.
+  - `fleetSig()`: use only observed data (`v.report`), and include position and energy buckets.
+  - *Done when:* new tests cover each case, plus a **cost sanity test** that recomputes each chosen plan's cost from
+    scratch and fails on any mismatch; the storyline still plays.
+- [ ] **2. Ranked objective and evaluation scenarios** (P1, Vincenzo's evaluation depends on it).
+  - Compare plans in this order (configurable per scenario): hard constraints → primary objectives met before deadline →
+    value of other completed tasks → delays, energy, plan changes.
+  - Add `data/scenarios/eval/` with repeatable event sequences (separate tuning and evaluation sets) and a function
+    in the test harness that runs a scenario to the end and returns metrics (objectives done, deadlines met, energy, reassignments, compute time).
+  - *Done when:* Vincenzo can call that function with different strategies; document it at the top of `harness.ts`.
+- [ ] **3. Scale** (P1, challenge deliverable: "show how the workflow changes as the fleet grows").
+  - Scenarios with 50 and 200 vehicles built from the real one, selectable at reset (and from the Injector Engine).
+  - Faster re-planning: cache road routes, skip far-away vehicles. Today 1.2 s worst case at 200 vehicles; *target* under 300 ms.
+  - Browser: redraw a map symbol only when that vehicle changes (today every symbol redraws 10× per second).
+  - *Done when:* 200 vehicles run smoothly (≥30 fps) on the demo laptop and the storyline works at 200.
+- [ ] **4. Plan alternatives** (P2).
+  - "What if I choose this alternative?": re-plan with it enforced, show whole-plan consequences instead of single-option cost.
+  - Decide-by times on waiting decisions ("decide by 03:14 or ROVER-3 runs flat").
+  - Robots that become free soon are candidates, not only idle ones.
+  - "Search" task type (UAV area search with coverage); the challenge lists it and we don't have it.
+- [ ] **5. ALGORITHMS.md:** state honestly that today's planner is iteration 1 ("who does what now", optimal for that
+      decision under our cost model) and planning over time is iteration 2. Cemre reviews the wording.
+
+---
+
+## Vincenzo · branch `vincenzo` · integration, evaluation, reliability
+
+Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `planner-protocol.ts`, `commands.ts`,
+`monitor.ts`, `client-schema.ts`, `apps/server/test/architecture.test.ts`, `integration.test.ts`, `apps/web/src/ws.ts`,
+`apps/web/src/tiles.ts`, new `apps/server/src/integration/`, `docs/ARCHITECTURE.md`, new `docs/INTEGRATION.md`.
+
+- [ ] **1. Demo reliability** (P0, first).
+  - Offline map: the basemap (CARTO tiles) loads from the internet. Serve a local vector basemap (PMTiles) for the corridor
+    in both `MapView.tsx` and `injector/InjectorMap.tsx` (coordinate with Francesco on `MapView.tsx`: change only the style URL).
+  - Duplicated events after ⏭: the event log can show the same event 2–3 times (seen at 03:17). *Done when:* a test
+    fast-forwards through 03:10–03:17 and every event appears once in the client.
+  - Port the 03:10 storyline test to the live path (worker + command batch); the original tests run the planner in-process.
+  - Relay status: a receipt can read "COMPLETED" above "waiting to verify supported contacts"; align states and wording.
+  - *Done when:* the full demo runs with Wi-Fi off and the new tests pass.
+- [ ] **2. Integration** (P1, challenge deliverable, currently missing).
+  - CoT export for ATAK / TAK: vehicles (APP-6 type), last known positions and approved routes as Cursor-on-Target over UDP/TCP.
+  - Documented JSON / WebSocket API (read fleet, plans, tasks; send decisions) with a short example client.
+  - `docs/INTEGRATION.md`: C2 feed, STANAG 4586 / MAVLink vehicle adapters, where human approval sits, what stays on the vehicle; one diagram.
+  - *Done when:* the fleet shows live in ATAK or WinTAK during a test run.
+- [ ] **3. Evaluation** (P1, needs Francesco's task 2).
+  - Strategy comparison on identical information: simple priority rule · current planner · new planner · exhaustive
+    reference on tiny cases. Metrics: objectives done, deadlines met, energy, reassignments, compute time.
+  - Greedy vs optimal on a stress scenario where they differ.
+  - *Done when:* one command prints a comparison table; numbers go to Cemre for the slides.
+- [ ] **4. After-action view** (P2): timeline of the night (events, plans, decisions), ending on Cemre's scoreboard.
+- [ ] **5. Later** (P2): anytime planning (feasible plan fast, improved within the time limit, labelled "feasible /
+      best within time / proven optimal"); explicit re-plan conditions (deadline threatened, resource freed, big improvement).
+
+---
+
+## Cemre · branch `cemre` · operator UI, docs, demo
+
+Owns: `apps/web/src/FleetPanel.tsx`, `MonitoringPanel.tsx`, new `apps/web/src/Scoreboard.tsx`, `apps/web/index.html`,
+`apps/web/injector.html`, `apps/web/public/fonts/`, `README.md`, new `docs/DEMO.md`, `docs/QA.md`.
+Tasks are self-contained frontend and writing work; no planner changes needed.
+
+- [ ] **1. Docs for the demo** (P0).
+  - `README.md` "Getting started": `npm run dev` starts the server, SHEPHERD on :5173 and the Injector Engine on :5174;
+    explain the two-screen setup; remove the line "This is a local simulation game with synthetic telemetry and virtual vehicles."
+  - `docs/DEMO.md`: who clicks what, what to say at 03:10 / 03:13 / 03:17, the route override, a fallback if something
+    breaks. Press ⏭ once per scripted event (a jump plans once, at its end).
+  - `docs/QA.md`: short answers to: why optimal and not greedy, what if comms are lost, what if the planner hangs,
+    how it reaches real vehicles, how it scales to 200.
+- [ ] **2. Self-host the fonts** (P0, part of the offline demo). Today `index.html` and `injector.html` load IBM Plex Sans,
+      IBM Plex Mono and Jockey One from Google Fonts. Put the font files in `apps/web/public/fonts/`, add `@font-face`
+      rules, remove the Google links. *Done when:* both apps look identical with Wi-Fi off.
+- [ ] **3. Mission scoreboard** (P1, evaluation: mission completion, speed, efficiency). New `Scoreboard.tsx`, shown at the
+      top of the TASKS tab (`MissionsPanel` in `MonitoringPanel.tsx`). Compute it in the browser from data already in
+      `store.ts`: deliveries done / on time / late (tasks: `status`, `doneT`, `deadline`), average re-plan time (proposals:
+      `solveMs`), decisions by the operator vs by SHEPHERD (changes: `decidedBy`), minutes without contact
+      (monitor anomalies of kind `telemetry`: `openedT`, `resolvedT`).
+      *Done when:* the numbers are right at the end of the storyline (check by hand once) and look like the rest of the app.
+- [ ] **4. Fleet list by exception** (P1, scale). In `FleetPanel.tsx` (and the fleet list in `injector/Injector.tsx`):
+      vehicles that need attention first (no contact, faults, low battery), then the rest grouped by type, with
+      collapsible groups and counts. *Done when:* it stays readable with 200 vehicles (use Francesco's scale scenario
+      when ready; until then, test with the current 14).
+- [ ] **5. On-screen wording review** (P1). Read every sentence in SHEPHERD as a military operator with no planning
+      background. Fix unclear text directly in the components you own; for other files, list the suggested change
+      under this task for the owner.
+- [ ] **6. Outside the repo:** slides from `brand-kit/` (title, problem, demo, how it decides, integration, scale, team),
+      using `brand-kit/shepherd/screenshots/`; integration diagram from Vincenzo's `docs/INTEGRATION.md`;
+      greedy vs optimal slide with Vincenzo's numbers; backup video of a clean run after the merge freeze.
+
+---
+
+## Together
+
+- [ ] Rehearse end to end at least twice on the demo laptop and projector (operator + Injector Engine on two screens).
+- [ ] Roadmap slide (iteration 2, after the demo): several tasks per robot in sequence, loading/unloading/charging times,
+      dependencies, rolling horizon with a cost for changing approved plans, time and energy as ranges when data is old.
+
+## Done recently (for reference)
+
+- Injector Engine on :5174 (ground truth, faults, jamming, scripted injects, presets)
+- Delegated authority (ASK ALL / ROUTINE AUTO / AUTO + REPORT) and urgency-sorted decision queue
+- Planner in a worker with time limit, observed-only state, command receipts, anomaly list (Vincenzo)
+- 0% = off + recovery crews, plan re-validation, no churn, no teleporting, no IN PROGRESS/HISTORY flicker
+- Plain-language plan cards, live progress and history, map trajectories and labels
+- Resizable panels, no sideways scroll, EDTH-style logo, brand kit
