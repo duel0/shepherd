@@ -91,12 +91,27 @@ since the scenario start, speed is a simulation-time multiplier, energy is 0–1
 | `GET /api/plan` | `session`, `t`, `plan` (tasks, proposals, constraints, zones, next script time, authority) |
 | `GET /api/tasks` | `session`, `t`, observed `tasks` |
 | `GET /api/integration` | CoT configuration/status, counters and latest transport error |
+| `GET /api/after-action` | Session-local timeline, archived proposals/tasks, monitor and summary; schema `shepherd.after-action/v1` |
 
 Use `/api/state` when a coherent read is needed; separate requests may span
 simulation updates. Planning is asynchronous, so a proposal may precede the
 latest observation. Dispatch always rechecks feasibility. Planned ETAs are not
 completion evidence. A disconnected vehicle's fields retain their last received
 values; inspect `contact` and `lastContact` before treating them as current.
+
+The after-action endpoint retains visible events, proposed plans, decisions,
+execution transitions and observed task updates beyond the live client's short
+history window. Entries carry mission time `t` and observation time `recordedT`;
+an execution transition is placed when its changed status was received. Raw
+operator log events and structured decision transitions are separate record kinds
+and can be filtered by the renderer. Hidden simulation events are excluded.
+
+Retention defaults to 10,000 entries and 1,000 full proposals; dropped-record
+counts are explicit. Summary proposal/approval counts cover retained proposals.
+Task history remains session-local. Reset clears the archive. Restarting the
+server loses it; this is not durable audit storage. The endpoint is read-only and
+does not change simulation time. A timeline renderer and Cemre's final scoreboard
+integration still require UI work and browser verification.
 
 ## WebSocket protocol and decisions
 
@@ -147,6 +162,14 @@ success acknowledgement is sent for receipt of a client message. An approved
 change can still fail preflight. `confirmed` means the simulator accepted the
 command; `completed` requires an observed effect. Never queue commands for replay
 after reconnect or reset.
+
+In addition to simulation events and periodic checks, the server requests
+replanning when a received vehicle report becomes free for reassessment or an
+observed delivery ETA plus the two-minute unload phase exceeds its deadline.
+Unassigned deliveries also trigger within 60 seconds of their deadline. These
+triggers are coalesced per episode and never authorize action. Missing telemetry
+does not support a fresh ETA claim. Anytime solver streaming and material-cost
+improvement thresholds are not implemented by these checks.
 
 Run the example client with Node 22+:
 

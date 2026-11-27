@@ -165,6 +165,15 @@ test("live 03:10 storyline: unique client events, worker approvals and on-time o
   assert.equal(completed.execution?.state, "completed");
   assert.equal(completed.progress?.state, "done");
   assert.ok(useStore.getState().vehicles.find((v) => v.id === "ROVER-3")!.energy > 0);
+  const reviewResponse = await fetch(`http://127.0.0.1:${live.port}/api/after-action`);
+  assert.equal(reviewResponse.status, 200);
+  const review = await reviewResponse.json();
+  assert.equal(review.schema, "shepherd.after-action/v1");
+  assert.ok(review.entries.some((entry: { kind: string; title: string }) => entry.kind === "event" && entry.title.includes("battery")));
+  assert.ok(review.entries.some((entry: { kind: string; changeId: string }) => entry.kind === "decision" && entry.changeId === change.id));
+  assert.ok(review.entries.some((entry: { kind: string; title: string; changeId: string }) => entry.kind === "execution" && entry.changeId === change.id && entry.title.endsWith(": completed")));
+  assert.ok(review.tasks.some((task: { id: string; status: string }) => task.id === medical.id && task.status === "done"));
+  assert.equal(review.retention.droppedEntries, 0);
 });
 
 test("live route override produces a new route and dispatches only after approval", { timeout: 30_000 }, async (t) => {
@@ -265,6 +274,9 @@ test("live protocol: pause, fast-forward, acknowledge, approve, confirm and rese
     send({ type: "setSpeed", speed: 120 }); // old session must fail
     await waitFor((m) => m.type === "error" && m.message.startsWith("Session changed"));
     await waitFor((m) => m.type === "tick" && m.session === reset.session && m.speed === 0);
+    const review = await (await fetch(`http://127.0.0.1:${port}/api/after-action`)).json();
+    assert.equal(review.session, reset.session);
+    assert.equal(review.proposals.length, 0, "reset cannot retain decisions from the previous mission");
     for (let i = 1; i < messages.length; i++) if (messages[i].session === messages[i - 1].session) assert.ok(messages[i].seq! > messages[i - 1].seq!);
   } finally {
     socket?.close();
