@@ -119,7 +119,7 @@ Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `ap
   - Decide-by times on waiting decisions ("decide by 03:14 or ROVER-3 runs flat").
   - Robots that become free soon are candidates, not only idle ones.
   - "Search" task type (UAV area search with coverage); the challenge lists it and we don't have it.
-- [ ] **5. ALGORITHMS.md:** state honestly that today's planner is iteration 1 ("who does what now", optimal for that
+- [x] **5. ALGORITHMS.md:** state honestly that today's planner is iteration 1 ("who does what now", optimal for that
       decision under our cost model) and planning over time is iteration 2. Cemre reviews the wording.
 
 ---
