@@ -117,7 +117,7 @@ export function Compare({ c, onUse }: { c: Change; onUse?: (vehicle: string) => 
           onMouseLeave={() => setHoverAlt(null)}
         >
           <span className="cmp-veh mono">{r.chosen ? "▶ " : ""}{r.vehicle}</span>
-          <div className="cmp-bar" title={`${r.vehicle}: ${r.breakdown.map((b) => `${b.label} ${b.value}`).join(" + ")} = ${Math.round(r.cost)}`}>
+          <div className="cmp-bar" title={`${r.vehicle}: ${r.breakdown.map((b) => `${b.label} ${Math.round(b.value)}`).join(" + ")} = ${Math.round(r.cost)}`}>
             {r.breakdown.map((b) => (
               <i key={b.label} style={{ width: `${(b.value / max) * 100}%`, background: partColor(b.label) }} />
             ))}

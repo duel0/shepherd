@@ -51,12 +51,12 @@ test("a cratered road: the rover stops when it reaches it, reports it, and SHEPH
   assert.equal(w.sim.known.roads.length, 0, "the operator doesn't know yet");
   // operator approves everything from now on
   w.operator = (p, h) => h.planner.approveAll(p.id);
-  let stoppedAt: number | undefined;
-  w.checks.push((x) => { if (stoppedAt === undefined && /road blocked/.test(x.v("ROVER-1").state.order)) stoppedAt = x.sim.t; });
   w.for(30 * 60);
-  assert.ok(stoppedAt !== undefined, "ROVER-1 reached the crater and stopped");
+  // either it reached the crater and reported it, or recon reported it first and SHEPHERD re-routed it in time
+  const reported = w.sim.events.some((e) => /bridge out/.test(e.text));
+  assert.ok(reported, "the crater was reported (by the rover or by recon)");
   assert.ok(w.sim.known.roads.some((r) => r.name === "bridge out"), "the crater is now known");
-  const plan = w.planner.proposals.find((p) => p.issues.some((i) => /road blocked|bridge out/.test(`${i.cause} ${i.story?.what ?? ""}`)));
+  const plan = w.planner.proposals.find((p) => p.issues.some((i) => /road blocked|bridge out|blocked/.test(`${i.problem} ${i.cause} ${i.story?.what ?? ""}`)));
   assert.ok(plan, "a plan explains the blocked road");
   const task = [...w.sim.tasks.values()].find((t) => t.id === "T-ROVER-1")!;
   assert.equal(task.status === "assigned" || task.status === "done", true, `the ammo is on its way again (status ${task.status})`);

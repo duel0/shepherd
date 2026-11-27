@@ -9,6 +9,7 @@ import {
   PROFILE_DEFAULTS, profileOf, loadSpeedFactor, energyForMetres, energyForMinutes, type VehicleProfile,
   defaultEnvironment, weatherAt, roadEffect, airEffect, riverKmh, sensorFactor, coldFactor, describeWeather,
   CALM_WEATHER, type Environment, type WeatherCell, type Roughness,
+  carries,
 } from "@shepherd/shared";
 import type { Roads, Route } from "./roads";
 import type { Dem } from "./dem";
@@ -181,6 +182,16 @@ export class Simulation {
     return haversineM(v.state.pos, this.fsp) < 400;
   }
 
+  /** A vehicle's home base position (its profile's homeBase site, the FSP by default). */
+  home(v: Vehicle): LonLat {
+    return this.sites.get(v.profile.homeBase)?.pos ?? this.fsp;
+  }
+
+  /** Where a task's cargo is loaded: its declared origin site, else the FSP. */
+  origin(task: Task): LonLat {
+    return (task.from && this.sites.get(task.from)?.pos) || this.fsp;
+  }
+
   // ------------------------------------------------------------------ spawn
   private spawn(spec: VehicleSpec): Vehicle {
     const ground = this.dem.elevation(spec.pos);
@@ -261,7 +272,7 @@ export class Simulation {
       v.mode = { kind: "goto", target: this.fsp, then: "land", label: "RTB" };
       v.state.order = `RTB · ${reason}`;
     } else {
-      this.startDrive(v, { to: this.fsp, toName: "FSP", action: "home", edgeFactor });
+      this.startDrive(v, { to: this.home(v), toName: v.profile.homeBase, action: "home", edgeFactor });
       v.state.order = `RTB · ${reason}`;
     }
     this.unassign(id);
@@ -280,15 +291,16 @@ export class Simulation {
     this.unassign(id);
     this.assign(task, id);
     const dest: Leg = { to: this.site(task.to!), toName: task.to!, action: "deliver", edgeFactor };
-    const hasCargo = v.state.payload && task.cargo && v.state.payload.kind === task.cargo.kind;
+    const hasCargo = carries(v.state.payload, task.cargo);
     if (hasCargo) { v.legs = []; this.startDrive(v, dest); return; }
-    if (this.atFsp(v)) {
+    const origin = this.origin(task);
+    if (haversineM(v.state.pos, origin) < 400) {
       v.mode = { kind: "dwell", untilT: this.t + LOAD_S, action: "load" };
       v.legs = [dest];
       v.state.order = `loading ${task.cargo?.kind ?? ""}`;
     } else {
       v.legs = [dest];
-      this.startDrive(v, { to: this.fsp, toName: "FSP", action: "load", edgeFactor });
+      this.startDrive(v, { to: origin, toName: task.from ?? "FSP", action: "load", edgeFactor });
     }
     this.acknowledge(id);
   }
@@ -1229,7 +1241,7 @@ function cumulative(path: LonLat[]): number[] {
   return c;
 }
 
-function segmentAt(cum: number[], x: number): number {
+export function segmentAt(cum: number[], x: number): number {
   let lo = 0, hi = cum.length - 2;
   if (x >= cum[hi]) return Math.max(0, hi);
   while (lo < hi) {

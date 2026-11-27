@@ -16,8 +16,9 @@ import {
   type SearchStats, type Story, type StoryStep, type Task, type VehicleState,
   energyForMetres, loadSpeedFactor, type VehicleProfile,
   roadEffect, weatherAt, airEffect, coldFactor, energyForMinutes, bearingDeg,
+  carries, cannotCarry,
 } from "@shepherd/shared";
-import { PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, type Simulation } from "./sim";
+import { PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, segmentAt, type Simulation } from "./sim";
 
 const RESERVE = 0.03; // UGV energy kept back on arrival
 const ROAD_FACTOR = 1.35; // straight line → road distance estimate
@@ -68,10 +69,11 @@ interface Option {
 /** A story whose steps still point at draft indices (turned into change ids at the end). */
 type DraftStory = Omit<Story, "steps"> & { steps: (StoryStep & { d?: number })[] };
 
-const parts = (xs: [string, number][]): CostPart[] => xs.filter(([, v]) => v > 0).map(([label, value]) => ({ label, value: Math.round(value) }));
+/** Cost parts at full precision: the optimiser compares exact sums; only the UI rounds. */
+const parts = (xs: [string, number][]): CostPart[] => xs.filter(([, v]) => v > 0).map(([label, value]) => ({ label, value }));
 
 type Need =
-  | { kind: "deliver"; key: string; task: Task; freedFrom?: string; overridden?: boolean }
+  | { kind: "deliver"; key: string; task: Task; freedFrom?: string; overridden?: boolean; blockedAhead?: { vehicle: string; where: string } }
   | { kind: "relay"; key: string; at: LonLat; covers: string[]; jammed: boolean };
 
 interface Action { run: () => void; check: () => string | null; issue: string; alts: Map<string, () => void>; edges?: number[]; covers?: string[] }
@@ -209,11 +211,20 @@ export class Planner {
     return "";
   }
   private markHandled(key: string) { this.handled.set(key, this.sig(key)); }
+  /** blockages already proposed a re-route for ("vehicle:edge") */
+  private reroutes = new Set<string>();
   /** problems with no feasible solution, parked until their state or the available fleet changes */
   private unsolved = new Map<string, string>();
+  /** Observed-only snapshot of who could take work, with position (~1 km) and energy (10 %) buckets. */
   private fleetSig(): string {
-    return this.sim.vehicles.filter((v) => !this.unusable(v.spec.id) && !v.state.taskId && v.report.status !== "rtb" && !v.state.faults.length)
-      .map((v) => `${v.spec.id}${v.report.status === "landed" && v.report.energy < 0.9 ? "~" : ""}`).join(",");
+    return this.sim.vehicles.filter((v) => !this.unusable(v.spec.id) && !v.report.taskId && v.report.status !== "rtb" && !v.report.faults.length)
+      .map((v) => `${v.spec.id}@${Math.round(v.report.pos[0] * 60)},${Math.round(v.report.pos[1] * 100)}:${Math.round(v.report.energy * 10)}${v.report.status === "landed" && v.report.energy < 0.9 ? "~" : ""}`).join(",");
+  }
+
+  /** Real road route from a site back to a vehicle's home base, with known conditions; null if none. */
+  private backRoute(from: LonLat, pf: VehicleProfile) {
+    const home = this.sim.sites.get(pf.homeBase)?.pos ?? this.sim.fsp;
+    return this.sim.roads.route(from, home, this.edgeFactor);
   }
 
   /** Is this vehicle off, broken or waiting for a crew? Then no plan may use it. */
@@ -305,13 +316,15 @@ export class Planner {
       let remM = 0, backM = 0, required: number;
       if (delivering) {
         remM = r.remainingM ?? 0;
-        backM = haversineM(this.sim.site(delivering.to!), this.sim.fsp) * ROAD_FACTOR;
-        required = energyForMetres(pf, remM, kg) + energyForMetres(pf, backM, 0) + RESERVE; // back empty after unloading
+        const back = this.backRoute(this.sim.site(delivering.to!), pf);
+        backM = back?.lengthM ?? haversineM(this.sim.site(delivering.to!), this.sim.fsp) * ROAD_FACTOR;
+        const backE = back ? this.routeStats(pf, back, 0).energy : energyForMetres(pf, backM, 0);
+        required = energyForMetres(pf, remM, kg) + backE + RESERVE; // back empty after unloading
       } else if (!atFsp && (r.energy < 0.2 || r.faults.includes("battery"))) {
         required = Infinity; // idle away from home with a weak battery: bring it in
       } else continue;
       if (r.energy >= required) continue;
-      const home = atFsp ? null : this.sim.roads.route(r.pos, this.sim.fsp, this.edgeFactor);
+      const home = atFsp ? null : this.backRoute(r.pos, pf);
       const homeM = atFsp ? 0 : home?.lengthM ?? haversineM(r.pos, this.sim.fsp) * ROAD_FACTOR;
       const homeStats = home ? this.routeStats(pf, home, kg) : null;
       const arriveHome = homeStats ? r.energy - homeStats.energy : afterDrive(pf, r.energy, homeM, kg);
@@ -344,8 +357,9 @@ export class Planner {
           run: () => this.sim.cmdRtb(r.id, why, this.edgeFactor),
           check: () => {
             const x = this.sim.vehicle(r.id)!.report;
-            const m = this.sim.roads.route(x.pos, this.sim.fsp, this.edgeFactor)?.lengthM ?? haversineM(x.pos, this.sim.fsp) * ROAD_FACTOR;
-            return this.unusable(r.id) ?? (afterDrive(pf, x.energy, m, x.payload?.kg ?? 0) < 0 ? "no longer has the energy to get home" : null);
+            const back = this.backRoute(x.pos, pf);
+            const need = back ? this.routeStats(pf, back, x.payload?.kg ?? 0).energy : energyForMetres(pf, haversineM(x.pos, this.sim.fsp) * ROAD_FACTOR, x.payload?.kg ?? 0);
+            return this.unusable(r.id) ?? (x.energy - need < 0 ? "no longer has the energy to get home" : null);
           },
           alts: new Map(),
         });
@@ -410,6 +424,23 @@ export class Planner {
       needs.push({ kind: "relay", key, at, covers: ids, jammed });
     }
 
+    // ---- 1b'. deliveries whose route crosses a road now KNOWN to be blocked: re-route before the rover gets there
+    for (const v of this.sim.vehicles) {
+      const r = v.report, m = v.mode;
+      if (r.type !== "ugv.tracked" || !r.contact || m.kind !== "drive" || !r.taskId) continue;
+      const task = this.sim.tasks.get(r.taskId);
+      if (!task || task.type !== "deliver" || task.status !== "assigned" || task.assignee !== r.id) continue;
+      const key = `task:${task.id}`;
+      if (needs.some((n) => n.key === key) || busy.has(r.id)) continue;
+      const ahead = (m.route.segEdge ?? []).slice(segmentAt(m.cum, m.progressM)).find((e) => e >= 0 && this.roadFx(e).blocked);
+      if (ahead === undefined) continue;
+      const where = this.sim.known.roads.find((c) => c.id === this.roadFx(ahead).conditionId)?.name ?? "a blocked road";
+      const sig = `${r.id}:${ahead}`;
+      if (this.reroutes.has(sig)) continue; // already proposed for this blockage
+      this.reroutes.add(sig);
+      needs.push({ kind: "deliver", key, task, blockedAhead: { vehicle: r.id, where } });
+    }
+
     // ---- 1c. tasks waiting for a vehicle
     for (const task of this.sim.tasks.values()) {
       if (task.type !== "deliver" || task.status !== "pending") continue;
@@ -426,7 +457,16 @@ export class Planner {
     }
 
     // ---- 2. options per need
-    const options = needs.map((n) => (n.kind === "deliver" ? this.deliveryOptions(n.task, busy) : this.relayOptions(n.at, n.covers, busy)));
+    const options = needs.map((n) => {
+      if (n.kind === "relay") return this.relayOptions(n.at, n.covers, busy);
+      const opts = this.deliveryOptions(n.task, busy);
+      // blocked road ahead: the same rover takes another road (it already has the cargo); others only if it can't
+      if (n.blockedAhead) {
+        const same = opts.filter((o) => o.vehicle === n.blockedAhead!.vehicle && o.feasible);
+        if (same.length) return [...same, ...opts.filter((o) => o.vehicle !== n.blockedAhead!.vehicle).map((o) => ({ ...o, feasible: false, note: `${n.blockedAhead!.vehicle} can re-route with the cargo already on board` }))];
+      }
+      return opts;
+    });
     const unserved = needs.map((n) => (n.kind === "deliver" ? UNSERVED[n.task.priority] ?? 1500 : RELAY_UNSERVED_PER_UNIT * n.covers.length));
 
     // ---- 3. optimal assignment by branch and bound (vehicles used at most once)
@@ -576,6 +616,27 @@ export class Planner {
         const idx = stepFor(i);
         const steps = idx !== null ? [idx] : [];
         if (o) { const r = this.reconStep(n, o, busy, drafts); if (r !== null) steps.push(r); }
+        // the blocked rover hands its load over: it must not keep driving into the blockage
+        let handBack: number | null = null;
+        if (n.blockedAhead && o && o.vehicle !== n.blockedAhead.vehicle) {
+          const id = n.blockedAhead.vehicle, pfb = this.sim.profile(id), rb = this.sim.vehicle(id)!.report;
+          const home = this.backRoute(rb.pos, pfb);
+          drafts.push({
+            key: n.key, kind: "rtb", vehicle: id, task: n.task.id,
+            title: `${id} returns to the FSP`,
+            summary: `The road ahead is blocked and ${id} can't afford the detour; ${o.vehicle} takes the load.`,
+            reasons: [{ label: "Road ahead", value: n.blockedAhead.where, tone: "crit" }, { label: "Battery", value: pct(rb.energy), tone: "warn" }],
+            alternatives: [],
+            ifRejected: `${id} keeps driving and gets stuck at ${n.blockedAhead.where}.`,
+            path: home?.path, etaS: home ? this.routeStats(pfb, home, rb.payload?.kg ?? 0).etaS : undefined,
+            run: () => this.sim.cmdRtb(id, "road ahead blocked", this.edgeFactor),
+            check: () => this.stillAble(id),
+            alts: new Map(),
+          });
+          busy.add(id);
+          handBack = drafts.length - 1;
+          steps.unshift(handBack);
+        }
         const t = n.task;
         const due = t.deadline !== undefined ? `, needed by ${this.clock(t.deadline)}` : "";
         issues.push({
@@ -585,13 +646,16 @@ export class Planner {
             const late = t.deadline !== undefined && o?.etaS !== undefined ? this.sim.t + o.etaS - t.deadline : undefined;
             const isNew = !n.overridden && t.createdT > 0 && !!t.requester && !t.note;
             return {
-              headline: n.overridden ? `Find another way to ${to}`
+              headline: n.blockedAhead ? `The road ahead of ${n.blockedAhead.vehicle} is blocked`
+                : n.overridden ? `Find another way to ${to}`
                 : isNew ? `${t.priority === 1 ? "Urgent request" : "New request"}: ${t.cargo?.kind === "medical" ? "medical supplies" : t.cargo?.kind} for ${to}`
                 : `Nobody is delivering the ${t.cargo?.kind} to ${to}`,
-              what: n.overridden ? "You said the suggested road is watched by the enemy, so SHEPHERD looks for a route that avoids it."
+              what: n.blockedAhead ? `${n.blockedAhead.where} has been reported on its way to ${to}. If it carries on, it gets stuck there with the ${t.cargo?.kind}.`
+                : n.overridden ? "You said the suggested road is watched by the enemy, so SHEPHERD looks for a route that avoids it."
                 : isNew ? `They need ${t.cargo?.kg} kg of ${t.label.replace(/^Deliver \d+ kg /, "").replace(/ to .*$/, "").replace("C-UAS drone", "counter-drone").replace("C-UAS", "counter-drone")}${t.deadline !== undefined ? ` by ${this.local(t.deadline)}` : ""}.`
                 : `${t.note ?? "Its vehicle had to drop it"}, so the ${t.cargo?.kg} kg of ${t.cargo?.kind} is waiting.`,
               steps: [
+                ...(handBack !== null ? [{ vehicle: n.blockedAhead!.vehicle, text: "turns back to base on a road that avoids the blockage", d: handBack }] : []),
                 ...(o && idx !== null ? [{ vehicle: o.vehicle, text: o.plain ?? "delivers it", d: idx }] : []),
                 ...(steps.length > 1 ? [{ vehicle: drafts[steps[1]].vehicle, text: "flies over the route first to check it is safe", d: steps[1] }] : []),
               ],
@@ -602,11 +666,14 @@ export class Planner {
               focus: [this.sim.site(t.to!), ...(o ? [this.posOf(o.vehicle)!].filter(Boolean) : [])],
             };
           })(),
-          problem: n.overridden
+          problem: n.blockedAhead
+            ? `The road ahead of ${n.blockedAhead.vehicle} is blocked (${n.blockedAhead.where}).`
+            : n.overridden
             ? `Re-plan: ${t.label}.`
             : t.createdT > 0 && t.requester && !t.note ? `New P${t.priority} request: ${t.label}${due}.`
             : `Nobody is delivering the ${t.cargo?.kg} kg of ${t.cargo?.kind} to ${this.sim.siteName(t.to!)} any more.`,
-          cause: n.overridden
+          cause: n.blockedAhead ? `It was reported on ${n.blockedAhead.vehicle}'s route; carrying on would leave the ${t.cargo?.kind} stuck there.`
+            : n.overridden
             ? "You flagged the proposed route as under observation, so it must be avoided."
             : t.note ? `${t.note}.` : t.requester ? `Requested by ${t.requester}.` : "Its vehicle had to drop it.",
           solution: o
@@ -712,9 +779,14 @@ export class Planner {
       if (["stranded", "lost-link", "rtb"].includes(r.status)) { out.push(no(r.status)); continue; }
       const preempt = own && own.id !== task.id && own.status === "assigned" ? own : undefined;
       if (preempt && preempt.priority - p < 2) { out.push(no(`busy with ${preempt.label} (P${preempt.priority})`)); continue; }
-      const hasCargo = !!r.payload && r.payload.kind === task.cargo?.kind;
-      const atFsp = haversineM(r.pos, this.sim.fsp) < 400;
-      const plan = this.routePlan(r.pos, dest, hasCargo || atFsp, p <= 2);
+      const pfv = this.sim.profile(r.id);
+      const unfit = cannotCarry(pfv, task.cargo);
+      if (unfit) { out.push(no(unfit)); continue; }
+      // already has enough of this cargo on board (kind AND quantity); otherwise it loads at the task's origin
+      const hasCargo = carries(r.payload, task.cargo);
+      const origin = this.sim.origin(task);
+      const atFsp = haversineM(r.pos, origin) < 400;
+      const plan = this.routePlan(r.pos, dest, hasCargo || atFsp, p <= 2, origin);
       if (!plan) { out.push(no("no road route")); continue; }
       // Times and energy for this vehicle: its cruise speed and load (empty or current cargo to base, task cargo after).
       const pf = this.sim.profile(r.id), curKg = r.payload?.kg ?? 0, taskKg = task.cargo?.kg ?? 0;
@@ -724,8 +796,10 @@ export class Planner {
       const firstS = legA?.etaS ?? 0;
       const driveS = firstS + legB.etaS;
       const etaS = driveS + (hasCargo ? 0 : 60) + 120; // completion includes unloading
-      const backM = haversineM(dest, this.sim.fsp) * ROAD_FACTOR;
-      const after = r.energy - (legA?.energy ?? 0) - legB.energy - energyForMetres(pf, backM, 0);
+      const back = this.backRoute(dest, pf);
+      if (!back) { out.push(no("no road back to base")); continue; }
+      const backM = back.lengthM;
+      const after = r.energy - (legA?.energy ?? 0) - legB.energy - this.routeStats(pf, back, 0).energy;
       if (after < RESERVE) { out.push(no(`battery ${pct(r.energy)} too low for ${km(plan.lengthM + backM)}`, `ETA ${mins(etaS)}`)); continue; }
       const arrive = this.sim.t + etaS;
       const lateS = task.deadline !== undefined ? Math.max(0, arrive - task.deadline) : 0;
@@ -791,13 +865,13 @@ export class Planner {
   }
 
   /** A* route to a destination, via the FSP to load if needed; P1/P2 prefer recently scouted roads. */
-  private routePlan(from: LonLat, dest: LonLat, direct: boolean, preferScouted: boolean) {
+  private routePlan(from: LonLat, dest: LonLat, direct: boolean, preferScouted: boolean, origin: LonLat = this.sim.fsp) {
     const fresh = (e: number) => this.sim.t - this.sim.lastSeen(this.sim.roads.edgeMid(e)) <= SCOUT_FRESH_S;
     const base = this.edgeFactor;
     const scoutedFactor = (e: number) => base(e) * (fresh(e) ? 1 : 1.6);
     const leg = (f: (e: number) => number) => {
-      const a = direct ? null : this.sim.roads.route(from, this.sim.fsp, f);
-      const b = this.sim.roads.route(direct ? from : this.sim.fsp, dest, f);
+      const a = direct ? null : this.sim.roads.route(from, origin, f);
+      const b = this.sim.roads.route(direct ? from : origin, dest, f);
       if (!b || (!direct && !a)) return null;
       return { path: [...(a?.path ?? []), ...b.path], lengthM: (a?.lengthM ?? 0) + b.lengthM, etaS: (a?.etaS ?? 0) + b.etaS, firstS: a?.etaS ?? 0, firstM: a?.lengthM ?? 0, edges: [...(a?.edges ?? []), ...b.edges], factor: f, legA: a, legB: b };
     };
@@ -1225,7 +1299,7 @@ const toAlt = (x: Option, chosen: Option): Alternative => ({
   value: x.value,
   note: x.feasible ? `${x.note} · plan cost +${Math.round(x.cost - chosen.cost)}` : x.note,
   feasible: x.feasible,
-  ...(x.feasible ? { path: x.path, etaS: x.etaS, cost: Math.round(x.cost), breakdown: x.breakdown } : {}),
+  ...(x.feasible ? { path: x.path, etaS: x.etaS, cost: x.cost, breakdown: x.breakdown } : {}),
 });
 
 /** What a relay that already restored contact is doing now (it stays a completed step). */

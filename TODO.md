@@ -90,7 +90,7 @@ Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `ap
     Cemre builds the Injector Engine controls for them (her task 7).
   - *Done when:* each condition changes speed/energy/feasibility in tests, the planner explains it, and the storyline plays
     unchanged with calm default weather.
-- [ ] **1. Planner correctness** (P1, first: every later measurement depends on it). In `planner.ts` (`deliveryOptions`, energy checks):
+- [x] **1. Planner correctness** (P1, first: every later measurement depends on it). In `planner.ts` (`deliveryOptions`, energy checks):
   - Vehicle capacity: use `capacityKg` and `cargoKinds` from the profile; an option is infeasible if the load exceeds
     capacity or the cargo kind isn't allowed.
   - "Already carrying it" (`hasCargo`) must check quantity, not only cargo kind.

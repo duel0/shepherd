@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { haversineM } from "@shepherd/shared";
 import { World, at, rng } from "./harness";
 
 test("03:10 storyline: approving every plan ends with deliveries done and everyone home safe", () => {
@@ -198,4 +199,72 @@ test("vehicle profile: per-vehicle overrides and load change speed and energy", 
   assert.ok(r1.state.availableAt !== undefined && r1.state.availableAt > w.sim.t, "a delivering rover is busy until it arrives and unloads");
   const idle = w.v("ROVER-5");
   assert.equal(idle.state.availableAt, w.sim.t, "an idle rover is available now");
+});
+
+test("cost sanity: branch and bound equals brute force on random instances; every step's cost is the sum of its parts", async () => {
+  const { branchAndBound } = await import("../src/planner");
+  const r = rng(42);
+  for (let k = 0; k < 300; k++) {
+    const needs = 1 + Math.floor(r() * 4), vehicles = ["A", "B", "C", "D"].slice(0, 1 + Math.floor(r() * 4));
+    const options = Array.from({ length: needs }, () => vehicles.map((v) => {
+      const feasible = r() < 0.7;
+      return { vehicle: v, feasible, cost: feasible ? r() * 100 : Infinity, value: "", note: "", run: () => {} };
+    }));
+    const unserved = Array.from({ length: needs }, () => 50 + r() * 200);
+    // brute force: every assignment of each need to one of its feasible options or "unserved", vehicles used once
+    let best = Infinity;
+    const rec = (i: number, used: Set<string>, cost: number) => {
+      if (i === needs) { best = Math.min(best, cost); return; }
+      rec(i + 1, used, cost + unserved[i]);
+      for (const o of options[i]) if (o.feasible && !used.has(o.vehicle)) { used.add(o.vehicle); rec(i + 1, used, cost + o.cost); used.delete(o.vehicle); }
+    };
+    rec(0, new Set(), 0);
+    const bb = branchAndBound(options as never, unserved);
+    assert.ok(Math.abs(bb.cost - best) < 1e-9, `instance ${k}: branch and bound ${bb.cost} vs brute force ${best}`);
+    // the returned choice really costs what it claims and respects "each vehicle once"
+    let claimed = 0; const used = new Set<string>();
+    bb.choice.forEach((j, i) => { if (j < 0) claimed += unserved[i]; else { claimed += options[i][j].cost; assert.ok(!used.has(options[i][j].vehicle)); used.add(options[i][j].vehicle); } });
+    assert.ok(Math.abs(claimed - bb.cost) < 1e-9, `instance ${k}: choice costs ${claimed}, reported ${bb.cost}`);
+  }
+  // in the storyline: every proposed step's cost equals the sum of its (unrounded) parts, and optimal ≤ greedy
+  const w = new World();
+  w.until(at("03:18"));
+  for (const p of w.planner.proposals) {
+    assert.ok(p.search.cost <= p.search.greedyCost + 1e-6, `${p.label}: optimal ${p.search.cost} > greedy ${p.search.greedyCost}`);
+    for (const c of p.changes) if (c.cost !== undefined && c.breakdown) {
+      const sum = c.breakdown.reduce((n, b) => n + b.value, 0);
+      assert.ok(Math.abs(sum - c.cost) < 1e-9, `${c.title}: cost ${c.cost} vs parts ${sum}`);
+      for (const a of c.alternatives) if (a.cost !== undefined && a.breakdown) assert.ok(Math.abs(a.breakdown.reduce((n, b) => n + b.value, 0) - a.cost) < 1e-9);
+    }
+  }
+});
+
+test("capacity, cargo kind and quantity on board decide who can take a load", () => {
+  const w = new World();
+  w.until(at("03:16"));
+  // ROVER-6 can't carry medical and ROVER-5 can only carry 100 kg: the 120 kg medical request must go elsewhere
+  w.v("ROVER-6").profile.cargoKinds = ["ammo", "water"];
+  w.v("ROVER-5").profile.capacityKg = 100;
+  w.until(at("03:18"));
+  const med = w.pendingProposals().flatMap((p) => p.changes).find((c) => c.task === "T-MED" && c.kind === "assign");
+  assert.ok(!med || (med.vehicle !== "ROVER-6" && med.vehicle !== "ROVER-5"), `medical went to ${med?.vehicle}`);
+  const alts = w.planner.proposals.flatMap((p) => p.changes).filter((c) => c.task === "T-MED").flatMap((c) => c.alternatives);
+  assert.ok(alts.some((a) => a.vehicle === "ROVER-6" && /not equipped for medical/.test(a.note)), "ROVER-6: not equipped");
+  assert.ok(alts.some((a) => a.vehicle === "ROVER-5" && /can carry 100 kg/.test(a.note)), "ROVER-5: over capacity");
+});
+
+test("cargo on board counts only if there is enough of it, and loading happens at the task's origin", async () => {
+  const { carries } = await import("@shepherd/shared");
+  assert.equal(carries({ kind: "ammo", kg: 700 }, { kind: "ammo", kg: 600 }), true);
+  assert.equal(carries({ kind: "ammo", kg: 200 }, { kind: "ammo", kg: 600 }), false, "not enough on board");
+  assert.equal(carries({ kind: "water", kg: 700 }, { kind: "ammo", kg: 100 }), false, "wrong kind");
+  const w = new World();
+  w.until(30);
+  // a task whose cargo waits at 1st Company, not at the FSP
+  w.sim.tasks.set("T-ORIGIN", { id: "T-ORIGIN", type: "deliver", label: "Deliver 100 kg water to 2nd Coy", priority: 3, status: "pending", assignee: null,
+    cargo: { kind: "water", kg: 100 }, from: "COY1", to: "COY2", createdT: w.sim.t, completion: "Arrived + 2 min unload" });
+  w.sim.cmdDeliver("ROVER-5", "T-ORIGIN");
+  const m = w.v("ROVER-5").mode;
+  assert.equal(m.kind, "drive");
+  if (m.kind === "drive") assert.ok(haversineM(m.leg.to, w.sim.site("COY1")) < 1, "first leg goes to the origin (COY1) to load");
 });

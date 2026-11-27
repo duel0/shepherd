@@ -85,3 +85,16 @@ export const energyForMetres = (p: VehicleProfile, m: number, payloadKg = 0) => 
 
 /** Energy for `minutes` of operation (aircraft, boats). */
 export const energyForMinutes = (p: VehicleProfile, minutes: number) => minutes * p.energyPerMin;
+
+/** The cargo on board covers a task: same kind and at least the requested quantity. */
+export function carries(payload: { kind: string; kg: number } | undefined, cargo: { kind: string; kg: number } | undefined): boolean {
+  return !!payload && !!cargo && payload.kind === cargo.kind && payload.kg >= cargo.kg;
+}
+
+/** Why a vehicle can't take a load at all (capacity or equipment), or null if it can. */
+export function cannotCarry(p: VehicleProfile, cargo: { kind: string; kg: number } | undefined): string | null {
+  if (!cargo) return null;
+  if (!p.cargoKinds.includes(cargo.kind)) return `not equipped for ${cargo.kind}`;
+  if (cargo.kg > p.capacityKg) return `can carry ${p.capacityKg} kg, needs ${cargo.kg} kg`;
+  return null;
+}
