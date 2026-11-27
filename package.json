@@ -8,7 +8,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "concurrently -k -n server,web -c yellow,cyan \"npm run dev -w @shepherd/server\" \"npm run dev -w @shepherd/web\"",
+    "dev": "concurrently -k -n server,web,injector -c yellow,cyan,red \"npm run dev -w @shepherd/server\" \"npm run dev -w @shepherd/web\" \"npm run dev:injector -w @shepherd/web\"",
     "build:roads": "tsx scripts/build-roads.ts",
     "fetch:roads": "tsx scripts/fetch-roads.ts",
     "typecheck": "tsc -p packages/shared && tsc -p apps/server && tsc -p apps/web",

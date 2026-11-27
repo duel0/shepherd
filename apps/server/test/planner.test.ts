@@ -121,3 +121,56 @@ for (const seed of [1, 2, 3, 4, 5, 6]) {
     }
   });
 }
+
+test("delegated authority: ROUTINE acts when nothing is given up, asks on trade-offs; ASK ALL never acts", () => {
+  const routine = new World();
+  routine.planner.setAuthority("routine");
+  routine.until(at("03:18"));
+  const all = routine.planner.proposals.flatMap((p) => p.issues.map((i) => ({ p, i })));
+  const battery = all.find(({ i }) => i.key === "energy:ROVER-3");
+  assert.ok(battery, "battery problem raised");
+  assert.equal(battery.i.autoBy, "routine", "ROVER-3 home + takeover from base gives nothing up: done automatically");
+  assert.ok(battery.i.changeIds.every((id) => battery.p.changes.find((c) => c.id === id)?.decidedBy === "shepherd"));
+  const pending = routine.pendingProposals().flatMap((p) => p.issues.filter((i) => i.changeIds.some((id) => p.changes.find((c) => c.id === id)?.status === "pending")));
+  assert.ok(pending.length > 0, "something still needs the operator");
+  for (const i of pending) assert.ok((i.needsYou?.length ?? 0) > 0, `pending "${i.problem}" says why it needs a human`);
+  assert.ok(pending.some((i) => i.needsYou!.some((w) => /P1/.test(w))), "the P1 medical request waits for the operator");
+
+  const ask = new World();
+  ask.until(at("03:18"));
+  assert.ok(ask.planner.proposals.every((p) => p.changes.every((c) => c.status !== "approved")), "ASK ALL approves nothing on its own");
+
+  const auto = new World();
+  auto.planner.setAuthority("auto");
+  auto.until(at("03:18"));
+  assert.equal(auto.pendingProposals().length, 0, "AUTO + REPORT leaves nothing waiting");
+});
+
+test("raising authority never approves plans that were already waiting", () => {
+  const w = new World();
+  w.until(at("03:11"));
+  const waiting = w.pending();
+  assert.ok(waiting.length > 0, "a plan is waiting at ASK ALL");
+  w.planner.setAuthority("auto");          // the operator clicks AUTO just to have a look
+  w.for(15);
+  for (const c of waiting) assert.notEqual(c.status, "approved", `${c.title} was approved without the operator`);
+});
+
+test("a decided problem moves from IN PROGRESS to HISTORY once and never back", () => {
+  const w = new World();
+  w.planner.setAuthority("auto");
+  const finished = new Set<string>();
+  w.checks.push((x) => {
+    if (Math.round(x.sim.t) % 10) return;
+    for (const p of x.planner.state().proposals) for (const i of p.issues) {
+      const cs = i.changeIds.map((id) => p.changes.find((c) => c.id === id)!).filter((c) => c.status === "approved");
+      if (!cs.length) continue;
+      const underway = cs.some((c) => c.progress?.state === "underway" || c.progress?.state === "unknown");
+      const key = `${p.id}/${i.id}`;
+      if (!underway) finished.add(key);
+      else assert.ok(!finished.has(key), `${p.label} "${i.problem}" went back to IN PROGRESS at t=${Math.round(x.sim.t)}`);
+    }
+  });
+  w.until(at("05:00"));
+  assert.ok(finished.size >= 3, "several problems were completed");
+});

@@ -42,6 +42,7 @@ export class World {
       this.sim.seek(Math.min(t, this.sim.t + 1));
       if (this.sim.triggers.length) { const tr = this.sim.triggers; this.sim.triggers = []; this.planner.run(tr); this.lastCheck = this.sim.t; }
       else if (this.sim.t - this.lastCheck >= 20) { this.planner.run(["periodic check"]); this.lastCheck = this.sim.t; }
+      this.planner.autoApprove(); // like the worker: delegated authority acts before the operator
       if (this.operator) for (const p of this.pendingProposals()) this.operator(p, this);
       for (const c of this.checks) c(this);
     }

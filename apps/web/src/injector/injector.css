@@ -1,0 +1,102 @@
+/* INJECTOR ENGINE: same dark console as SHEPHERD, red "exercise control" accent instead of yellow. */
+:root { --red: #ff4d3d; --red-dim: #ff4d3d26; --red-line: #ff4d3d66; }
+.ij { display: grid; grid-template-rows: 56px 1fr 190px; height: 100%; background: var(--bg); color: var(--text); }
+.ij-h { font: 600 10.5px var(--font-mono); letter-spacing: 1.6px; color: var(--muted); margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+.ij-h b { color: var(--text); }
+.ij-h .x { margin-left: auto; background: none; border: none; color: var(--muted); cursor: pointer; }
+
+/* header */
+.ij-top { display: flex; align-items: center; gap: 22px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--surface-2); border-top: 2px solid var(--red); min-width: 0; }
+.ij-brand { display: flex; align-items: center; gap: 10px; flex: none; }
+.ij-word { font: 400 25px/1 var(--font-display); letter-spacing: 0.5px; }
+.ij-rule { width: 2px; align-self: stretch; margin: 10px 0; background: var(--text); opacity: 0.85; }
+.ij-sub { font: 600 9.5px/1.08 var(--font-ui); color: var(--text); }
+.ij-clock { display: flex; align-items: baseline; gap: 10px; margin-left: auto; flex: none; }
+.ij-clock .big { font-size: 20px; font-weight: 600; }
+.ij-speed { display: flex; gap: 4px; flex: none; }
+.ij-speed .chip.on { background: var(--red); color: #fff; }
+.ij-op { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.6px; white-space: nowrap; min-width: 0; overflow: hidden; }
+.ij-op b { color: var(--ok); } .ij-op b.warn { color: var(--accent); }
+
+.ij-main { display: grid; grid-template-columns: 300px 1fr 380px; min-height: 0; }
+/* fleet: ground truth */
+.ij-fleet { background: var(--panel); border-right: 1px solid var(--surface-2); padding: 12px; overflow-y: auto; min-height: 0; }
+.ij-row { display: grid; grid-template-columns: 96px 1fr 38px; grid-template-rows: auto auto; gap: 2px 8px; align-items: center; width: 100%; background: none; border: 1px solid transparent; border-radius: 4px; padding: 6px 6px; margin-bottom: 2px; text-align: left; color: var(--text); cursor: pointer; }
+.ij-row:hover { background: var(--surface); }
+.ij-row.on { border-color: var(--red-line); background: var(--red-dim); }
+.ij-id { font-size: 12px; font-weight: 600; }
+.ij-id i { font-style: normal; color: var(--muted); font-weight: 400; font-size: 9.5px; margin-left: 6px; }
+.ij-bar { height: 5px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.ij-bar i { display: block; height: 100%; }
+.ij-pct { font-size: 11px; text-align: right; color: var(--muted); }
+.ij-flags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.ij-flags em { font-style: normal; font-size: 9px; letter-spacing: 0.8px; padding: 1px 5px; border-radius: 2px; }
+.ij-flags .blind { background: #f09d2426; color: var(--warn); }
+.ij-flags .fault { background: var(--red-dim); color: #ffb0a6; }
+.ij-flags .dead { background: #c12d3044; color: #ff8c8c; }
+
+/* map */
+.ij-center { position: relative; min-width: 0; }
+.ij-map { width: 100%; height: 100%; }
+.ij-tools { position: absolute; top: 12px; left: 12px; display: flex; gap: 4px; align-items: flex-start; flex-wrap: wrap; z-index: 3; }
+.ij-tools > button { background: #0d1215e6; border: 1px solid var(--line); color: var(--text); border-radius: 4px; padding: 6px 10px; font: 600 11px var(--font-mono); letter-spacing: 1px; cursor: pointer; }
+.ij-tools > button.on { background: var(--red); border-color: var(--red); color: #fff; }
+.ij-jam { display: flex; align-items: center; gap: 12px; background: #0d1215e6; border: 1px solid var(--red-line); border-radius: 4px; padding: 5px 10px; font-size: 11px; }
+.ij-jam input[type=range] { accent-color: var(--red); width: 110px; vertical-align: middle; }
+.ij-jam input[type=checkbox] { accent-color: var(--red); }
+.ij-zones { position: absolute; top: 52px; left: 12px; display: flex; flex-direction: column; gap: 4px; z-index: 3; }
+.ij-zones button { background: #2a0d0de6; border: 1px solid var(--red-line); color: #ffb0a6; border-radius: 4px; padding: 4px 8px; font: 600 10.5px var(--font-mono); cursor: pointer; text-align: left; }
+.ij-zones button:hover { border-color: var(--red); }
+.ij-legend { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 14px; font-size: 10px; letter-spacing: 1px; color: var(--muted); background: #0d1215cc; padding: 4px 8px; border-radius: 4px; }
+.ij-legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.ij-legend .sw.truth { background: var(--accent); }
+.ij-legend .sw.ghost { background: var(--accent); opacity: 0.35; }
+
+/* right side */
+.ij-side { background: var(--panel); border-left: 1px solid var(--surface-2); display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+.ij-target { padding: 12px; border-bottom: 1px solid var(--surface-2); background: linear-gradient(180deg, var(--red-dim), transparent 70%); }
+.ij-truth { display: flex; flex-direction: column; gap: 3px; font-size: 11px; margin-bottom: 10px; }
+.ij-bat { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-bottom: 8px; }
+.ij-bat input { flex: 1; accent-color: var(--red); }
+.ij-faults { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+.btn.inj { background: var(--red); border-color: var(--red); color: #fff; }
+.btn.inj:hover { filter: brightness(1.1); }
+.btn.inj:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }
+.btn.ok { background: #50d47722; border-color: #50d47766; color: var(--ok); }
+.btn.dead { background: #2a0d0d; border-color: #c12d30; color: #ff8c8c; }
+.ij-faults .btn { font-size: 10px; padding: 6px 4px; }
+.ij-tabs { display: flex; border-bottom: 1px solid var(--surface-2); flex: none; }
+.ij-tabs button { flex: 1; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: 10px 0; font: 600 11px var(--font-mono); letter-spacing: 1.4px; cursor: pointer; }
+.ij-tabs button.on { color: var(--text); border-bottom-color: var(--red); }
+.ij-pane { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.ij-next { font-size: 11px; letter-spacing: 1px; color: var(--muted); }
+.ij-next b { color: var(--red); font-size: 13px; }
+.ij-card { border: 1px solid var(--surface-2); border-left: 3px solid var(--red); border-radius: 4px; background: var(--surface); padding: 9px 11px; }
+.ij-card.fired { border-left-color: var(--line); opacity: 0.6; }
+.ij-card-h { display: flex; align-items: center; gap: 10px; font-size: 11px; letter-spacing: 0.8px; }
+.ij-card-h b { color: var(--text); font-size: 12.5px; }
+.ij-card-h span { color: var(--muted); }
+.ij-card-h em { margin-left: auto; font-style: normal; font-size: 10px; color: var(--muted); }
+.ij-card-h em.wait { color: var(--red); }
+.ij-card p { margin: 6px 0 8px; font-size: 13px; line-height: 1.4; }
+.ij-field { display: flex; flex-direction: column; gap: 5px; }
+.ij-field > span.mono { font-size: 10px; letter-spacing: 1.4px; color: var(--muted); }
+.ij-field select, .ij-kg input { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 7px 8px; font: 13px var(--font-ui); }
+.ij-kg input { width: 90px; font-family: var(--font-mono); }
+.ij-seg { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.ij-seg button { flex: 1; background: none; border: none; border-right: 1px solid var(--line); color: var(--muted); padding: 7px 0; font: 700 12px var(--font-mono); cursor: pointer; }
+.ij-seg button:last-child { border-right: none; }
+.ij-seg button.on.p1 { background: var(--crit); color: #fff; } .ij-seg button.on.p2 { background: var(--warn); color: #000; }
+.ij-seg button.on.p3, .ij-seg button.on.p4 { background: var(--surface-2); color: var(--text); }
+.ij-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.ij-chips .chip.on { background: var(--red); color: #fff; }
+.btn.big { padding: 11px; font-size: 13px; letter-spacing: 1.5px; }
+
+/* logs */
+.ij-logs { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--surface-2); background: var(--panel); min-height: 0; }
+.ij-logs section { padding: 10px 14px; overflow-y: auto; min-height: 0; }
+.ij-logs section + section { border-left: 1px solid var(--surface-2); }
+.ij-log { font-size: 11.5px; line-height: 1.5; padding: 2px 0; border-bottom: 1px solid #ffffff08; }
+.ij-log b { color: var(--red); margin-right: 6px; }
+.ij-log i { font-style: normal; color: var(--accent); margin-right: 4px; }
+.ij-log.op i { color: var(--ok); }

@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { StrictMode, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { MapView } from "./MapView";
@@ -6,11 +6,11 @@ import { FleetPanel } from "./FleetPanel";
 import { TopBar } from "./TopBar";
 import { RightPanel } from "./RightPanel";
 import { EventLog } from "./AlertFeed";
-import { InjectPanel } from "./InjectPanel";
 import { connect } from "./ws";
 import { useStore } from "./store";
 import { TwinGallery } from "./twin/Twin";
 import { ConnectionStatus } from "./ConnectionStatus";
+import { Splitter, usePanelWidths } from "./Splitter";
 
 connect();
 
@@ -26,16 +26,20 @@ if (preselect) {
 }
 
 function App() {
+  const main = useRef<HTMLDivElement>(null);
+  usePanelWidths(main);
   return (
     <div className="app">
       <TopBar />
       <ConnectionStatus />
-      <div className="main">
+      <div className="main" ref={main}>
         <FleetPanel />
+        <Splitter side="left" main={main} />
         <div className="center">
           <MapView />
           <EventLog />
         </div>
+        <Splitter side="right" main={main} />
         <RightPanel />
       </div>
     </div>
@@ -48,10 +52,11 @@ window.addEventListener("keydown", (e) => {
 });
 
 const gallery = new URLSearchParams(location.search).has("twins");
-const instructor = new URLSearchParams(location.search).has("inject");
+// Fault injection moved to its own console (INJECTOR ENGINE, port 5174): old ?inject links go there.
+if (new URLSearchParams(location.search).has("inject")) location.replace(`${location.protocol}//${location.hostname}:5174/`);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {gallery ? <TwinGallery /> : instructor ? <InjectPanel standalone /> : <App />}
+    {gallery ? <TwinGallery /> : <App />}
   </StrictMode>,
 );

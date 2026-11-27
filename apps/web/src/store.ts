@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { LonLat, MonitorState, PlanState, RoutePath, ServerMessage, SimEvent, Site, TacticalGraphics, VehicleState } from "@shepherd/shared";
+import type { LonLat, MonitorState, PlanState, RoutePath, ServerMessage, SimEvent, Site, TacticalGraphics, VehicleState, ScriptItem, TruthVehicle } from "@shepherd/shared";
 
 export interface Sample { t: number; energy: number; spd: number; link: number; alt: number; altMsl: number; ground: number; pos: LonLat }
 
@@ -24,6 +24,9 @@ export const LAYERS = {
 export type LayerKey = keyof typeof LAYERS;
 
 interface State {
+  /** exercise control only: ground truth and the scenario's scripted injects */
+  truth: TruthVehicle[];
+  script: ScriptItem[];
   connected: boolean;
   lastTickAt: number | null;
   session: string | null;
@@ -39,11 +42,9 @@ interface State {
   graphics: TacticalGraphics | null;
   plan: PlanState | null;
   /** right panel tab */
-  tab: "plan" | "vehicle" | "inject" | "monitor" | "missions";
+  tab: "plan" | "vehicle" | "monitor" | "missions";
   setTab: (t: State["tab"]) => void;
   /** a jamming zone waiting for a map click to be placed */
-  armed: { radiusM: number; effects: ("gnss" | "radio")[] } | null;
-  setArmed: (a: State["armed"]) => void;
   /** change hovered in the plan panel (highlighted on the map) */
   hoverChange: string | null;
   setHoverChange: (id: string | null) => void;
@@ -82,6 +83,8 @@ export const useStore = create<State>((set, get) => ({
   sequence: -1,
   monitor: null,
   serverError: null,
+  truth: [],
+  script: [],
   scenario: null,
   sites: [],
   routes: {},
@@ -94,8 +97,6 @@ export const useStore = create<State>((set, get) => ({
   hoverChange: null,
   hoverAlt: null,
   focusMap: null,
-  armed: null,
-  setArmed: (armed) => set({ armed }),
   setHoverChange: (hoverChange) => set({ hoverChange }),
   setHoverAlt: (hoverAlt) => set({ hoverAlt }),
   showOnMap: (pts) => set((s) => ({ focusMap: { pts, n: (s.focusMap?.n ?? 0) + 1 } })),
@@ -126,9 +127,10 @@ export const useStore = create<State>((set, get) => ({
       tickCount = 0;
       set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events, graphics: m.graphics, plan: m.plan,
         vehicles: m.vehicles ?? [], t: m.t ?? 0, speed: m.speed ?? 1, lastTickAt: null,
-        monitor: m.monitor ?? null, serverError: null, hover: null, hoverChange: null, hoverAlt: null, focusMap: null, armed: null });
+        monitor: m.monitor ?? null, serverError: null, hover: null, hoverChange: null, hoverAlt: null, focusMap: null });
     } else if (m.type === "routes") set({ routes: m.routes });
     else if (m.type === "monitor") set({ monitor: m.monitor });
+    else if (m.type === "truth") set({ truth: m.vehicles, script: m.script });
     else if (m.type === "error") set({ serverError: m.message });
     else if (m.type === "plan") {
       // The existing PLAN badge announces updates without replacing the current view.

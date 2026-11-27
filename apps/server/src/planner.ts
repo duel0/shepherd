@@ -12,7 +12,7 @@
 //   4. Explain each problem in plain language: problem → why → solution, with the steps.
 import {
   haversineM, isAir,
-  type Alternative, type Change, type Constraint, type CostPart, type Phase, type Issue, type LonLat, type PlanState, type Proposal,
+  type Alternative, type Authority, type Change, type Constraint, type CostPart, type Phase, type Issue, type LonLat, type PlanState, type Proposal,
   type SearchStats, type Story, type StoryStep, type Task, type VehicleState,
 } from "@shepherd/shared";
 import { ENERGY_PER_MIN, PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, RANGE_AIR_M, RANGE_HOP_M, SCOUT_FRESH_S, SPEED_KMH, UGV_ENERGY_PER_KM, type Simulation } from "./sim";
@@ -58,6 +58,8 @@ interface Option {
   /** for plain-language sentences */
   plain?: string;
   stayMin?: number;
+  /** what this option takes the vehicle away from, if anything (a trade-off for the operator) */
+  drops?: string;
 }
 
 /** A story whose steps still point at draft indices (turned into change ids at the end). */
@@ -94,19 +96,47 @@ export class Planner {
   private carry: string[] = [];
   private reported = new Set<string>();
   private constraintSeq = 0;
+  /** delegated authority: what SHEPHERD may approve on its own */
+  authority: Authority = "ask-all";
+  /** proposals created before this sim time stay with the operator after a level change */
+  private authoritySince = 0;
   private constraintRevision = 0;
   private proposalConstraintRevision = -1;
 
   constructor(private sim: Simulation) {}
 
+  setAuthority(level: Authority) {
+    if (level === this.authority) return;
+    this.authority = level;
+    this.authoritySince = this.sim.t;
+    const label = { "ask-all": "ASK ALL: every action needs your approval", routine: "ROUTINE AUTO: SHEPHERD acts when nothing is given up, asks on trade-offs", auto: "AUTO + REPORT: SHEPHERD acts and reports" }[level];
+    this.sim.emit("OPERATOR", "info", "decision", `Authority set to ${label}`);
+    this.version++;
+  }
+
+  /** Approve, on the operator's behalf, every waiting solution the current authority level covers. */
+  autoApprove() {
+    if (this.authority === "ask-all") return;
+    for (const p of [...this.proposals]) for (const issue of p.issues) {
+      if (p.createdT < this.authoritySince) continue; // already waiting when the level changed: still the operator's call
+      const steps = issue.changeIds.map((id) => p.changes.find((c) => c.id === id)).filter((c) => c?.status === "pending");
+      if (!steps.length) continue;
+      if (this.authority === "routine" && (issue.needsYou?.length ?? 0) > 0) continue;
+      issue.autoBy = this.authority;
+      this.decideIssue(p.id, issue.id, "approve", undefined, "shepherd");
+    }
+  }
+
   checkpoint() {
-    return { proposals: this.proposals, constraints: this.constraints, version: this.version,
+    return { authority: this.authority, authoritySince: this.authoritySince, proposals: this.proposals, constraints: this.constraints, version: this.version,
       handled: [...this.handled], unsolved: [...this.unsolved], constraintEdges: [...this.constraintEdges],
       overriddenTasks: [...this.overriddenTasks], seq: this.seq, letter: this.letter, constraintSeq: this.constraintSeq, constraintRevision: this.constraintRevision };
   }
 
   restore(raw: unknown) {
     const saved = raw as ReturnType<Planner["checkpoint"]>;
+    this.authority = saved.authority ?? "ask-all";
+    this.authoritySince = saved.authoritySince ?? 0;
     this.proposals = saved.proposals;
     this.constraints = saved.constraints;
     this.version = saved.version + 1;
@@ -386,6 +416,17 @@ export class Planner {
       return drafts.length - 1;
     };
 
+    /** Why a human should decide; empty means routine (nothing is given up). */
+    const tradeoffs = (o: Option | null | undefined, task?: Task, overridden?: boolean): string[] => {
+      const why: string[] = [];
+      if (task?.priority === 1) why.push("P1 life-critical request");
+      if (o?.drops) why.push(`takes ${o.vehicle} off ${o.drops}`);
+      const late = task?.deadline !== undefined && o?.etaS !== undefined ? this.sim.t + o.etaS - task.deadline : 0;
+      if (late > 0) why.push(`arrives ${mins(late)} after the deadline`);
+      if (overridden) why.push("re-plan after your override");
+      return why;
+    };
+
     // energy problems (RTB + who takes the load)
     for (const e of energyIssues) {
       const take = e.need >= 0 ? chosen[e.need] : null;
@@ -422,7 +463,7 @@ export class Planner {
         focus: [e.vehicle.pos, this.sim.fsp, ...(e.task?.to ? [this.sim.site(e.task.to)] : []), ...(take ? [this.posOf(take.vehicle)!].filter(Boolean) : [])],
       };
       issues.push({
-        kind: "energy", key: `energy:${e.vehicle.id}`, draftIdx: idx, story,
+        kind: "energy", key: `energy:${e.vehicle.id}`, draftIdx: idx, story, needsYou: take ? tradeoffs(take, e.task) : [],
         problem: e.task
           ? `${e.vehicle.id} can't finish delivering ${cargo?.kg} kg of ${cargo?.kind} to ${this.sim.siteName(e.task.to!)}.`
           : `${e.vehicle.id} is low on battery away from the FSP.`,
@@ -438,7 +479,7 @@ export class Planner {
     // vehicles that are off
     for (const x of recoveries) {
       issues.push({
-        kind: "recovery", key: `recovery:${x.id}`, draftIdx: [x.draftIdx],
+        kind: "recovery", key: `recovery:${x.id}`, draftIdx: [x.draftIdx], needsYou: [],
         story: {
           headline: `${x.id} has a dead battery`,
           what: x.air ? "It ran out of power and made an emergency landing. It is switched off." : "Its battery is empty, so it is switched off: it can't move or use its radio.",
@@ -465,7 +506,7 @@ export class Planner {
         const idx = stepFor(i);
         const nearest = this.nearestRelay(n.at);
         issues.push({
-          kind: "comms", key: n.key, draftIdx: idx !== null ? [idx] : [],
+          kind: "comms", key: n.key, draftIdx: idx !== null ? [idx] : [], needsYou: tradeoffs(o),
           story: {
             headline: `Lost contact with ${list(n.covers)}`,
             what: n.jammed
@@ -494,7 +535,7 @@ export class Planner {
         const t = n.task;
         const due = t.deadline !== undefined ? `, needed by ${this.clock(t.deadline)}` : "";
         issues.push({
-          kind: "task", key: n.key, draftIdx: steps,
+          kind: "task", key: n.key, draftIdx: steps, needsYou: tradeoffs(o, t, n.overridden),
           story: ((): DraftStory => {
             const to = plainSite(this.sim.siteName(t.to!));
             const late = t.deadline !== undefined && o?.etaS !== undefined ? this.sim.t + o.etaS - t.deadline : undefined;
@@ -665,6 +706,7 @@ export class Planner {
         + (preempt ? `; its own task (${preempt.label}) goes back to the queue` : "");
       out.push({
         vehicle: r.id, feasible: true, cost, phrase, path: plan.path, scoutedFraction: sc.fraction, edges: plan.edges, etaS, breakdown,
+        drops: preempt ? `its own ${preempt.cargo?.kind ?? ""} delivery`.replace("  ", " ") : undefined,
         plain: (hasCargo ? `already has the ${cargoWord(task.cargo?.kind)} on board and drives it to ${plainSite(destName)}`
           : atFsp ? `loads the ${task.cargo?.kg} kg of ${cargoWord(task.cargo?.kind)} at base and drives it to ${plainSite(destName)}`
           : `drives back to base, loads the ${cargoWord(task.cargo?.kind)} and takes it to ${plainSite(destName)}`)
@@ -754,6 +796,7 @@ export class Planner {
       const leaving = onRelay ? "leaves its current relay post" : own ? `stops "${own.label}"` : r.status === "landed" ? "takes off from the FSP" : "is free";
       out.push({
         vehicle: r.id, feasible: true, cost, breakdown, etaS: transitS, path: [r.pos, at], stayMin: Math.round(onStation),
+        drops: own ? (own.type === "recon" ? "its scouting job" : "its current job") : undefined,
         plain: `${r.status === "landed" ? "takes off from base and" : own ? "stops its scouting job and" : ""} flies above them to pass their radio messages along (a flying "relay")`.trim(),
         value: `on station in ${mins(transitS)}`,
         note: `${km(transitM)} · can stay ~${Math.round(onStation)} min · ${leaving}`,
@@ -860,7 +903,7 @@ export class Planner {
     return false;
   }
 
-  decide(proposalId: string, changeId: string, action: "approve" | "reject", override?: "avoid-route" | "block-route" | "exclude-vehicle", alternative?: string, replan = true) {
+  decide(proposalId: string, changeId: string, action: "approve" | "reject", override?: "avoid-route" | "block-route" | "exclude-vehicle", alternative?: string, replan = true, by: "operator" | "shepherd" = "operator") {
     const { c } = this.find(proposalId, changeId);
     const a = this.actions.get(changeId);
     if (!c || !a || c.status !== "pending") return;
@@ -882,7 +925,9 @@ export class Planner {
       c.execution = { state: "approved", updatedT: this.sim.t };
       c.decidedT = this.sim.t;
       if (alternative) { c.title = `${c.title} (changed by you to ${alternative})`; c.vehicle = alternative; }
-      this.sim.emit("OPERATOR", "info", "decision", `APPROVED${alternative ? ` with ${alternative} instead` : ""}: ${c.title}`);
+      c.decidedBy = by;
+      if (by === "shepherd") this.sim.emit("SHEPHERD", "info", "decision", `AUTO (${this.authority === "auto" ? "auto + report" : "routine"}): ${c.title}`);
+      else this.sim.emit("OPERATOR", "info", "decision", `APPROVED${alternative ? ` with ${alternative} instead` : ""}: ${c.title}`);
     } else {
       c.status = override ? "overridden" : "rejected";
       c.decidedT = this.sim.t;
@@ -931,14 +976,14 @@ export class Planner {
   }
 
   /** Approve or reject a whole solution. Overrides apply to its main delivery/relay step. */
-  decideIssue(proposalId: string, issueId: string, action: "approve" | "reject", override?: "avoid-route" | "block-route" | "exclude-vehicle") {
+  decideIssue(proposalId: string, issueId: string, action: "approve" | "reject", override?: "avoid-route" | "block-route" | "exclude-vehicle", by: "operator" | "shepherd" = "operator") {
     const p = this.proposals.find((x) => x.id === proposalId);
     const issue = p?.issues.find((x) => x.id === issueId);
     if (!p || !issue) return;
     const steps = issue.changeIds.map((id) => p.changes.find((c) => c.id === id)!).filter((c) => c?.status === "pending");
     if (action === "approve") {
       if (!this.preflight(steps)) return;
-      for (const c of [...steps].sort((a, b) => Number(b.kind === "rtb" || b.kind === "recovery") - Number(a.kind === "rtb" || a.kind === "recovery"))) this.decide(p.id, c.id, "approve");
+      for (const c of [...steps].sort((a, b) => Number(b.kind === "rtb" || b.kind === "recovery") - Number(a.kind === "rtb" || a.kind === "recovery"))) this.decide(p.id, c.id, "approve", undefined, undefined, true, by);
       return;
     }
     const main = override ? steps.find((c) => c.kind === "assign" || c.kind === "relay") ?? steps[0] : undefined;
@@ -1023,13 +1068,29 @@ export class Planner {
   }
 
   state(): PlanState {
+    // The newest approved order for each vehicle: older steps for it are finished business.
+    const latest = new Map<string, Change>();
     for (const p of this.proposals) for (const c of p.changes) if (c.status === "approved") {
-      c.progress = this.progressOf(c);
+      const cur = latest.get(c.vehicle);
+      if (!cur || (c.decidedT ?? 0) >= (cur.decidedT ?? 0)) latest.set(c.vehicle, c);
+    }
+    for (const p of this.proposals) for (const c of p.changes) if (c.status === "approved") {
+      const achieved = c.achievedT !== undefined || c.execution?.state === "completed";
+      if (latest.get(c.vehicle) !== c) {
+        // A newer order replaced this one: freeze it instead of tracking the vehicle's new job.
+        if (!achieved && c.progress?.state !== "failed") c.progress = { state: "done", text: `Replaced by a newer order for ${c.vehicle}` };
+        continue;
+      }
+      const now = this.progressOf(c);
+      // Once achieved, a step stays achieved: later trouble is a new problem (MONITOR + a new plan), not a reopened decision.
+      c.progress = achieved && now ? { state: "done", text: now.state === "done" ? now.text : c.kind === "relay" ? relayAfter(now.text) : (c.progress?.text ?? now.text) } : now;
+      if (c.progress?.state === "done" && c.achievedT === undefined) c.achievedT = this.sim.t;
       if (c.progress?.state === "done" && (c.execution?.state === "confirmed" || c.execution?.state === "unknown")) c.execution = { state: "completed", updatedT: this.sim.t };
     }
     // Keep everything the operator decided (to re-read later); drop proposals that were only ever replaced.
     const kept = this.proposals.filter((p) => p.changes.some((c) => c.status !== "superseded"));
     return {
+      authority: this.authority,
       tasks: [...this.sim.tasks.values()],
       proposals: kept.slice(-30),
       constraints: this.constraints,
@@ -1107,6 +1168,14 @@ const toAlt = (x: Option, chosen: Option): Alternative => ({
   feasible: x.feasible,
   ...(x.feasible ? { path: x.path, etaS: x.etaS, cost: Math.round(x.cost), breakdown: x.breakdown } : {}),
 });
+
+/** What a relay that already restored contact is doing now (it stays a completed step). */
+function relayAfter(text: string): string {
+  if (/waiting to verify/.test(text)) return "Relaying · a supported unit is out of contact again (see MONITOR)";
+  if (/battery/.test(text)) return "Relay ended: returned to base for a battery swap";
+  if (/Left/.test(text)) return "Relay ended";
+  return text;
+}
 
 /** One sentence: why the chosen vehicle beats the runner-up. */
 function whyNot(o: Option, y: Option, yBusy?: string): string {

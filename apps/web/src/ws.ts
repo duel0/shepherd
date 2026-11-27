@@ -2,14 +2,17 @@ import type { ClientMessage, ServerMessage } from "@shepherd/shared";
 import { useStore } from "./store";
 import { connectionState } from "./connection";
 
-const URL = `${location.protocol === "https:" ? "wss" : "ws"}://${location.hostname}:8787/ws`;
+const BASE = `${location.protocol === "https:" ? "wss" : "ws"}://${location.hostname}:8787/ws`;
+/** "instructor" consoles also receive ground truth; set once by the injector entry point */
+let role: "operator" | "instructor" = "operator";
 let socket: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | null = null;
 
-export function connect(): void {
+export function connect(as?: "operator" | "instructor"): void {
+  if (as) role = as;
   if (socket && socket.readyState !== WebSocket.CLOSED) return;
   if (retry !== null) { clearTimeout(retry); retry = null; }
-  const current = new WebSocket(URL);
+  const current = new WebSocket(role === "instructor" ? `${BASE}?role=instructor` : BASE);
   socket = current;
   let lastUpdate = performance.now();
   const watchdog = setInterval(() => {

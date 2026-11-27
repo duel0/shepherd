@@ -57,7 +57,6 @@ export function FleetPanel() {
   return (
     <aside className="panel fleet">
       <div className="scenario-name mono">{scenario?.name ?? "connecting…"}</div>
-      <div className="mono muted">SIMULATION · SYNTHETIC DATA</div>
       <h2>Fleet <span className="muted">{vehicles.length}</span></h2>
       {GROUPS.map((g) => (
         <section key={g.title}>

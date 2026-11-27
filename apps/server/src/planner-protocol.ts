@@ -1,7 +1,7 @@
 import type { ClientMessage, LonLat, PlanState, SimEvent } from "@shepherd/shared";
 import type { ObservedFrame } from "./sim";
 
-export type DecisionMessage = Extract<ClientMessage, { type: "decide" | "decide-issue" | "approve-all" | "remove-constraint" }>;
+export type DecisionMessage = Extract<ClientMessage, { type: "decide" | "decide-issue" | "approve-all" | "remove-constraint" | "set-authority" }>;
 export type Intent =
   | { kind: "rtb"; vehicle: string; reason: string; factors?: number[] }
   | { kind: "assign"; vehicle: string; task: string; factors: number[] }

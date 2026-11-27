@@ -1,7 +1,7 @@
 // PLAN tab: proposals to decide on (with reasons, alternatives and what-if-rejected),
 // active operator constraints, and the task board.
 import { useState } from "react";
-import type { Change, Issue, Proposal, Task } from "@shepherd/shared";
+import type { Authority, Change, Issue, Proposal, Task } from "@shepherd/shared";
 import { useStore } from "./store";
 import { send } from "./ws";
 import { ago, simDate, zuluHm } from "./time";
@@ -16,6 +16,50 @@ const KIND: Record<Change["kind"], { label: string; cls: string }> = {
   recovery: { label: "RECOVERY", cls: "k-recovery" },
 };
 
+const AUTHORITY: { level: Authority; label: string; help: string }[] = [
+  { level: "ask-all", label: "ASK ALL", help: "Every action needs your approval." },
+  { level: "routine", label: "ROUTINE AUTO", help: "SHEPHERD acts on its own when nothing is given up, and asks you about trade-offs." },
+  { level: "auto", label: "AUTO + REPORT", help: "SHEPHERD acts on its own and reports what it did." },
+];
+
+function AuthoritySwitch({ level }: { level: Authority }) {
+  const [asking, setAsking] = useState<Authority | null>(null);
+  const cur = AUTHORITY.find((a) => a.level === level) ?? AUTHORITY[0];
+  const rank = (l: Authority) => AUTHORITY.findIndex((a) => a.level === l);
+  const pick = (l: Authority) => {
+    if (l === level) return setAsking(null);
+    // Giving SHEPHERD more authority is deliberate: confirm first. Taking it back is immediate.
+    if (rank(l) > rank(level)) setAsking(l);
+    else { setAsking(null); send({ type: "set-authority", level: l }); }
+  };
+  const target = asking ? AUTHORITY.find((a) => a.level === asking)! : null;
+  return (
+    <div className="authority">
+      <div className="label">SHEPHERD MAY</div>
+      <div className="auth-seg mono" role="radiogroup" aria-label="Delegated authority">
+        {AUTHORITY.map((a) => (
+          <button key={a.level} role="radio" aria-checked={a.level === level}
+            className={`${a.level === level ? "on" : ""} ${a.level === asking ? "asking" : ""}`} onClick={() => pick(a.level)}>{a.label}</button>
+        ))}
+      </div>
+      {target ? (
+        <div className="auth-confirm">
+          <p><b>{target.label}:</b> {target.help} Plans already waiting stay with you.</p>
+          <button className="btn approve" onClick={() => { send({ type: "set-authority", level: target.level }); setAsking(null); }}>CONFIRM</button>
+          <button className="btn" onClick={() => setAsking(null)}>CANCEL</button>
+        </div>
+      ) : (
+        <div className="auth-help muted">{cur.help}</div>
+      )}
+    </div>
+  );
+}
+
+const pendingIn = (p: Proposal, i: Issue) => i.changeIds.some((id) => p.changes.find((c) => c.id === id)?.status === "pending");
+/** Most urgent first: life-critical, then robots at risk, lost contact, deliveries, recoveries. */
+const URGENCY: Record<Issue["kind"], number> = { energy: 1, comms: 2, task: 3, recovery: 4 };
+const urgency = (i: Issue) => (i.needsYou?.some((w) => w.startsWith("P1")) ? 0 : URGENCY[i.kind]);
+
 export function PlanPanel() {
   const plan = useStore((s) => s.plan);
   const [help, setHelp] = useState(false);
@@ -27,12 +71,14 @@ export function PlanPanel() {
   const decided = [...plan.proposals].reverse().flatMap((p) => p.issues.map((issue) => ({ p, issue, phase: phaseOf(p, issue) })));
   const underway = decided.filter((d) => d.phase === "underway");
   const finished = decided.filter((d) => d.phase === "done" || d.phase === "declined");
-  const pendingCount = open.reduce((n, p) => n + p.changes.filter((c) => c.status === "pending").length, 0);
+  const queue = open.flatMap((p) => p.issues.filter((i) => pendingIn(p, i)).map((issue) => ({ p, issue }))).sort((a, b) => urgency(a.issue) - urgency(b.issue));
+  const pendingCount = queue.length;
+  const focusId = queue[0]?.issue.id;
   return (
     <aside className="panel plan">
       <div className="plan-head">
         <span className="label">DECISIONS</span>
-        <span className={`mono ${pendingCount ? "accent" : "muted"}`}>{pendingCount ? `${pendingCount} awaiting you` : "nothing pending"}</span>
+        <span className={`mono ${pendingCount ? "accent" : "muted"}`}>{pendingCount ? `${pendingCount} need${pendingCount === 1 ? "s" : ""} you` : "nothing pending"}</span>
         <button className={`help-btn mono ${help ? "on" : ""}`} onClick={() => setHelp(!help)} title="What do these words mean?">?</button>
       </div>
       {help && (
@@ -41,12 +87,13 @@ export function PlanPanel() {
           {GLOSSARY.map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
         </dl>
       )}
-      {open.map((p) => <ProposalCard key={p.id} p={p} />)}
+      <AuthoritySwitch level={plan.authority ?? "ask-all"} />
+      {open.map((p) => <ProposalCard key={p.id} p={p} focusId={focusId} />)}
       {!open.length && <div className="plan-empty muted">Nothing to decide. SHEPHERD is watching the fleet and will suggest what to do when something goes wrong.</div>}
 
       {underway.length > 0 && (
         <section className="decided-list">
-          <div className="label">IN PROGRESS <span className="muted">· what you approved, live</span></div>
+          <div className="label">IN PROGRESS <span className="muted">· approved, live</span></div>
           {underway.map((d) => <DecidedIssue key={d.issue.id} {...d} />)}
         </section>
       )}
@@ -76,7 +123,7 @@ export function PlanPanel() {
   );
 }
 
-function ProposalCard({ p }: { p: Proposal }) {
+function ProposalCard({ p, focusId }: { p: Proposal; focusId?: string }) {
   const start = useStore((s) => s.scenario?.start);
   const [how, setHow] = useState(false);
   const openIssues = p.issues.filter((i) => i.changeIds.some((id) => p.changes.find((c) => c.id === id)?.status === "pending")).length;
@@ -94,7 +141,7 @@ function ProposalCard({ p }: { p: Proposal }) {
         </div>
         {openIssues > 1 && <button className="btn approve" onClick={() => send({ type: "approve-all", proposalId: p.id })}>✓ YES TO ALL</button>}
       </header>
-      {p.issues.map((i) => <IssueCard key={i.id} p={p} issue={i} />)}
+      {p.issues.filter((i) => pendingIn(p, i)).sort((a, b) => urgency(a) - urgency(b)).map((i) => <IssueCard key={i.id} p={p} issue={i} compact={i.id !== focusId} />)}
       <button className="how mono" onClick={() => setHow(!how)}>
         {how ? "▾" : "▸"} HOW THIS PLAN WAS CHOSEN · optimal of {s.possiblePlans} plan{s.possiblePlans > 1 ? "s" : ""}{gain > 0 ? ` · ${gain}% better than greedy` : ""}
       </button>
@@ -121,7 +168,8 @@ function issueStatus(p: Proposal, issue: Issue): Change["status"] {
   return st.includes("approved") ? "approved" : "rejected";
 }
 
-function IssueCard({ p, issue }: { p: Proposal; issue: Issue }) {
+function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; compact?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
   const [steps, setSteps] = useState(false);
   const [menu, setMenu] = useState(false);
   const [details, setDetails] = useState(!issue.story);
@@ -137,9 +185,21 @@ function IssueCard({ p, issue }: { p: Proposal; issue: Issue }) {
   return (
     <div className={`issue ${status} k-${issue.kind}`} onMouseEnter={() => setHover(issue.changeIds.join("|"))} onMouseLeave={() => setHover(null)}>
       {status !== "pending" && <span className={`ch-status mono ${status}`}>{status.toUpperCase()}</span>}
-      {issue.story && <StoryView issue={issue} />}
-      {issue.story && status === "pending" && <Handoff changes={changes} />}
-      {details && (
+      {compact && !expanded && issue.story ? (
+        <button className="issue-line" onClick={() => setExpanded(true)} title="Open">
+          <span className="il-head">{issue.story.headline}</span>
+          <span className="il-res muted">{issue.story.result}</span>
+        </button>
+      ) : (
+        <>
+          {issue.story && <StoryView issue={issue} />}
+          {issue.story && status === "pending" && <Handoff changes={changes} />}
+        </>
+      )}
+      {status === "pending" && (issue.needsYou?.length ?? 0) > 0 && (
+        <div className="needs-you"><span className="mono">NEEDS YOU</span>{issue.needsYou!.join(" · ")}</div>
+      )}
+      {details && (!compact || expanded) && (
         <div className={issue.story ? "expert" : ""}>
           <div className="i-row problem"><span className="i-tag mono">PROBLEM</span><p>{issue.problem}</p></div>
           <div className="i-row why"><span className="i-tag mono">WHY</span><p>{issue.cause}</p></div>
@@ -177,7 +237,8 @@ function IssueCard({ p, issue }: { p: Proposal; issue: Issue }) {
         {issue.story && issue.story.focus.length > 0 && (
           <button className="link-btn mono" onClick={() => { showOnMap(issue.story!.focus); setHover(issue.changeIds.join("|")); }} title="Zoom the map to this problem">◎ MAP</button>
         )}
-        {issue.story && <button className="link-btn mono" onClick={() => setDetails(!details)}>{details ? "▾" : "▸"} DETAILS</button>}
+        {issue.story && (!compact || expanded) && <button className="link-btn mono" onClick={() => setDetails(!details)}>{details ? "▾" : "▸"} DETAILS</button>}
+        {compact && !expanded && <button className="link-btn mono" onClick={() => setExpanded(true)}>▸ OPEN</button>}
         {details && <button className="steps-toggle mono" onClick={() => setSteps(!steps)}>{steps ? "▾" : "▸"} STEPS ({changes.length})</button>}
       </div>
       {details && steps && changes.map((c) => <ChangeCard key={c.id} p={p} c={c} />)}

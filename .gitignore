@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-injector/
 .DS_Store
 *.log
 .env

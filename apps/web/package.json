@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:injector": "vite --host --config vite.injector.config.ts",
+    "build:injector": "vite build --config vite.injector.config.ts"
   },
   "dependencies": {
     "@deck.gl/core": "^9.0.0",

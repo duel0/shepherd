@@ -98,6 +98,7 @@ export function DecidedIssue({ p, issue, phase }: { p: Proposal; issue: Issue; p
   const at = (t: number) => (start ? localHms(simDate(start, t)).slice(0, 5) : "");
   const failed = cs.some((c) => c.progress?.state === "failed");
   const badge = phase === "underway" ? "IN PROGRESS" : phase === "declined" ? "YOU SAID NO" : failed ? "PARTLY DONE" : "DONE";
+  const auto = !!issue.autoBy || cs.some((c) => c.decidedBy === "shepherd");
   const steps = s?.steps.length ? s.steps : cs.map((c) => ({ vehicle: c.vehicle, text: c.title, changeId: c.id }));
   return (
     <div className={`decided ${phase} ${failed ? "has-failed" : ""}`} onMouseEnter={() => phase === "underway" && setHover(issue.changeIds.join("|"))} onMouseLeave={() => setHover(null)}>
@@ -107,7 +108,8 @@ export function DecidedIssue({ p, issue, phase }: { p: Proposal; issue: Issue; p
         <span className={`dc-badge mono ${phase} ${failed ? "failed" : ""}`}>{badge}</span>
       </button>
       <div className="dc-meta mono muted">
-        {phase === "declined" ? "you said no" : "you approved"} at {at(decidedT)} · {p.label} {open ? "" : "· ▸ more"}
+        {auto && <span className="auto-badge">AUTO</span>}
+        {phase === "declined" ? "you said no" : auto ? `SHEPHERD acted (${issue.autoBy === "auto" ? "auto + report" : "routine"})` : "you approved"} at {at(decidedT)} · {p.label} {open ? "" : "· ▸ more"}
       </div>
       {phase !== "declined" && (
         <ul className="dc-steps">

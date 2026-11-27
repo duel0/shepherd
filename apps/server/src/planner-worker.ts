@@ -36,6 +36,9 @@ parentPort!.on("message", (request: PlannerRequest) => {
   if (m?.type === "decide-issue") planner.decideIssue(m.proposalId, m.issueId, m.action, m.override);
   if (m?.type === "approve-all") planner.approveAll(m.proposalId);
   if (m?.type === "remove-constraint") planner.removeConstraint(m.id);
+  if (m?.type === "set-authority") planner.setAuthority(m.level);
+  // Delegated authority: SHEPHERD approves what the operator allowed it to.
+  planner.autoApprove();
   if (intents.length) {
     awaiting = planner.proposals.flatMap((p) => p.changes.filter((c) => c.execution?.state === "approved").map((c) => c.id));
     for (const p of planner.proposals) for (const c of p.changes) if (awaiting.includes(c.id)) c.execution = { state: "sent", updatedT: sim.t };

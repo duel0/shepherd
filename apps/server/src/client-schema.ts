@@ -21,6 +21,8 @@ const payload = z.discriminatedUnion("type", [
   z.object({ type: z.literal("remove-constraint"), id }),
   z.object({ type: z.literal("acknowledge-anomaly"), id }),
   z.object({ type: z.literal("retry-planner") }),
+  z.object({ type: z.literal("fire-script"), index: z.number().int().min(0).max(1000) }),
+  z.object({ type: z.literal("set-authority"), level: z.enum(["ask-all", "routine", "auto"]) }),
   z.object({ type: z.literal("inject"), injection }),
 ]);
 export const ClientSchema = z.intersection(payload, z.object({ session: id }));

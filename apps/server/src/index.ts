@@ -32,6 +32,13 @@ let seeking = false, sentMonitor = "";
 let lastSummary = 0;
 const graphics = buildGraphics(scenario, roads, `${dataDir}graphics/frontier.json`);
 const clients = new Set<WebSocket>();
+/** exercise-control consoles: they also receive ground truth (never sent to operators) */
+const instructors = new Set<WebSocket>();
+function sendTruth() {
+  if (!instructors.size) return;
+  const data = JSON.stringify(envelope({ type: "truth", t: sim.t, vehicles: sim.truth(), script: sim.scriptState() }));
+  for (const ws of instructors) if (ws.readyState === ws.OPEN) ws.send(data);
+}
 function envelope(payload: ServerPayload): ServerMessage { return { ...payload, session, seq: ++seq }; }
 function send(ws: WebSocket, payload: ServerPayload) { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(envelope(payload))); }
 function broadcast(payload: ServerPayload) {
@@ -107,9 +114,11 @@ await app.register(cors, { origin: true });
 await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
 app.get("/api/health", async () => ({ ok: true, session, t: sim.t, vehicles: sim.snapshot().length, planner: plannerStatus }));
 app.register(async (f) => {
-  f.get("/ws", { websocket: true }, (socket) => {
+  f.get("/ws", { websocket: true }, (socket, req) => {
     clients.add(socket);
+    if (new URL(req.url, "http://local").searchParams.get("role") === "instructor") instructors.add(socket);
     send(socket, initMessage());
+    if (instructors.has(socket)) sendTruth();
     socket.on("message", async (raw) => {
       let parsed: ReturnType<typeof ClientSchema.safeParse>;
       try { parsed = ClientSchema.safeParse(JSON.parse(String(raw))); } catch { send(socket, { type: "error", message: "Invalid JSON" }); return; }
@@ -141,16 +150,17 @@ app.register(async (f) => {
           broadcast(initMessage());
         }
         if (msg.type === "inject") { sim.inject(msg.injection); mutation++; }
+        if (msg.type === "fire-script") { sim.fireScript(msg.index); mutation++; sendTruth(); }
         if (msg.type === "acknowledge-anomaly") monitor.acknowledge(msg.id, sim.t);
         if (msg.type === "retry-planner") { plannerStatus = { state: "idle" }; triggers.add("worker restarted"); }
-        if (["decide", "approve-all", "decide-issue", "remove-constraint"].includes(msg.type)) {
+        if (["decide", "approve-all", "decide-issue", "remove-constraint", "set-authority"].includes(msg.type)) {
           if (decisions.length >= 16 || plannerStatus.state === "error" || seeking) { send(socket, { type: "error", message: "Planner unavailable. Review again after recovery." }); return; }
           decisions.push(msg as DecisionMessage);
         }
         afterStep();
       } catch (error) { send(socket, { type: "error", message: error instanceof Error ? error.message : "Command failed" }); }
     });
-    socket.on("close", () => clients.delete(socket));
+    socket.on("close", () => { clients.delete(socket); instructors.delete(socket); });
   });
 });
 let last = performance.now();
@@ -159,6 +169,7 @@ const timer = setInterval(() => {
   if (!seeking) sim.step(Math.min((now - last) / 1000, 1));
   last = now;
   broadcast({ type: "tick", t: sim.t, speed: sim.speed, vehicles: sim.snapshot() });
+  sendTruth();
   afterStep();
 }, 100);
 app.addHook("onClose", async () => { clearInterval(timer); host.close(); });

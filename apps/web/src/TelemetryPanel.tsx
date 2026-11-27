@@ -35,11 +35,7 @@ export function TelemetryPanel() {
       </header>
 
       {!v.contact && <OfflineBanner v={v} />}
-      <div className="observation-meta muted">
-        <div>Source: simulated telemetry · {v.contact ? "received state" : "last known state"}</div>
-        <div>Health: {v.contact ? (v.faults.length ? "reported faults" : "nominal") : "current health unknown"} · Command link: {v.contact ? "available" : "unavailable"}</div>
-        <div>Assignment: {v.taskId ?? "none reported"} · Routes and arrival times are planned estimates.</div>
-      </div>
+      <StatusTags v={v} />
       <VehicleTwin v={v} />
 
       <div className="tele-order">
@@ -240,6 +236,21 @@ export function HoverCard() {
         <span>LNK <b className={l}>{Math.round(v.link * 100)}</b></span>
       </div>
       <div className="mono muted small">{mgrs(v.pos)}</div>
+    </div>
+  );
+}
+
+/** One row of status tags: how fresh the data is, health, whether we can command it, and its task. */
+function StatusTags({ v }: { v: VehicleState }) {
+  const t = useStore((s) => s.t);
+  const health = !v.contact ? ["UNKNOWN", "s-unk"] : v.faults.length ? ["FAULT", "s-bad"] : ["OK", "s-ok"];
+  return (
+    <div className="status-tags mono">
+      <span className={`stag ${v.contact ? "s-ok" : "s-unk"}`} title={v.contact ? "Telemetry is being received" : "Showing the last known state"}>
+        DATA <b>{v.contact ? "LIVE" : `LKP ${ago(Math.max(0, t - v.lastContact))}`}</b>
+      </span>
+      <span className={`stag ${health[1]}`} title={v.faults.length ? `Reported: ${v.faults.join(", ")}` : undefined}>HEALTH <b>{health[0]}</b></span>
+      <span className={`stag ${v.contact ? "s-ok" : "s-bad"}`}>CMD LINK <b>{v.contact ? "OK" : "NONE"}</b></span>
     </div>
   );
 }

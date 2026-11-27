@@ -250,6 +250,10 @@ export interface Change {
   whyNot?: string;
   /** sim time the operator decided */
   decidedT?: number;
+  /** sim time this step's effect was first observed (it then stays achieved) */
+  achievedT?: number;
+  /** who approved it: the operator, or SHEPHERD under delegated authority */
+  decidedBy?: "operator" | "shepherd";
   /** after approval: how it is going */
   progress?: { state: "underway" | "done" | "failed" | "unknown"; text: string };
   execution?: { state: "approved" | "sent" | "confirmed" | "completed" | "failed" | "unknown"; updatedT: number; detail?: string };
@@ -290,6 +294,10 @@ export interface Issue {
   /** steps (changes) that implement the solution; empty when nothing is feasible */
   changeIds: string[];
   story?: Story;
+  /** why this needs a human decision (empty: routine, nothing is given up) */
+  needsYou?: string[];
+  /** set when SHEPHERD approved it on its own, at this authority level */
+  autoBy?: Authority;
 }
 
 /** How the plan was found. */
@@ -328,7 +336,12 @@ export interface Constraint {
   vehicle?: string;
 }
 
+/** How much SHEPHERD may do without asking (delegated authority). */
+export type Authority = "ask-all" | "routine" | "auto";
+
 export interface PlanState {
+  /** current delegated authority level */
+  authority?: Authority;
   tasks: Task[];
   proposals: Proposal[];
   constraints: Constraint[];
@@ -381,7 +394,25 @@ export interface TacticalGraphics {
 
 // ---------------------------------------------------------------- wire protocol
 export type RoutePath = [number, number, number][];
+/** Ground truth for the exercise-control (injector) console only: never sent to the operator. */
+export interface TruthVehicle {
+  id: string;
+  pos: LonLat;
+  energy: number;
+  status: VehicleStatus;
+  /** real radio link quality (the operator only sees it while in contact) */
+  link: number;
+  faults: VehicleState["faults"];
+  depleted: boolean;
+  destroyed: boolean;
+  recoveryAt?: number;
+}
+
+/** A scripted inject from the scenario, with whether it has fired. */
+export interface ScriptItem { index: number; at: string; t: number; kind: string; label: string; fired: boolean }
+
 export type ServerPayload =
+  | { type: "truth"; t: number; vehicles: TruthVehicle[]; script: ScriptItem[] }
   | {
       type: "init";
       scenario: { id: string; name: string; start: string };
@@ -412,6 +443,8 @@ export type ServerMessage = ServerPayload & { session?: string; seq?: number };
 export type ClientMessage =
   | { type: "acknowledge-anomaly"; id: string }
   | { type: "retry-planner" }
+  | { type: "fire-script"; index: number }
+  | { type: "set-authority"; level: Authority }
   | { type: "setSpeed"; speed: number }
   | { type: "reset" }
   /** jump the simulation forward to sim time t (seconds) */

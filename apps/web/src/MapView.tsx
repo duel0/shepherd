@@ -9,7 +9,6 @@ import { iconPx, siteIcon, symbolFontReady, vehicleIcon } from "./symbols";
 import { HoverCard } from "./TelemetryPanel";
 import { SensorFeed } from "./SensorFeed";
 import { mgrs } from "./format";
-import { send } from "./ws";
 import { tacticalLayers } from "./tactical";
 import { PathStyleExtension, type PathStyleExtensionProps } from "@deck.gl/extensions";
 import type { Change, Constraint, LonLat as LL, Zone } from "@shepherd/shared";
@@ -280,12 +279,6 @@ export function MapView() {
         firstSymbol,
       );
     });
-    m.on("click", (e) => {
-      const { armed, setArmed } = useStore.getState();
-      if (!armed) return;
-      send({ type: "inject", injection: { kind: "jamming", center: [e.lngLat.lng, e.lngLat.lat], radiusM: armed.radiusM, effects: armed.effects, name: `EW at ${mgrs([e.lngLat.lng, e.lngLat.lat])}` } });
-      setArmed(null);
-    });
     m.on("mousemove", (e) => setCursor([e.lngLat.lng, e.lngLat.lat]));
     m.on("mouseout", () => setCursor(null));
     m.on("zoom", () => setZoom(m.getZoom()));
@@ -295,7 +288,11 @@ export function MapView() {
     map.current = m;
     overlay.current = o;
     if (import.meta.env.DEV) Object.assign(window, { __overlay: o, __map: m });
-    return () => m.remove();
+    // Redraw when the map area changes size (panel drag, banner, window), not only on window resize.
+    let frame = 0;
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => m.resize()); });
+    ro.observe(el.current!);
+    return () => { ro.disconnect(); cancelAnimationFrame(frame); m.remove(); };
   }, []);
 
   // 2D ↔ 3D: terrain, hillshade and a pitched camera.
@@ -471,7 +468,7 @@ export function MapView() {
           }),
           ...planAbove,
         ],
-        getCursor: ({ isHovering }) => (useStore.getState().armed ? "cell" : isHovering ? "pointer" : "crosshair"),
+        getCursor: ({ isHovering }) => (isHovering ? "pointer" : "crosshair"),
       });
     };
     render();

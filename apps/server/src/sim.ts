@@ -5,6 +5,7 @@ import {
   bearingDeg, destination, haversineM, isAir, lerp,
   type LonLat, type RoutePath, type Scenario, type ScriptEvent, type Severity, type SimEvent, type Site,
   type Injection, type Task, type TaskSpec, type VehicleSpec, type VehicleState, type Zone,
+  type TruthVehicle, type ScriptItem,
 } from "@shepherd/shared";
 import type { Roads, Route } from "./roads";
 import type { Dem } from "./dem";
@@ -921,6 +922,33 @@ export class Simulation {
       vehicles: this.vehicles.map((v) => ({ spec: v.spec, report: v.report, ...this.observedModes.get(v.spec.id)!, recoveryAt: v.recoveryAt })),
       tasks: [...this.knownTasks.values()], zones: this.zones, coverage: [...this.coverage],
     });
+  }
+
+  /** Ground truth for exercise control (the injector console). */
+  truth(): TruthVehicle[] {
+    return this.vehicles.map((v) => ({
+      id: v.spec.id, pos: [round6(v.state.pos[0]), round6(v.state.pos[1])], energy: v.state.energy, status: v.state.status,
+      link: v.state.link, faults: [...v.state.faults], depleted: v.depleted, destroyed: !!v.destroyed, recoveryAt: v.recoveryAt,
+    }));
+  }
+
+  /** The scenario's scripted injects and whether each has fired. */
+  scriptState(): ScriptItem[] {
+    return this.scenario.script.map((e, i) => ({
+      index: i, at: e.at, t: this.scriptT[i], kind: e.kind, fired: this.fired.has(i),
+      label: e.kind === "battery-fault" ? `${e.vehicle} battery cell failure → ${Math.round(e.energy * 100)}%`
+        : e.kind === "jamming" ? `${this.zones.find((z) => z.id === e.zone)?.name ?? e.zone}: jamming ${e.active ? "starts" : "ends"}`
+        : `P${e.task.priority} request: ${e.task.label} (${e.task.cargo.kg} kg) → ${this.siteName(e.task.to)}`,
+    }));
+  }
+
+  /** Fire a scripted inject now (exercise control), instead of waiting for its time. */
+  fireScript(i: number) {
+    const e = this.scenario.script[i];
+    if (!e || this.fired.has(i)) return;
+    this.fired.add(i);
+    this.fire(e);
+    this.planVersion++;
   }
 
   /** Worker mirror: it is never advanced and contains only received observations. */
