@@ -31,16 +31,21 @@ Mission completion, replanning speed, resource efficiency, human-control design,
 
 ## Getting started (SHEPHERD)
 
-Requires Node 22+. See [SPEC.md](SPEC.md) for the full specification and [docs/ALGORITHMS.md](docs/ALGORITHMS.md) for how the planner decides (A*, greedy vs. branch and bound, references).
-
-This is a local simulation game with synthetic telemetry and virtual vehicles.
+Requires Node 22+. See [SPEC.md](SPEC.md) for the full specification, [docs/ALGORITHMS.md](docs/ALGORITHMS.md) for how the planner decides (A*, greedy vs. branch and bound, references), [docs/DEMO.md](docs/DEMO.md) for the live 03:10 run-of-show, and [docs/QA.md](docs/QA.md) for jury Q&A.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for state ownership, the independent
 monitor, planning worker, command receipts, protocol and regression checks.
 
 ```bash
 npm install
-npm run dev          # server on :8787, web app on http://localhost:5173
+npm run dev
 ```
+
+`npm run dev` starts three processes together:
+- **Server** on `:8787` (simulation loop, monitor, planning worker, WebSocket `/ws`)
+- **SHEPHERD (operator console)** on http://localhost:5173
+- **Injector Engine (exercise control)** on http://localhost:5174
+
+**Two-screen setup:** put **SHEPHERD** (`:5173`) on the operator/main screen and the **Injector Engine** (`:5174`) on a second screen (or side window). SHEPHERD only sees what vehicle radios report (last known state when a link drops) and proposes plans for human approval. The Injector Engine sees ground truth, owns the exercise clock, and lets exercise control fire scripted beats, faults, jamming zones, or ad-hoc task requests live.
 
 Frontend connection reliability: a global banner appears while disconnected, waiting
 for data, or after 5 seconds without a tick. Freshness uses elapsed real time, so a
