@@ -36,7 +36,7 @@ const clients = new Set<WebSocket>();
 const instructors = new Set<WebSocket>();
 function sendTruth() {
   if (!instructors.size) return;
-  const data = JSON.stringify(envelope({ type: "truth", t: sim.t, vehicles: sim.truth(), script: sim.scriptState() }));
+  const data = JSON.stringify(envelope({ type: "truth", t: sim.t, vehicles: sim.truth(), script: sim.scriptState(), environment: sim.environment }));
   for (const ws of instructors) if (ws.readyState === ws.OPEN) ws.send(data);
 }
 function envelope(payload: ServerPayload): ServerMessage { return { ...payload, session, seq: ++seq }; }
@@ -47,7 +47,7 @@ function broadcast(payload: ServerPayload) {
 }
 function currentPlan(): PlanState {
   const frame = sim.observedFrame();
-  return { ...plan, tasks: frame.tasks, zones: frame.zones, nextScriptT: sim.nextScriptT() };
+  return { ...plan, tasks: frame.tasks, zones: frame.zones, environment: frame.environment, nextScriptT: sim.nextScriptT() };
 }
 function monitoring(): MonitorState { return { anomalies: monitor.state(), planner: plannerStatus }; }
 function initMessage(): ServerPayload {

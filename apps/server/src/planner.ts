@@ -15,6 +15,7 @@ import {
   type Alternative, type Authority, type Change, type Constraint, type CostPart, type Phase, type Issue, type LonLat, type PlanState, type Proposal,
   type SearchStats, type Story, type StoryStep, type Task, type VehicleState,
   energyForMetres, loadSpeedFactor, type VehicleProfile,
+  roadEffect, weatherAt, airEffect, coldFactor, energyForMinutes, bearingDeg,
 } from "@shepherd/shared";
 import { PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, type Simulation } from "./sim";
 
@@ -162,7 +163,43 @@ export class Planner {
   }
 
   /** Travel-time multiplier per road edge from operator constraints (A* edge cost). */
-  edgeFactor = (e: number) => this.blockedEdges.has(e) ? Infinity : this.avoidEdges.has(e) ? 25 : 1;
+  edgeFactor = (e: number) => (this.blockedEdges.has(e) ? Infinity : this.avoidEdges.has(e) ? 25 : 1) * this.envFactor(e);
+
+  /** Known weather and road damage on an edge, as an A* time multiplier (Infinity = known blocked). */
+  private envCache = new Map<number, ReturnType<typeof roadEffect>>();
+  private envKey = "";
+  private roadFx(e: number) {
+    const env = this.sim.known;
+    const key = `${env.roads.length}:${env.weather.length}:${JSON.stringify(env.roads.map((r) => r.id))}:${env.weather.map((w) => `${w.id}${w.rain}`).join()}`;
+    if (key !== this.envKey) { this.envKey = key; this.envCache.clear(); }
+    let fx = this.envCache.get(e);
+    if (!fx) { fx = roadEffect(env, this.sim.roads.roughness(e), this.sim.roads.edgeMid(e)); this.envCache.set(e, fx); }
+    return fx;
+  }
+  private envFactor(e: number) {
+    const fx = this.roadFx(e);
+    return fx.blocked ? Infinity : 1 / fx.speedFactor;
+  }
+
+  /**
+   * Time and energy for this vehicle along a route, with its cruise speed and load and the KNOWN weather and road
+   * conditions on each segment. Returns plain-language notes on conditions that make it slower than normal.
+   */
+  private routeStats(pf: VehicleProfile, route: { path: LonLat[]; segSpeed: number[]; segEdge?: number[] }, kg = 0) {
+    let etaS = 0, energy = 0;
+    const notes = new Set<string>();
+    const gf = groundFactor(pf, kg);
+    const cold = coldFactor(weatherAt(this.sim.known, route.path[0] ?? this.sim.fsp).temperatureC);
+    for (let i = 0; i < route.segSpeed.length; i++) {
+      const d = haversineM(route.path[i], route.path[i + 1] ?? route.path[i]);
+      const e = route.segEdge?.[i] ?? -1;
+      const fx = e >= 0 ? this.roadFx(e) : null;
+      if (fx?.note && !fx.blocked) notes.add(fx.note);
+      etaS += d / ((route.segSpeed[i] * gf * (fx && !fx.blocked ? fx.speedFactor : 1)) / 3.6);
+      energy += energyForMetres(pf, d, kg) * (fx?.energyFactor ?? 1) * cold;
+    }
+    return { etaS, energy, notes: [...notes] };
+  }
 
   /** Current state of a problem: if it changes, the problem is looked at again. */
   private sig(key: string): string {
@@ -276,8 +313,9 @@ export class Planner {
       if (r.energy >= required) continue;
       const home = atFsp ? null : this.sim.roads.route(r.pos, this.sim.fsp, this.edgeFactor);
       const homeM = atFsp ? 0 : home?.lengthM ?? haversineM(r.pos, this.sim.fsp) * ROAD_FACTOR;
-      const arriveHome = afterDrive(pf, r.energy, homeM, kg);
-      const homeS = (home?.etaS ?? 0) / groundFactor(pf, kg);
+      const homeStats = home ? this.routeStats(pf, home, kg) : null;
+      const arriveHome = homeStats ? r.energy - homeStats.energy : afterDrive(pf, r.energy, homeM, kg);
+      const homeS = homeStats?.etaS ?? 0;
       if (homeBound && arriveHome >= HOME_MARGIN) continue; // already on its way home and will make it
       const canGoHome = arriveHome >= HOME_MARGIN;
       const reachDest = afterDrive(pf, r.energy, remM, kg);
@@ -680,13 +718,14 @@ export class Planner {
       if (!plan) { out.push(no("no road route")); continue; }
       // Times and energy for this vehicle: its cruise speed and load (empty or current cargo to base, task cargo after).
       const pf = this.sim.profile(r.id), curKg = r.payload?.kg ?? 0, taskKg = task.cargo?.kg ?? 0;
-      const firstS = plan.firstS / groundFactor(pf, curKg);
-      const driveS = hasCargo ? plan.etaS / groundFactor(pf, curKg) : firstS + (plan.etaS - plan.firstS) / groundFactor(pf, taskKg);
+      const legA = plan.legA ? this.routeStats(pf, plan.legA, curKg) : null;
+      const legB = this.routeStats(pf, plan.legB, hasCargo ? curKg : taskKg);
+      const conditions = [...new Set([...(legA?.notes ?? []), ...legB.notes])];
+      const firstS = legA?.etaS ?? 0;
+      const driveS = firstS + legB.etaS;
       const etaS = driveS + (hasCargo ? 0 : 60) + 120; // completion includes unloading
       const backM = haversineM(dest, this.sim.fsp) * ROAD_FACTOR;
-      const after = r.energy
-        - (hasCargo ? energyForMetres(pf, plan.lengthM, curKg) : energyForMetres(pf, plan.firstM, curKg) + energyForMetres(pf, plan.lengthM - plan.firstM, taskKg))
-        - energyForMetres(pf, backM, 0);
+      const after = r.energy - (legA?.energy ?? 0) - legB.energy - energyForMetres(pf, backM, 0);
       if (after < RESERVE) { out.push(no(`battery ${pct(r.energy)} too low for ${km(plan.lengthM + backM)}`, `ETA ${mins(etaS)}`)); continue; }
       const arrive = this.sim.t + etaS;
       const lateS = task.deadline !== undefined ? Math.max(0, arrive - task.deadline) : 0;
@@ -722,6 +761,7 @@ export class Planner {
         plain: (hasCargo ? `already has the ${cargoWord(task.cargo?.kind)} on board and drives it to ${plainSite(destName)}`
           : atFsp ? `loads the ${task.cargo?.kg} kg of ${cargoWord(task.cargo?.kind)} at base and drives it to ${plainSite(destName)}`
           : `drives back to base, loads the ${cargoWord(task.cargo?.kind)} and takes it to ${plainSite(destName)}`)
+          + (conditions.length ? ` (slower: ${conditions.join(", ")})` : "")
           + (preempt ? `; its own load (the ${preempt.cargo?.kind} for ${plainSite(this.sim.siteName(preempt.to!))}) waits for another vehicle` : ""),
         value: `arrives ${this.clock(arrive)}`,
         note: `${km(plan.lengthM)} · ${pct(sc.fraction)} scouted · ${pct(after)} battery after${preempt ? ` · drops ${preempt.label}` : ""}`,
@@ -735,6 +775,7 @@ export class Planner {
             { label: "Why this vehicle", value: why, tone: "ok" },
             { label: "Arrival", value: `${this.clock(arrive)} (${mins(etaS)}) · ${timing}`, tone: lateS > 0 ? "crit" : "ok" },
             { label: "Route (A*)", value: `${km(plan.lengthM)} · ${pct(sc.fraction)} scouted${Number.isFinite(sc.ageS) ? `, last pass ${mins(sc.ageS)} ago` : ""}`, tone: sc.fraction >= 0.6 ? "ok" : "warn" },
+            ...(conditions.length ? [{ label: "Conditions", value: `slower on this route: ${conditions.join(", ")}`, tone: "warn" as const }] : []),
             ...(plan.avoided && plan.unconstrainedS !== undefined ? [{ label: "Cost of your override", value: `+${mins(plan.etaS - plan.unconstrainedS)} vs. the flagged route`, tone: "warn" as const }] : []),
             { label: "Battery after round trip", value: pct(after), tone: after > 0.15 ? "ok" : "warn" },
           ],
@@ -758,7 +799,7 @@ export class Planner {
       const a = direct ? null : this.sim.roads.route(from, this.sim.fsp, f);
       const b = this.sim.roads.route(direct ? from : this.sim.fsp, dest, f);
       if (!b || (!direct && !a)) return null;
-      return { path: [...(a?.path ?? []), ...b.path], lengthM: (a?.lengthM ?? 0) + b.lengthM, etaS: (a?.etaS ?? 0) + b.etaS, firstS: a?.etaS ?? 0, firstM: a?.lengthM ?? 0, edges: [...(a?.edges ?? []), ...b.edges], factor: f };
+      return { path: [...(a?.path ?? []), ...b.path], lengthM: (a?.lengthM ?? 0) + b.lengthM, etaS: (a?.etaS ?? 0) + b.etaS, firstS: a?.etaS ?? 0, firstM: a?.lengthM ?? 0, edges: [...(a?.edges ?? []), ...b.edges], factor: f, legA: a, legB: b };
     };
     const fastest = leg(base);
     if (!fastest) return null;
@@ -794,8 +835,11 @@ export class Planner {
       const own = r.taskId ? this.sim.tasks.get(r.taskId) : undefined;
       const transitM = haversineM(r.pos, at);
       const pf = this.sim.profile(r.id);
-      const transitS = (transitM / 1000 / pf.cruiseKmh) * 3600;
-      const rate = pf.energyPerMin;
+      // known wind at the relay point: grounds the aircraft above its limit, otherwise speeds it up or slows it down
+      const wx = weatherAt(this.sim.known, at), air = airEffect(pf, wx, bearingDeg(r.pos, at));
+      if (air.grounded) { out.push(no(`grounded: wind ${Math.round(wx.windKmh)} km/h over its ${pf.maxWindKmh} km/h limit`)); continue; }
+      const transitS = (transitM / 1000 / air.groundKmh) * 3600;
+      const rate = energyForMinutes(pf, 1) * air.energyFactor;
       const onStation = (r.energy - (transitS / 60) * rate - this.sim.bingo(r, at)) / rate;
       const fspLink = 1 - (haversineM(at, this.sim.fsp) / (pf.radioRangeM * 0.85)) ** 2;
       if (onStation < MIN_ON_STATION_MIN) { out.push(no(`could stay only ${Math.max(0, Math.round(onStation))} min`, `${mins(transitS)} away`)); continue; }
@@ -852,6 +896,7 @@ export class Planner {
       if (own && own.priority <= 2) continue;
       if (r.energy - this.sim.bingo(r, opt.path[Math.floor(opt.path.length / 2)]) < 0.2) continue;
       const transitS = (haversineM(r.pos, opt.path[0]) / 1000 / this.sim.profile(r.id).cruiseKmh) * 3600;
+      if (airEffect(this.sim.profile(r.id), weatherAt(this.sim.known, opt.path[0]), 0).grounded) continue; // wind above its limit
       if (!best || transitS < best.transitS) best = { r, transitS, own };
     }
     if (!best) return null;
@@ -1103,6 +1148,7 @@ export class Planner {
     // Keep everything the operator decided (to re-read later); drop proposals that were only ever replaced.
     const kept = this.proposals.filter((p) => p.changes.some((c) => c.status !== "superseded"));
     return {
+      environment: this.sim.known,
       authority: this.authority,
       tasks: [...this.sim.tasks.values()],
       proposals: kept.slice(-30),

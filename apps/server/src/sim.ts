@@ -7,6 +7,8 @@ import {
   type Injection, type Task, type TaskSpec, type VehicleSpec, type VehicleState, type Zone,
   type TruthVehicle, type ScriptItem,
   PROFILE_DEFAULTS, profileOf, loadSpeedFactor, energyForMetres, energyForMinutes, type VehicleProfile,
+  defaultEnvironment, weatherAt, roadEffect, airEffect, riverKmh, sensorFactor, coldFactor, describeWeather,
+  CALM_WEATHER, type Environment, type WeatherCell, type Roughness,
 } from "@shepherd/shared";
 import type { Roads, Route } from "./roads";
 import type { Dem } from "./dem";
@@ -49,7 +51,7 @@ export type Mode =
   | { kind: "patrol"; a: LonLat; b: LonLat; toB: boolean }
   | { kind: "waypoints"; pts: LonLat[]; i: number; dir: 1 | -1 }
   | { kind: "orbit"; center: LonLat; radiusM: number; angle: number; relay: boolean }
-  | { kind: "river"; path: LonLat[]; cum: number[]; progressM: number; forward: boolean }
+  | { kind: "river"; path: LonLat[]; cum: number[]; progressM: number; forward: boolean; waterway?: string }
   | { kind: "goto"; target: LonLat; then: "land" | Mode; label: string }
   | { kind: "dwell"; untilT: number; action: "load" | "deliver" }
   | { kind: "hold" };
@@ -84,6 +86,8 @@ export interface Vehicle {
 
 export interface ObservedFrame {
   t: number;
+  /** weather, road conditions and currents as known from forecasts and reports */
+  environment: Environment;
   vehicles: { spec: VehicleSpec; report: VehicleState; mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number; recoveryAt?: number }[];
   tasks: Task[];
   zones: Zone[];
@@ -94,6 +98,8 @@ export interface ObservedFrame {
 export const RECOVERY_GROUND_S = 20 * 60;
 export const RECOVERY_AIR_S = 30 * 60;
 export const PACK_SWAP_S = 15 * 60;
+/** Weather forecast refresh: between forecasts the operator only knows what vehicles report. */
+export const FORECAST_S = 10 * 60;
 
 export class Simulation {
   t = 0;
@@ -102,6 +108,12 @@ export class Simulation {
   readonly vehicles: Vehicle[] = [];
   readonly tasks = new Map<string, Task>();
   readonly zones: Zone[];
+  /** ground truth: the weather, road conditions and river currents as they really are */
+  environment: Environment = defaultEnvironment();
+  /** what the operator and planner know: forecasts (refreshed every FORECAST_S) and reports from vehicles in contact */
+  known: Environment = defaultEnvironment();
+  private lastForecast = 0;
+  private envSeq = 0;
   readonly events: SimEvent[] = [];
   /** reasons to re-run the planner, drained by the server after each step */
   triggers: string[] = [];
@@ -152,9 +164,9 @@ export class Simulation {
     return this.vehicles.find((v) => v.spec.id === id);
   }
 
-  emit(vehicle: string, severity: Severity, code: SimEvent["code"], text: string) {
+  emit(vehicle: string, severity: Severity, code: SimEvent["code"], text: string, sourceOverride?: SimEvent["source"]) {
     const v = this.vehicle(vehicle);
-    const source = vehicle === "OPERATOR" ? "operator" : vehicle === "SHEPHERD" ? "assessment"
+    const source = sourceOverride ? sourceOverride : vehicle === "OPERATOR" ? "operator" : vehicle === "SHEPHERD" ? "assessment"
       : v && (!v.report.contact || v.state.link < LINK_LOST) && code !== "link-lost" && code !== "link-restored" ? "simulation" : "telemetry";
     this.events.push({ id: this.events.length + 1, t: Math.round(this.t), vehicle, severity, code, text, source });
   }
@@ -210,7 +222,7 @@ export class Simulation {
       const full = this.waterways.get(o.waterway);
       if (full) {
         const path = sliceByKm(full, o.fromKm, o.toKm);
-        v.mode = { kind: "river", path, cum: cumulative(path), progressM: 0, forward: true };
+        v.mode = { kind: "river", path, cum: cumulative(path), progressM: 0, forward: true, waterway: o.waterway };
         state.order = `river patrol ${o.waterway} km ${o.fromKm}–${o.toKm}`;
         this.addTask({
           id: `T-${id}`, type: "patrol", label: `Patrol the ${cap(o.waterway)} river, km ${o.fromKm}–${o.toKm}`, priority: 3, status: "assigned",
@@ -449,6 +461,7 @@ export class Simulation {
 
   inject(f: Injection) {
     this.planVersion++;
+    if (this.injectEnvironment(f)) return;
     if (f.kind === "jamming") {
       const id = `EW-${this.zones.length + 1}`;
       this.zones.push({ id, name: f.name ?? `${id} · injected jamming`, kind: "jamming", center: f.center, radiusM: f.radiusM, effects: f.effects, active: true });
@@ -590,6 +603,7 @@ export class Simulation {
     this.runScript();
     for (const v of this.vehicles) this.place(v, dt);
     this.updateLinks();
+    this.observeEnvironment();
     for (const v of this.vehicles) {
       this.service(v);
       updateSensors(v.state, v.prev, dt, this.t, this.dem);
@@ -733,9 +747,14 @@ export class Simulation {
       const gf = (p.cruiseKmh / 20) * loadSpeedFactor(p, kg);
       const total = cum.at(-1)!;
       const i0 = segmentAt(cum, m.progressM);
+      // weather and road conditions on this road segment (ground truth)
+      const edge = route.segEdge?.[i0] ?? -1;
+      const fx = edge >= 0 ? roadEffect(this.environment, this.roads.roughness(edge), this.roads.edgeMid(edge)) : null;
+      if (fx?.blocked) { this.roadBlocked(v, fx.conditionId); return; }
       const before = m.progressM;
-      m.progressM = Math.min(total, m.progressM + ((route.segSpeed[i0] * gf) / 3.6) * dt);
-      s.energy = Math.max(0, s.energy - energyForMetres(p, m.progressM - before, kg));
+      m.progressM = Math.min(total, m.progressM + ((route.segSpeed[i0] * gf * (fx?.speedFactor ?? 1)) / 3.6) * dt);
+      const cold = coldFactor(weatherAt(this.environment, s.pos).temperatureC);
+      s.energy = Math.max(0, s.energy - energyForMetres(p, m.progressM - before, kg) * (fx?.energyFactor ?? 1) * cold);
       const i = segmentAt(cum, m.progressM);
       const a = route.path[i], b = route.path[i + 1] ?? a;
       s.pos = lerp(a, b, (m.progressM - cum[i]) / (cum[i + 1] - cum[i] || 1));
@@ -768,12 +787,14 @@ export class Simulation {
     } else if (m.kind === "patrol" || m.kind === "goto") {
       const target = m.kind === "patrol" ? (m.toB ? m.b : m.a) : m.target;
       const d = haversineM(s.pos, target);
-      const stepM = (kmh / 3.6) * dt;
       s.hdg = bearingDeg(s.pos, target);
+      const air = this.airborne(v);
+      const spd = air ? air.groundKmh : kmh;
+      const stepM = (spd / 3.6) * dt;
       s.pos = stepM >= d ? target : destination(s.pos, s.hdg, stepM);
-      s.spd = kmh;
+      s.spd = spd;
       s.status = m.kind === "goto" && m.then === "land" ? "rtb" : "moving";
-      this.drain(v, dt);
+      this.drain(v, dt, air?.energyFactor);
       if (stepM >= d) {
         if (m.kind === "patrol") m.toB = !m.toB;
         else if (m.then === "land") {
@@ -790,29 +811,36 @@ export class Simulation {
     } else if (m.kind === "waypoints") {
       const target = m.pts[m.i];
       const d = haversineM(s.pos, target);
-      const stepM = (kmh / 3.6) * dt;
       s.hdg = bearingDeg(s.pos, target);
+      const air = this.airborne(v);
+      const spd = air ? air.groundKmh : kmh;
+      const stepM = (spd / 3.6) * dt;
       s.pos = stepM >= d ? target : destination(s.pos, s.hdg, stepM);
-      s.spd = kmh;
+      s.spd = spd;
       s.status = "moving";
-      this.drain(v, dt);
+      this.drain(v, dt, air?.energyFactor);
       if (stepM >= d) {
         if (m.i + m.dir < 0 || m.i + m.dir >= m.pts.length) m.dir = m.dir === 1 ? -1 : 1;
         m.i += m.dir;
       }
     } else if (m.kind === "river") {
       const total = m.cum.at(-1)!;
-      m.progressM += (m.forward ? 1 : -1) * (kmh / 3.6) * dt;
+      // the current flows in the direction the waterway is drawn: faster downstream, slower upstream
+      const current = this.environment.rivers.find((r) => r.waterway === m.waterway)?.currentKmh ?? 0;
+      const boatKmh = riverKmh(p, current, m.forward);
+      m.progressM += (m.forward ? 1 : -1) * (boatKmh / 3.6) * dt;
       if (m.progressM >= total) { m.progressM = total; m.forward = false; }
       if (m.progressM <= 0) { m.progressM = 0; m.forward = true; }
       const i = segmentAt(m.cum, m.progressM);
       const a = m.path[i], b = m.path[i + 1] ?? a;
       s.pos = lerp(a, b, (m.progressM - m.cum[i]) / (m.cum[i + 1] - m.cum[i] || 1));
       s.hdg = m.forward ? bearingDeg(a, b) : bearingDeg(b, a);
-      s.spd = kmh;
+      s.spd = boatKmh;
       s.status = "moving";
       this.drain(v, dt);
     } else if (m.kind === "orbit") {
+      const air = this.airborne(v);
+      if (v.mode !== m) return; // grounded by wind: it was just sent home
       const stepM = (kmh / 3.6) * dt;
       const r = haversineM(m.center, s.pos);
       if (Math.abs(r - m.radiusM) > stepM * 1.5) {
@@ -828,7 +856,7 @@ export class Simulation {
       }
       s.spd = kmh;
       s.status = "orbiting";
-      this.drain(v, dt);
+      this.drain(v, dt, air?.energyFactor);
     } else {
       s.spd = 0;
       if (s.status !== "landed") s.status = isAir(s.type) ? "holding" : s.status === "arrived" ? "arrived" : "holding";
@@ -869,8 +897,47 @@ export class Simulation {
     this.planVersion++;
   }
 
-  private drain(v: Vehicle, dt: number) {
-    v.state.energy = Math.max(0, v.state.energy - energyForMinutes(v.profile, dt / 60));
+  private drain(v: Vehicle, dt: number, factor = 1) {
+    const cold = coldFactor(weatherAt(this.environment, v.state.pos).temperatureC);
+    v.state.energy = Math.max(0, v.state.energy - energyForMinutes(v.profile, dt / 60) * (isAir(v.spec.type) ? factor : cold));
+  }
+
+  /** Wind and cold on a flying aircraft; sends it home if the wind exceeds its limit. Null for non-aircraft. */
+  private airborne(v: Vehicle) {
+    if (!isAir(v.spec.type)) return null;
+    const s = v.state, wx = weatherAt(this.environment, s.pos);
+    const fx = airEffect(v.profile, wx, s.hdg);
+    const m = v.mode;
+    const goingHome = m.kind === "goto" && m.then === "land";
+    if (fx.grounded && !goingHome && s.status !== "landed") {
+      if (!v.announced.has("wind")) {
+        v.announced.add("wind");
+        this.emit(v.spec.id, "warn", "failsafe-rtb", `Wind ${Math.round(wx.windKmh)} km/h above its ${v.profile.maxWindKmh} km/h limit: returning to base`);
+        this.unassign(v.spec.id, `${v.spec.id} was grounded by wind (${Math.round(wx.windKmh)} km/h)`);
+        v.mode = { kind: "goto", target: this.fsp, then: "land", label: "RTB" };
+        s.order = "RTB · wind above limit";
+        this.triggers.push(`${v.spec.id} grounded by wind`);
+      }
+    } else if (!fx.grounded) v.announced.delete("wind");
+    return fx;
+  }
+
+  /** A UGV reached a blocked road: it stops with its cargo on board and its task goes back to the planner. */
+  private roadBlocked(v: Vehicle, conditionId?: string) {
+    const s = v.state, id = v.spec.id;
+    const c = this.environment.roads.find((x) => x.id === conditionId);
+    const where = c?.name ?? "the road ahead";
+    s.spd = 0;
+    v.legs = [];
+    v.mode = { kind: "hold" };
+    s.status = "holding";
+    s.order = `road blocked (${where}) · holding`;
+    this.emit(id, "warn", "fault", `Road blocked: ${where}. Holding with cargo on board.`);
+    this.unassign(id, `${id} found the road blocked (${where})`);
+    // the vehicle has seen it: the operator now knows
+    if (c && !this.known.roads.some((x) => x.id === c.id)) this.known.roads.push(structuredClone(c));
+    this.triggers.push(`${id} road blocked`);
+    this.planVersion++;
   }
 
   // ------------------------------------------------------------------ comms & EW
@@ -920,7 +987,9 @@ export class Simulation {
     if (!v.report.contact || v.state.link < LINK_LOST) return;
     if (!v.spec.capabilities.includes("recon.eo_ir") || !isAir(v.spec.type) || v.depleted || v.state.status === "landed" || v.state.faults.includes("sensor")) return;
     const i = Math.floor(v.state.pos[0] / CELL_LON), j = Math.floor(v.state.pos[1] / CELL_LAT);
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) this.coverage.set(`${i + di},${j + dj}`, this.t);
+    // fog narrows what the camera usefully sees: only the cell below instead of the 3×3 around it
+    const k = sensorFactor(weatherAt(this.environment, v.state.pos)) < 1 ? 0 : 1;
+    for (let di = -k; di <= k; di++) for (let dj = -k; dj <= k; dj++) this.coverage.set(`${i + di},${j + dj}`, this.t);
   }
 
   /** Last time a recon aircraft saw this point (sim s), or -Infinity. */
@@ -953,9 +1022,109 @@ export class Simulation {
     }
     return structuredClone({
       t: this.t,
+      environment: this.known,
       vehicles: this.vehicles.map((v) => ({ spec: v.spec, report: v.report, ...this.observedModes.get(v.spec.id)!, recoveryAt: v.recoveryAt })),
       tasks: [...this.knownTasks.values()], zones: this.zones, coverage: [...this.coverage],
     });
+  }
+
+  // ------------------------------------------------------------------ environment
+  /** Exercise control changes the real weather, roads or river. The operator learns of it only via forecasts and reports. */
+  private injectEnvironment(f: Injection): f is Extract<Injection, { kind: "weather" | "clear-weather" | "river-current" | "road-condition" | "clear-road-condition" }> {
+    const env = this.environment;
+    const quiet = (text: string) => this.emit("WX", "info", "weather", text, "simulation"); // instructor-side record only
+    if (f.kind === "weather") {
+      if (!f.center) {
+        const g = env.weather.find((c) => !c.center) ?? env.weather[0];
+        Object.assign(g, pick(f));
+        quiet(`Weather (whole map) now: ${describeWeather(g)}`);
+      } else {
+        const base = weatherAt(env, f.center);
+        const cell: WeatherCell = { ...base, ...pick(f), id: `WX-${++this.envSeq}`, name: f.name ?? `Weather cell ${this.envSeq}`, center: f.center, radiusM: f.radiusM ?? 10_000 };
+        env.weather.push(cell);
+        quiet(`${cell.name}: ${describeWeather(cell)} within ${((cell.radiusM ?? 0) / 1000).toFixed(0)} km`);
+      }
+      return true;
+    }
+    if (f.kind === "clear-weather") {
+      const i = env.weather.findIndex((c) => c.id === f.id);
+      if (i >= 0 && env.weather[i].center) env.weather.splice(i, 1);
+      else if (i >= 0) Object.assign(env.weather[i], { ...CALM_WEATHER, id: env.weather[i].id, name: env.weather[i].name });
+      quiet(`Weather ${f.id} cleared`);
+      return true;
+    }
+    if (f.kind === "river-current") {
+      const r = env.rivers.find((x) => x.waterway === f.waterway);
+      if (r) r.currentKmh = f.currentKmh; else env.rivers.push({ waterway: f.waterway, currentKmh: f.currentKmh });
+      quiet(`River ${f.waterway}: current ${f.currentKmh} km/h`);
+      return true;
+    }
+    if (f.kind === "road-condition") {
+      const id = `RC-${++this.envSeq}`;
+      env.roads.push({ id, name: f.name ?? (f.condition === "blocked" ? `road cut ${this.envSeq}` : `damaged road ${this.envSeq}`), center: f.center, radiusM: f.radiusM, condition: f.condition, since: this.t });
+      quiet(`${f.condition === "blocked" ? "Road blocked" : "Road damaged"} near ${f.center[1].toFixed(3)}, ${f.center[0].toFixed(3)} (${id})`);
+      return true;
+    }
+    if (f.kind === "clear-road-condition") {
+      env.roads = env.roads.filter((c) => c.id !== f.id);
+      quiet(`Road condition ${f.id} cleared`);
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * What the operator learns about the environment: a forecast every FORECAST_S, local weather and river reports
+   * from vehicles in contact, and road damage when a vehicle in contact is close to it or a recon drone has
+   * flown over it since it appeared.
+   */
+  private observeEnvironment() {
+    const truth = this.environment, known = this.known;
+    const said = (text: string, trigger: string) => { this.emit("WX", "info", "weather", text, "telemetry"); this.triggers.push(trigger); this.planVersion++; };
+    if (this.t - this.lastForecast >= FORECAST_S) {
+      this.lastForecast = this.t;
+      const before = JSON.stringify(known.weather) + JSON.stringify(known.rivers);
+      known.weather = structuredClone(truth.weather);
+      known.rivers = structuredClone(truth.rivers);
+      if (JSON.stringify(known.weather) + JSON.stringify(known.rivers) !== before) said(`Weather forecast update: ${describeWeather(weatherAt(known, this.fsp))} at the FSP`, "weather forecast");
+    }
+    const reporters = this.vehicles.filter((v) => !v.depleted && v.state.link >= LINK_LOST);
+    for (const v of reporters) {
+      const t = weatherAt(truth, v.state.pos), k = weatherAt(known, v.state.pos);
+      const same = t.windKmh === k.windKmh && t.rain === k.rain && t.fog === k.fog && t.temperatureC === k.temperatureC && t.windFromDeg === k.windFromDeg;
+      if (!same) {
+        const i = known.weather.findIndex((c) => c.id === t.id);
+        if (i >= 0) known.weather[i] = structuredClone(t); else known.weather.push(structuredClone(t));
+        said(`${v.spec.id} reports ${describeWeather(t)}`, `${v.spec.id} weather report`);
+      }
+      if (v.mode.kind === "river" && v.mode.waterway) {
+        const tr = truth.rivers.find((r) => r.waterway === (v.mode as { waterway?: string }).waterway);
+        const kr = known.rivers.find((r) => r.waterway === tr?.waterway);
+        if (tr && (!kr || kr.currentKmh !== tr.currentKmh)) {
+          if (kr) kr.currentKmh = tr.currentKmh; else known.rivers.push({ ...tr });
+          said(`${v.spec.id} reports the ${tr.waterway} current at ${tr.currentKmh} km/h`, `${v.spec.id} river report`);
+        }
+      }
+    }
+    // road damage: seen by a vehicle close to it, or by a recon pass after it appeared
+    for (const c of truth.roads) {
+      if (known.roads.some((k) => k.id === c.id)) continue;
+      const near = reporters.find((v) => haversineM(v.state.pos, c.center) <= c.radiusM + 400);
+      const scouted = this.lastSeen(c.center) > (c.since ?? 0);
+      if (near || scouted) {
+        known.roads.push(structuredClone(c));
+        said(`${near ? `${near.spec.id} reports` : "Recon shows"} the road ${c.condition === "blocked" ? "blocked" : "damaged"}: ${c.name}`, `road ${c.id} reported`);
+      }
+    }
+    // cleared damage is noticed the same way (or by the next forecast)
+    for (const k of [...known.roads]) {
+      if (truth.roads.some((c) => c.id === k.id)) continue;
+      const near = reporters.some((v) => haversineM(v.state.pos, k.center) <= k.radiusM + 400) || this.lastSeen(k.center) > this.lastForecast - FORECAST_S;
+      if (near || this.t - this.lastForecast < 1) {
+        known.roads = known.roads.filter((x) => x.id !== k.id);
+        said(`Road open again: ${k.name}`, `road ${k.id} reopened`);
+      }
+    }
   }
 
   /** Ground truth for exercise control (the injector console). */
@@ -988,6 +1157,9 @@ export class Simulation {
   /** Worker mirror: it is never advanced and contains only received observations. */
   loadObservedFrame(frame: ObservedFrame) {
     this.t = frame.t;
+    // the planner's mirror only knows forecasts and reports
+    this.environment = structuredClone(frame.environment);
+    this.known = structuredClone(frame.environment);
     for (const item of frame.vehicles) {
       const v = this.vehicle(item.spec.id)!;
       Object.assign(v, item, { state: structuredClone(item.report), legs: [] });
@@ -1068,3 +1240,14 @@ function segmentAt(cum: number[], x: number): number {
 }
 
 const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
+
+/** Weather fields present on an inject (absent ones keep their current value). */
+function pick(f: { windKmh?: number; windFromDeg?: number; rain?: 0 | 1 | 2; fog?: boolean; temperatureC?: number }): Partial<WeatherCell> {
+  const out: Partial<WeatherCell> = {};
+  if (f.windKmh !== undefined) out.windKmh = f.windKmh;
+  if (f.windFromDeg !== undefined) out.windFromDeg = f.windFromDeg;
+  if (f.rain !== undefined) out.rain = f.rain;
+  if (f.fog !== undefined) out.fog = f.fog;
+  if (f.temperatureC !== undefined) out.temperatureC = f.temperatureC;
+  return out;
+}

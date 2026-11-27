@@ -10,6 +10,14 @@ const injection = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("jamming"), center: pos, radiusM: z.number().positive().max(100_000), effects: z.array(z.enum(["gnss", "radio"])).min(1), name: z.string().max(100).optional() }),
   z.object({ kind: z.literal("stop-jamming"), zone: id }),
   z.object({ kind: z.literal("request"), to: id, priority: z.number().int().min(1).max(4), cargo: z.object({ kind: id, kg: z.number().positive().max(100_000) }), label: id }),
+  // environment (weather, river, roads): exercise control only
+  z.object({ kind: z.literal("weather"), name: z.string().max(100).optional(), center: pos.optional(), radiusM: z.number().positive().max(200_000).optional(),
+    windKmh: z.number().min(0).max(200).optional(), windFromDeg: z.number().min(0).max(360).optional(), rain: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
+    fog: z.boolean().optional(), temperatureC: z.number().min(-50).max(50).optional() }),
+  z.object({ kind: z.literal("clear-weather"), id }),
+  z.object({ kind: z.literal("river-current"), waterway: id, currentKmh: z.number().min(0).max(40) }),
+  z.object({ kind: z.literal("road-condition"), center: pos, radiusM: z.number().positive().max(20_000), condition: z.enum(["rough", "blocked"]), name: z.string().max(100).optional() }),
+  z.object({ kind: z.literal("clear-road-condition"), id }),
 ]);
 const payload = z.discriminatedUnion("type", [
   z.object({ type: z.literal("setSpeed"), speed: z.number().min(0).max(120) }),

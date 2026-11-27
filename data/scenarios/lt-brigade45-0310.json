@@ -66,7 +66,7 @@
     { "at": "03:13", "kind": "jamming", "zone": "EW-1", "active": true },
     { "at": "03:17", "kind": "new-task", "from": "2nd Plt / 3rd Coy · casualty + counter-drone team",
       "task": { "id": "T-MED", "type": "deliver", "label": "Blood products + C-UAS drone batteries",
-        "cargo": { "kind": "medical", "kg": 120 }, "from": "FSP", "to": "PLT3-2", "priority": 1, "deadline": "04:20" } }
+        "cargo": { "kind": "medical", "kg": 120 }, "from": "FSP", "to": "PLT3-2", "priority": 1, "deadline": "04:30" } }
   ],
   "graphics": {
     "routes": [

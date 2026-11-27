@@ -22,6 +22,8 @@ export interface VehicleProfile {
   homeBase: string;
   /** sensor footprint width for recon / search, metres (0 = no imaging sensor) */
   sensorSwathM: number;
+  /** aircraft: highest mean wind it may fly in, km/h (0 = no limit) */
+  maxWindKmh: number;
   /** speed lost at full load: 0.15 = 15 % slower carrying capacityKg (linear in between) */
   loadSpeedPenalty: number;
   /** extra energy at full load: 0.2 = 20 % more per km carrying capacityKg (linear in between) */
@@ -34,19 +36,19 @@ const ALL_CARGO = ["ammo", "water", "batteries", "medical", "fuel", "food"];
 export const PROFILE_DEFAULTS: Record<VehicleType, VehicleProfile> = {
   "ugv.tracked": {
     capacityKg: 800, cargoKinds: ALL_CARGO, cruiseKmh: 20, energyPerKm: 0.01, energyPerMin: 0,
-    radioRangeM: 12_000, relayRangeM: 0, homeBase: "FSP", sensorSwathM: 0, loadSpeedPenalty: 0.15, loadEnergyPenalty: 0.2,
+    radioRangeM: 12_000, relayRangeM: 0, homeBase: "FSP", sensorSwathM: 0, maxWindKmh: 0, loadSpeedPenalty: 0.15, loadEnergyPenalty: 0.2,
   },
   "uav.vtol": {
     capacityKg: 0, cargoKinds: [], cruiseKmh: 60, energyPerKm: 0, energyPerMin: 1 / 90,
-    radioRangeM: 30_000, relayRangeM: 18_000, homeBase: "FSP", sensorSwathM: 1_500, loadSpeedPenalty: 0, loadEnergyPenalty: 0,
+    radioRangeM: 30_000, relayRangeM: 18_000, homeBase: "FSP", sensorSwathM: 1_500, maxWindKmh: 55, loadSpeedPenalty: 0, loadEnergyPenalty: 0,
   },
   "uav.multirotor": {
     capacityKg: 0, cargoKinds: [], cruiseKmh: 40, energyPerKm: 0, energyPerMin: 1 / 90,
-    radioRangeM: 30_000, relayRangeM: 18_000, homeBase: "FSP", sensorSwathM: 800, loadSpeedPenalty: 0, loadEnergyPenalty: 0,
+    radioRangeM: 30_000, relayRangeM: 18_000, homeBase: "FSP", sensorSwathM: 800, maxWindKmh: 40, loadSpeedPenalty: 0, loadEnergyPenalty: 0,
   },
   "usv.surface": {
     capacityKg: 0, cargoKinds: [], cruiseKmh: 18, energyPerKm: 0, energyPerMin: 1 / 240,
-    radioRangeM: 12_000, relayRangeM: 18_000, homeBase: "FSP", sensorSwathM: 3_000, loadSpeedPenalty: 0, loadEnergyPenalty: 0,
+    radioRangeM: 12_000, relayRangeM: 18_000, homeBase: "FSP", sensorSwathM: 3_000, maxWindKmh: 0, loadSpeedPenalty: 0, loadEnergyPenalty: 0,
   },
 };
 

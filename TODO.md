@@ -73,7 +73,7 @@ Owns: `apps/server/src/planner.ts`, `sim.ts`, `roads.ts`, `data/scenarios/`, `ap
   - Load affects the robot: a heavy payload lowers speed and raises energy use (simple linear factor, documented).
   - *Done when:* the scenario sets these per vehicle, the planner reads them (no per-type constants left in planning code),
     the storyline plays unchanged with defaults, and SPEC.md has a table of every field with unit and meaning.
-- [ ] **0b. Environment model** (P1, right after task 0; also feeds the Injector Engine). Ground truth lives in the
+- [x] **0b. Environment model** (P1, right after task 0; also feeds the Injector Engine). Ground truth lives in the
       simulation; the operator and planner see **forecasts and reports** (observed state, as for vehicles), so a sudden
       change is a real surprise to plan around.
   - **Road roughness (UGVs):** per road segment, from OpenStreetMap `surface`, `tracktype`, `smoothness` tags (keep them

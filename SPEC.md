@@ -329,6 +329,31 @@ with data age.
 **Load effect (UGVs):** speed × (1 − `loadSpeedPenalty` × load/capacity); energy per km × (1 + `loadEnergyPenalty` ×
 load/capacity). A full rover is 15 % slower and uses 20 % more battery per km; it drives back empty after unloading.
 
+### Environment: roads, weather, river
+
+`packages/shared/src/environment.ts`. The simulation holds the truth (`Simulation.environment`); the operator and the
+planner only know **forecasts** (refreshed every 10 min) and **reports** from vehicles in contact
+(`Simulation.known`), so a sudden storm or a cratered road is a real surprise.
+
+| Condition | Source | Effect |
+|---|---|---|
+| Road roughness 0–3 | OpenStreetMap `surface`, `tracktype`, `smoothness` per road segment (`data/roads.json`, 5th edge field) | UGV speed × 1 / 0.9 / 0.75 / 0.55, energy × 1 / 1.08 / 1.2 / 1.4 |
+| Rain (0 none, 1 light, 2 heavy) | weather cell | heavy rain: unpaved roads +1 roughness (mud); light rain: rough roads +1 (slippery) |
+| Wind (km/h, from °) | weather cell | aircraft ground speed ± wind, energy × (1 + 0.5 · wind / cruise); above the profile's `maxWindKmh` the aircraft returns to base and the planner won't use it |
+| Fog | weather cell | recon footprint narrows (fewer roads count as scouted) |
+| Temperature (°C) | weather cell | below 0 °C each degree costs ~1.2 % more energy |
+| River current (km/h) | per waterway | boat speed over ground = cruise ± current (downstream / upstream) |
+| Road damaged / blocked | road condition (circle) | damaged = very rough; blocked = impassable: a UGV reaching it stops with its cargo, reports it, and its task is re-planned around it |
+
+The operator learns of road damage when a vehicle in contact gets within 400 m of it or a recon drone flies over it
+after it appeared. Plan cards name the conditions that slow a route ("slower: mud after heavy rain").
+
+**Injects** (Injector Engine, `{ type: "inject", injection }`):
+`{ kind: "weather", name?, center?, radiusM?, windKmh?, windFromDeg?, rain?, fog?, temperatureC? }` (no center = whole map;
+omitted fields keep their value) · `{ kind: "clear-weather", id }` · `{ kind: "river-current", waterway, currentKmh }` ·
+`{ kind: "road-condition", center, radiusM, condition: "rough" | "blocked", name? }` · `{ kind: "clear-road-condition", id }`.
+The Injector Engine receives the true environment in its `truth` message (`environment`); operator clients get the known one in `plan.environment`.
+
 ## Scalability: 12 to 200 vehicles
 
 As the fleet grows, the operator stops managing vehicles and starts managing exceptions. The demo proves this by switching sizes live while the decision rate stays on screen.

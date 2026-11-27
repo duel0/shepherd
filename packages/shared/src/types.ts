@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Environment } from "./environment";
 import type { LonLat } from "./geo";
 
 // ---------------------------------------------------------------- scenario file
@@ -37,6 +38,7 @@ export const VehicleSpecSchema = z.object({
   relayRangeM: z.number().min(0).optional(),
   homeBase: z.string().optional(),
   sensorSwathM: z.number().min(0).optional(),
+  maxWindKmh: z.number().min(0).optional(),
   loadSpeedPenalty: z.number().min(0).max(0.9).optional(),
   loadEnergyPenalty: z.number().min(0).optional(),
   /** initial order */
@@ -186,7 +188,13 @@ export type Injection =
   | { kind: "motor" | "sensor" | "radio" | "gnss" | "destroyed" | "repair"; vehicle: string }
   | { kind: "jamming"; center: LonLat; radiusM: number; effects: ("gnss" | "radio")[]; name?: string }
   | { kind: "stop-jamming"; zone: string }
-  | { kind: "request"; to: string; priority: number; cargo: { kind: string; kg: number }; label: string };
+  | { kind: "request"; to: string; priority: number; cargo: { kind: string; kg: number }; label: string }
+  /** weather over the whole map (no center) or an area; omitted fields keep their current value */
+  | { kind: "weather"; name?: string; center?: LonLat; radiusM?: number; windKmh?: number; windFromDeg?: number; rain?: 0 | 1 | 2; fog?: boolean; temperatureC?: number }
+  | { kind: "clear-weather"; id: string }
+  | { kind: "river-current"; waterway: string; currentKmh: number }
+  | { kind: "road-condition"; center: LonLat; radiusM: number; condition: "rough" | "blocked"; name?: string }
+  | { kind: "clear-road-condition"; id: string };
 
 // ---------------------------------------------------------------- tasks & planning
 export type TaskType = "deliver" | "recon" | "relay" | "patrol";
@@ -354,6 +362,8 @@ export interface Constraint {
 export type Authority = "ask-all" | "routine" | "auto";
 
 export interface PlanState {
+  /** weather, road conditions and river currents as known to the operator (forecasts and reports) */
+  environment?: Environment;
   /** current delegated authority level */
   authority?: Authority;
   tasks: Task[];
@@ -392,7 +402,7 @@ export interface SimEvent {
   code:
     | "battery-low" | "battery-critical" | "failsafe-rtb" | "battery-depleted" | "forced-landing"
     | "link-lost" | "link-restored" | "landed" | "arrived"
-    | "battery-fault" | "jamming" | "new-task" | "plan" | "decision" | "delivered" | "task" | "fault";
+    | "battery-fault" | "jamming" | "new-task" | "plan" | "decision" | "delivered" | "task" | "fault" | "weather";
   text: string;
   source?: "telemetry" | "operator" | "assessment" | "simulation";
 }
@@ -426,7 +436,7 @@ export interface TruthVehicle {
 export interface ScriptItem { index: number; at: string; t: number; kind: string; label: string; fired: boolean }
 
 export type ServerPayload =
-  | { type: "truth"; t: number; vehicles: TruthVehicle[]; script: ScriptItem[] }
+  | { type: "truth"; t: number; vehicles: TruthVehicle[]; script: ScriptItem[]; environment?: Environment }
   | {
       type: "init";
       scenario: { id: string; name: string; start: string };
