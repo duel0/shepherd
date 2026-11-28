@@ -1,0 +1,91 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Visual only (transparent PNG) for the "Product" slide: a screen mockup of SHEPHERD with the three beats an
+     audience needs: 1 it spots the problem, 2 it plans the whole fix, 3 you decide in one click.
+     NATO APP-6 symbols (milsymbol, same codes and palette as the app). Rendered by render-visuals.mjs. -->
+<script src="../../../node_modules/milsymbol/dist/milsymbol.js"></script>
+<style>
+@font-face{font-family:J;src:url("../../fonts/Jockey One/JockeyOne-Regular.ttf")}
+@font-face{font-family:I;src:url("../../fonts/Inter/Inter-Regular.ttf");font-weight:400}
+@font-face{font-family:I;src:url("../../fonts/Inter/Inter-SemiBold.ttf");font-weight:600}
+@font-face{font-family:M;src:url("../../fonts/JetBrains Mono/JetBrainsMono-Medium.ttf");font-weight:400}@font-face{font-family:M;src:url("../../fonts/JetBrains Mono/JetBrainsMono-Bold.ttf");font-weight:700}
+html,body{margin:0;background:transparent;color:#ebf3f7;font-family:I}
+#v{position:relative;width:1700px;height:680px}
+.screen{position:absolute;left:0;top:20px;width:1700px;height:640px;border-radius:14px;overflow:hidden;background:#0b0f11;border:1px solid #ebf3f72e;box-shadow:0 30px 80px #000c}
+.bar{position:absolute;left:0;right:0;top:0;height:46px;background:#141a1d;border-bottom:1px solid #ebf3f71a;display:flex;align-items:center;gap:16px;padding:0 20px;font:700 15px M;letter-spacing:2px;color:#929a9d}
+.bar b{font:400 24px J;letter-spacing:.5px;color:#ebf3f7}.bar .clk{margin-left:auto;font:700 20px M;color:#ebf3f7}
+#map{position:absolute;left:0;top:46px;width:1110px;height:594px}
+.side{position:absolute;left:1110px;top:46px;right:0;bottom:0;background:#111517;border-left:1px solid #ebf3f71a;padding:24px}
+.card{background:#1a2024;border-radius:8px;border:1px solid #ebf3f726;border-left:4px solid #dfb844;padding:22px 22px}
+.card h3{margin:0 0 14px;font:600 26px I}
+.act{display:grid;grid-template-columns:104px 24px 1fr auto;gap:8px;font:500 20px I;padding:5px 0}
+.act b{font:700 18px M}.act i{font-style:normal;color:#929a9d}.act em{font:400 17px M;color:#929a9d;font-style:normal}
+.db{font:600 15px M;letter-spacing:1px;color:#dfb844;margin:14px 0 16px}.db span{font:400 15px I;color:#929a9d;letter-spacing:0}
+.btns{display:flex;gap:10px}.btns div{font:700 17px M;letter-spacing:2px;padding:12px 16px;border-radius:4px}
+.yes{background:#ebf3f7;color:#000}.no{border:1px solid #ebf3f755}
+.why{margin-top:16px;padding-top:12px;border-top:1px solid #ebf3f71a;font:500 17px I;color:#929a9d;display:flex;justify-content:space-between}
+.lbl{position:absolute;font:700 17px M;letter-spacing:1px;padding:4px 9px;border-radius:4px;background:#0d1215e6;white-space:nowrap}
+/* the three beats */
+.beat{position:absolute;display:flex;align-items:center;gap:14px;z-index:5}
+.beat .n{width:48px;height:48px;border-radius:50%;background:#dfb844;color:#0d1215;display:grid;place-items:center;font:400 30px J;flex:none;box-shadow:0 0 0 6px #dfb84433}
+.beat .t{font:600 26px I;background:#0d1215f2;padding:8px 14px;border-radius:6px;border:1px solid #dfb84477;white-space:nowrap}
+.beat .t small{display:block;font:400 17px I;color:#c9d1d5;margin-top:2px}
+</style></head><body>
+<div id="v">
+ <div class="screen">
+  <div class="bar"><b>SHEPHERD</b><span>FLEET 14</span><span style="color:#ff8a7e">1 NEEDS YOU</span><span class="clk">03:10</span></div>
+  <svg id="map" viewBox="0 0 1110 594"></svg>
+  <div class="side">
+   <div style="font:700 14px M;letter-spacing:2px;color:#929a9d;margin:0 0 14px">DECISIONS · <span style="color:#dfb844">1 NEEDS YOU</span></div>
+   <div class="card">
+    <h3>ROVER-3's battery is failing</h3>
+    <div class="act"><b>ROVER-3</b><i>→</i><span>Go back to base</span><em>03:44</em></div>
+    <div class="act"><b>ROVER-6</b><i>→</i><span>Take 600 kg ammo to 2nd Coy</span><em>04:53</em></div>
+    <div class="db">DECIDE BY 03:16 · in 6 min <span>· after that ROVER-3 can't get home</span></div>
+    <div class="btns"><div class="yes" id="yes">✓ YES, DO IT</div><div class="no">✗ NO ▾</div><div class="no" style="margin-left:auto">◎ MAP</div></div>
+    <div class="why"><span>Why this plan</span><span>▾</span></div>
+   </div>
+  </div>
+ </div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", map = document.getElementById("map"), v = document.getElementById("v");
+const add = (tag, a, parent = map) => { const e = document.createElementNS(NS, tag); for (const [k, x] of Object.entries(a)) e.setAttribute(k, x); parent.appendChild(e); return e; };
+const all = (c) => ms.ColorMode(c, c, c, c, c);
+const BG = "#0D1215", FRIEND = "#80D4F5", CRIT = "#C12D30", SITE = "#242A2D", SITEF = "#C9D2D6";
+function sym(sidc, x, y, fill, size, frame = BG, icon = BG) {
+  const s = new ms.Symbol(sidc, { size, colorMode: all(fill), frameColor: all(frame), iconColor: all(icon), outlineWidth: 2, outlineColor: BG, strokeWidth: 3.2 });
+  const a = s.getAnchor(), z = s.getSize();
+  add("image", { href: s.toDataURL(), x: x - a.x, y: y - a.y, width: z.width, height: z.height });
+}
+const lbl = (x, y, text, color, border) => { const d = document.createElement("div"); d.className = "lbl"; d.textContent = text; d.style.left = `${x}px`; d.style.top = `${y + 66}px`; d.style.color = color; d.style.border = `1.5px solid ${border}`; v.appendChild(d); };
+// terrain: faint roads, a river, the front line
+for (const d of ["M0 120 C 200 140, 420 90, 640 130 S 980 160, 1110 120", "M380 0 C 400 160, 330 300, 420 594", "M760 0 C 720 200, 860 330, 800 594", "M0 420 C 300 380, 520 470, 1110 400"]) add("path", { d, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.07, "stroke-width": 3 });
+add("path", { d: "M0 330 C 160 300, 300 360, 470 330 S 760 290, 1110 340", fill: "none", stroke: "#3987e5", "stroke-opacity": 0.55, "stroke-width": 5 });
+add("path", { d: "M0 560 C 200 530, 430 585, 640 550 S 950 520, 1110 560", fill: "none", stroke: "#3987e5", "stroke-width": 2.5, "stroke-dasharray": "14 8", "stroke-opacity": 0.7 });
+add("text", { x: 1080, y: 538, "text-anchor": "end", fill: "#3987e5", style: "font:700 14px M;letter-spacing:2px" }).textContent = "FRONT LINE";
+// SHEPHERD's plan: ROVER-3 home (dashed), ROVER-6 base -> 2nd Coy (solid)
+const BASE = [140, 160], COY = [900, 470], R3 = [560, 200], R6 = [190, 210];
+add("path", { d: `M${R3[0]} ${R3[1]} C 430 150, 260 150, ${BASE[0] + 20} ${BASE[1]}`, fill: "none", stroke: "#ebf3f7", "stroke-width": 4, "stroke-dasharray": "12 9", "stroke-linecap": "round" });
+add("path", { d: `M${R6[0]} ${R6[1]} C 380 260, 560 250, 700 300 S 860 400, ${COY[0]} ${COY[1] - 10}`, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.18, "stroke-width": 16, "stroke-linecap": "round" });
+add("path", { d: `M${R6[0]} ${R6[1]} C 380 260, 560 250, 700 300 S 860 400, ${COY[0]} ${COY[1] - 10}`, fill: "none", stroke: "#ebf3f7", "stroke-width": 5, "stroke-linecap": "round" });
+// sites and fleet (NATO APP-6 friendly symbols)
+sym("SFGPUSS----F", BASE[0], BASE[1], SITE, 34, SITEF, SITEF);
+sym("SFGPUCA----E", COY[0], COY[1], SITE, 34, SITEF, SITEF);
+const fleet = [["SFAPMFQ----", 300, 300], ["SFAPMFQ----", 700, 150], ["SFAPMFQR---", 960, 250], ["SFGPEVU----", 480, 470], ["SFGPEVU----", 650, 420], ["SFSPCU----", 300, 345], ["SFSPCU----", 820, 320], ["SFAPMFQ----", 1010, 480]];
+for (const [s, x, y] of fleet) sym(s, x, y, FRIEND, 34);
+sym("SFGPEVU----", R6[0], R6[1], FRIEND, 40, "#EBF3F7");
+sym("SFGPEVU----", R3[0], R3[1], CRIT, 44, BG, "#EBF3F7");
+lbl(BASE[0] - 70, BASE[1] - 66, "BASE", "#c9d1d5", "#ebf3f744");
+lbl(COY[0] + 34, COY[1] - 2, "2ND COY", "#c9d1d5", "#ebf3f744");
+lbl(R3[0] - 120, R3[1] + 28, "ROVER-3 · BATTERY 17 %", "#ff8a7e", "#ff4d3d");
+lbl(R6[0] + 30, R6[1] + 18, "ROVER-6 · 100 %", "#ebf3f7", "#ebf3f766");
+lbl(560, 300, "600 KG AMMO → ROVER-6", "#ebf3f7", "#ebf3f766");
+// the three beats
+const beat = (n, x, y, title, sub) => { const d = document.createElement("div"); d.className = "beat"; d.style.left = `${x}px`; d.style.top = `${y}px`; d.innerHTML = `<span class="n">${n}</span><span class="t">${title}<small>${sub}</small></span>`; v.appendChild(d); };
+beat(1, 640, 140, "Spots the problem", "ROVER-3 can't finish its delivery");
+beat(2, 360, 540, "Plans the whole fix", "who goes where, for every robot at once");
+const y = document.getElementById("yes").getBoundingClientRect();
+beat(3, y.left - 8, y.bottom + 110, "You decide in one click", "nothing moves without your OK");
+window.slideReady = () => true;
+</script>
+</body></html>
