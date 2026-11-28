@@ -18,7 +18,7 @@ const ids = (await call("Runtime.evaluate", { expression: "[...document.querySel
 for (const sid of ids) {
   const y = (await call("Runtime.evaluate", { expression: `document.getElementById(${JSON.stringify(sid)}).getBoundingClientRect().top + scrollY`, returnByValue: true })).result.value;
   const s = await call("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y, width: 1920, height: 1080, scale: 1 } });
-  const name = sid.replace(/^p(\d+)-/, "$1-");
+  const name = sid.replace(/^p(\d+[a-z]?)-/, "$1-");
   writeFileSync(`${dir}/${name}.png`, Buffer.from(s.data, "base64")); console.log(name);
 }
 chrome.kill(); process.exit(0);
