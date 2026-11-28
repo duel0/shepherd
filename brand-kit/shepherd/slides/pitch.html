@@ -165,12 +165,12 @@ h1 em{font-style:normal;color:var(--y)}
   <h1>SHEPHERD plans the fleet. <em>You decide.</em></h1>
   <div class="loop">
     <svg style="position:absolute;inset:0" viewBox="0 0 1700 520" id="loopsvg"></svg>
-    <div class="node" style="left:0;top:40px"><div class="n">01</div><b>WATCH</b><span>Every robot's telemetry: battery, link, faults, jamming, weather.</span></div>
-    <div class="node" style="left:455px;top:40px"><div class="n">02</div><b>PLAN</b><span>Every job against every robot, together. The best plan, in milliseconds.</span></div>
+    <div class="node" style="left:0;top:40px"><div class="n">01</div><b>WATCH</b><span>Every drone's telemetry: battery, link, faults, jamming, weather.</span></div>
+    <div class="node" style="left:455px;top:40px"><div class="n">02</div><b>PLAN</b><span>Every job against every drone, together. The best plan, in milliseconds.</span></div>
     <div class="node" style="left:910px;top:40px"><div class="n">03</div><b>EXPLAIN</b><span>One card per problem: what happened, what to do, until when.</span></div>
     <div class="node you" style="left:1365px;top:40px"><div class="n">04</div><b>YOU DECIDE</b><span>Approve, change, or let it act on routine work by itself.</span></div>
   </div>
-  <div class="sub" style="top:228px">Drones · ground robots · boats · any maker. Plugs into ATAK.</div>
+  <div class="sub" style="top:228px">Air, ground and water drones · any maker. Plugs into ATAK.</div>
   <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
 </div>
 
@@ -338,7 +338,7 @@ function glyph(svg, type, x, y, s, fill, stroke = "none") {
   const svg = document.getElementById("loopsvg");
   for (const x of [335, 790, 1245]) { add(svg, "path", { d: `M${x + 8} 150 L${x + 112} 150`, stroke: "#dfb844", "stroke-width": 3 }); add(svg, "path", { d: `M${x + 100} 140 L${x + 114} 150 L${x + 100} 160`, fill: "none", stroke: "#dfb844", "stroke-width": 3 }); }
   add(svg, "path", { d: "M1530 300 C 1530 470, 165 470, 165 300", fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.35, "stroke-width": 2, "stroke-dasharray": "8 8" });
-  add(svg, "text", { x: 850, y: 470, "text-anchor": "middle", fill: "#929a9d", style: "font:700 16px M;letter-spacing:3px" }, "CONTINUOUSLY · EVERY ROBOT · EVERY MINUTE");
+  add(svg, "text", { x: 850, y: 470, "text-anchor": "middle", fill: "#929a9d", style: "font:700 16px M;letter-spacing:3px" }, "CONTINUOUSLY · EVERY DRONE · EVERY MINUTE");
 }
 
 // ---- 05 product mockup map
