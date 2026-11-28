@@ -9,6 +9,7 @@ import { localHms, simDate, zuluHms } from "../time";
 import { InjectorMap, trueState, type Tool } from "./InjectorMap";
 import { connectionState } from "../connection";
 import { ScenarioSelect } from "./ScenarioSelect";
+import { byException, OPEN_MAX } from "../fleetGroups";
 import { EnvironmentPane, compass, type RoadDraft, type WeatherDraft } from "./EnvironmentPane";
 
 const SPEEDS = [0, 1, 10, 30, 60];
@@ -55,6 +56,7 @@ export function Injector() {
   const [wx, setWx] = useState<WeatherDraft>({ windKmh: 45, windFromDeg: 270, rain: 2, fog: false, temperatureC: 2 });
   const [road, setRoad] = useState<RoadDraft>({ condition: "blocked", radiusM: 200 });
   const [areaKm, setAreaKm] = useState(8);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [req, setReq] = useState({ to: "", priority: 1, kind: "medical", kg: 120 });
   const [log, setLog] = useState<LogEntry[]>([]);
   const [battery, setBattery] = useState(15);
@@ -142,8 +144,9 @@ export function Injector() {
       <div className="ij-main">
         <aside className="ij-fleet">
           <div className="ij-h">FLEET · GROUND TRUTH</div>
-          {real.map((v) => {
-            const tv = truth.find((x) => x.id === v.id);
+          {(() => {
+            const fleetRow = (v: (typeof real)[number]) => {
+              const tv = truth.find((x) => x.id === v.id);
             const op = vehicles.find((x) => x.id === v.id)!;
             return (
               <button key={v.id} className={`ij-row ${v.id === selected ? "on" : ""}`} onClick={() => setSelected(v.id === selected ? null : v.id)}>
@@ -157,7 +160,35 @@ export function Injector() {
                 </span>
               </button>
             );
-          })}
+            };
+            // by exception: destroyed / out of power / faults / operator blind / low battery first, then by type
+            const { flagged, groups } = byException(real, (v) => {
+              const tv = truth.find((x) => x.id === v.id), op = vehicles.find((x) => x.id === v.id);
+              if (tv?.destroyed) return { rank: 0, why: "destroyed" };
+              if (tv?.depleted) return { rank: 1, why: "off" };
+              if (tv?.faults.length) return { rank: 2, why: "fault" };
+              if (op && !op.contact) return { rank: 3, why: "operator blind" };
+              if (v.energy < 0.3) return { rank: 4, why: "battery low" };
+              return null;
+            });
+            return (
+              <>
+                <div className="ij-h">AFFECTED <b>{flagged.length}</b></div>
+                {flagged.map(({ v }) => fleetRow(v))}
+                {groups.map((g) => {
+                  const isOpen = openGroups[g.key] ?? (g.rest.length <= OPEN_MAX || g.rest.some((v) => v.id === selected));
+                  return (
+                    <div key={g.key}>
+                      <button className="ij-group mono" onClick={() => setOpenGroups({ ...openGroups, [g.key]: !isOpen })} aria-expanded={isOpen}>
+                        {isOpen ? "▾" : "▸"} {g.title.toUpperCase()} <b>{g.rest.length}</b>
+                      </button>
+                      {isOpen && g.rest.map(fleetRow)}
+                    </div>
+                  );
+                })}
+              </>
+            );
+          })()}
         </aside>
 
         <section className="ij-center">

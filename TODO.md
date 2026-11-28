@@ -206,7 +206,7 @@ Tasks are self-contained frontend and writing work; no planner changes needed.
       `solveMs`), decisions by the operator vs by SHEPHERD (changes: `decidedBy`), minutes without contact
       (monitor anomalies of kind `telemetry`: `openedT`, `resolvedT`).
       *Done when:* the numbers are right at the end of the storyline (check by hand once) and look like the rest of the app.
-- [ ] **4. Fleet list by exception** (P1, scale). In `FleetPanel.tsx` (and the fleet list in `injector/Injector.tsx`):
+- [x] **4. Fleet list by exception** (P1, scale). In `FleetPanel.tsx` (and the fleet list in `injector/Injector.tsx`):
       vehicles that need attention first (no contact, faults, low battery), then the rest grouped by type, with
       collapsible groups and counts. *Done when:* it stays readable with 200 vehicles (use Francesco's scale scenario
       when ready; until then, test with the current 14).

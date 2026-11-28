@@ -118,3 +118,6 @@
 .ij-conds button.blocked { background: #2a0d0de6; border-color: var(--red-line); color: #ffb0a6; }
 .ij-conds button.rough { background: #2a1a0de6; border-color: #ff8c2866; color: #ffc89a; }
 .ij-conds button:hover { border-color: var(--text); }
+.ij-group { display: block; width: 100%; margin: 10px 0 4px; padding: 0; background: none; border: none; color: var(--muted); font-size: 10.5px; letter-spacing: 1.4px; text-align: left; cursor: pointer; }
+.ij-group b { color: var(--text); margin-left: 4px; }
+.ij-group:hover { color: var(--text); }

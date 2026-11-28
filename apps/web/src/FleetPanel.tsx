@@ -1,14 +1,9 @@
+import { useState } from "react";
 import type { VehicleState } from "@shepherd/shared";
 import { useStore } from "./store";
+import { attention, byException, OPEN_MAX } from "./fleetGroups";
 import { ago } from "./time";
 import { readiness } from "./military";
-
-const GROUPS: { title: string; match: (v: VehicleState) => boolean }[] = [
-  { title: "UGV · resupply", match: (v) => v.type === "ugv.tracked" },
-  { title: "UAV · reconnaissance", match: (v) => v.type === "uav.vtol" },
-  { title: "Relay", match: (v) => v.type === "uav.multirotor" },
-  { title: "USV · surface", match: (v) => v.type === "usv.surface" },
-];
 
 function level(x: number, warn: number, crit: number) {
   return x < crit ? "crit" : x < warn ? "warn" : "ok";
@@ -54,18 +49,33 @@ export function FleetPanel() {
   const selectedId = useStore((s) => s.selectedId);
   const select = useStore((s) => s.select);
   const scenario = useStore((s) => s.scenario);
+  // undefined = default (open when small); the operator's choice sticks
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const { flagged, groups } = byException(vehicles, attention);
+  const row = (v: VehicleState) => <Row key={v.id} v={v} selected={v.id === selectedId} onClick={() => select(v.id === selectedId ? null : v.id)} />;
   return (
     <aside className="panel fleet">
       <div className="scenario-name mono">{scenario?.name ?? "connecting…"}</div>
       <h2>Fleet <span className="muted">{vehicles.length}</span></h2>
-      {GROUPS.map((g) => (
-        <section key={g.title}>
-          <h3>{g.title}</h3>
-          {vehicles.filter(g.match).map((v) => (
-            <Row key={v.id} v={v} selected={v.id === selectedId} onClick={() => select(v.id === selectedId ? null : v.id)} />
-          ))}
-        </section>
-      ))}
+      <section>
+        <h3 className={flagged.length ? "attn" : ""}>Needs attention <span className="count">{flagged.length}</span></h3>
+        {!flagged.length && <p className="muted fleet-allok">All vehicles in contact, no faults, energy above 30 %.</p>}
+        {flagged.map(({ v }) => row(v))}
+      </section>
+      {groups.map((g) => {
+        const moving = g.rest.filter((v) => v.spd > 0.5).length;
+        const isOpen = open[g.key] ?? (g.rest.length <= OPEN_MAX || g.rest.some((v) => v.id === selectedId));
+        return (
+          <section key={g.key}>
+            <button className="group-h" onClick={() => setOpen({ ...open, [g.key]: !isOpen })} aria-expanded={isOpen}>
+              <span className="chev">{isOpen ? "▾" : "▸"}</span>{g.title}
+              <span className="count">{g.rest.length}{g.rest.length !== g.all.length ? ` of ${g.all.length}` : ""}</span>
+              <span className="muted grp-sum">{moving} moving</span>
+            </button>
+            {isOpen && g.rest.map(row)}
+          </section>
+        );
+      })}
     </aside>
   );
 }

@@ -649,3 +649,13 @@ body.resizing .map-wrap { pointer-events: none; } /* the map must not steal the 
 .sb-mark.ok { background: var(--ok); } .sb-mark.warn { background: var(--warn); } .sb-mark.crit { background: var(--crit); }
 .sb-value { font-size: 20px; font-weight: 600; color: var(--text); line-height: 1.15; }
 .sb-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* fleet list by exception */
+.fleet h3.attn { color: var(--accent); }
+.fleet h3 .count, .group-h .count { margin-left: 6px; color: var(--text); font-family: var(--font-mono); }
+.fleet-allok { font-size: 12px; margin: 0 0 4px; }
+.group-h { display: flex; align-items: center; gap: 4px; width: 100%; margin: 14px 0 6px; padding: 0; background: none; border: none; cursor: pointer;
+  font: 500 11px var(--font-ui); color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px; text-align: left; }
+.group-h:hover { color: var(--text); }
+.group-h .chev { width: 12px; font-family: var(--font-mono); }
+.group-h .grp-sum { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 11px; }
