@@ -269,7 +269,10 @@ b.ok, span.ok { color: var(--ok); } b.warn, span.warn { color: var(--warn); } b.
 .dial figcaption b { color: var(--text); font-weight: 600; }
 .dial figcaption b.crit { color: var(--crit); }
 .ring.big { width: 150px; height: 150px; }
-.sea-row { display: flex; align-items: center; justify-content: space-between; margin: 6px 0; }
+/* radar fills the free width beside the stacked heel/trim dials: no empty gap in the middle */
+.sea-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 6px 0; }
+.sea-row .radar { display: flex; flex-direction: column; align-items: center; }
+.sea-row .radar .ring.big { width: 100%; max-width: 190px; height: auto; aspect-ratio: 1; }
 .sea-tilts { display: flex; flex-direction: column; gap: 2px; }
 .sea-tilts .ring { width: 70px; height: 70px; }
 .radar-txt { font: 3px var(--font-mono); fill: #7dff9e; }
