@@ -738,3 +738,11 @@ body.resizing .map-wrap { pointer-events: none; } /* the map must not steal the 
 .more .expert { margin: 0; }
 .more-h { font-size: 10px; letter-spacing: 1.4px; color: var(--muted); margin: 4px 0 -4px; }
 .more .how-body { margin: 0; }
+
+/* no frame or header around a plan: just the problem cards, yellow = routine (nothing given up),
+   red = something is given up (under ROUTINE AUTO only the red ones reach the operator) */
+.proposal { border: 0; background: none; padding: 0; }
+.proposal + .proposal { margin-top: 10px; }
+.p-all { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.issue.routine { border-left-color: var(--accent); }
+.issue.tradeoff { border-left-color: var(--crit); }

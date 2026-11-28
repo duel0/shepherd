@@ -147,7 +147,7 @@ export function DecidedIssue({ p, issue, phase }: { p: Proposal; issue: Issue; p
       </button>
       <div className="dc-meta mono muted">
         {auto && <span className="auto-badge">AUTO</span>}
-        {phase === "declined" ? "you said no" : auto ? `SHEPHERD acted (${issue.autoBy === "auto" ? "auto + report" : "routine"})` : "you approved"} at {at(decidedT)} · {p.label} {open ? "" : "· ▸ more"}
+        {phase === "declined" ? "you said no" : auto ? `SHEPHERD acted (${issue.autoBy === "auto" ? "auto + report" : "routine"})` : "you approved"} at {at(decidedT)} {open ? "" : "· ▸ more"}
       </div>
       {phase !== "declined" && (
         <ul className="dc-steps">

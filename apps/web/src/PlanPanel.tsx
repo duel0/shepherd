@@ -135,12 +135,9 @@ function ProposalCard({ p, focusId }: { p: Proposal; focusId?: string }) {
   const openIssues = p.issues.filter((i) => i.changeIds.some((id) => p.changes.find((c) => c.id === id)?.status === "pending")).length;
   return (
     <section className="proposal">
-      <header>
-        <div>
-          <div className="p-label">{p.label}</div>
-        </div>
-        {openIssues > 1 && <button className="btn approve" onClick={() => send({ type: "approve-all", proposalId: p.id })}>✓ YES TO ALL</button>}
-      </header>
+      {openIssues > 1 && (
+        <div className="p-all"><button className="btn approve" onClick={() => send({ type: "approve-all", proposalId: p.id })}>✓ YES TO ALL ({openIssues})</button></div>
+      )}
       {p.issues.filter((i) => pendingIn(p, i)).sort(byUrgency).map((i) => <IssueCard key={i.id} p={p} issue={i} compact={i.id !== focusId} />)}
     </section>
   );
@@ -186,7 +183,7 @@ function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; c
     send({ type: "decide-issue", proposalId: p.id, issueId: issue.id, action, override });
   };
   return (
-    <div className={`issue ${status} k-${issue.kind}`} onMouseEnter={() => setHover(issue.changeIds.join("|"))} onMouseLeave={() => setHover(null)}>
+    <div className={`issue ${status} ${(issue.needsYou?.length ?? 0) > 0 ? "tradeoff" : "routine"}`} onMouseEnter={() => setHover(issue.changeIds.join("|"))} onMouseLeave={() => setHover(null)}>
       {status !== "pending" && <span className={`ch-status mono ${status}`}>{STATUS_WORD[status]}</span>}
       {compact && !expanded && issue.story ? (
         <button className="issue-line" onClick={() => setExpanded(true)} title="Open">
@@ -226,7 +223,7 @@ function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; c
             </div>
           </>
         )}
-        {issue.story && issue.story.focus.length > 0 && (
+        {issue.story && issue.story.focus.length > 0 && (!compact || expanded) && (
           <button className="btn btn-map" onClick={() => { showOnMap(issue.story!.focus); setHover(issue.changeIds.join("|")); }} title="Zoom the map to this problem">◎ MAP</button>
         )}
         {compact && !expanded && <button className="btn btn-map" onClick={() => setExpanded(true)}>OPEN</button>}

@@ -841,7 +841,7 @@ export class Planner {
       for (const c of p.changes) if (c.status === "pending") { c.status = "superseded"; touched = true; }
       if (touched) superseded.push(p.label);
     }
-    if (superseded.length) { this.version++; causes = [...causes, `replaces ${superseded.join(", ")}`]; }
+    if (superseded.length) { this.version++; causes = [...causes, superseded.length > 1 ? `replaces ${superseded.length} earlier plans` : "replaces the earlier plan"]; }
     if (!drafts.length) {
       this.carry = causes.slice(-6);
       return null;
@@ -890,7 +890,7 @@ export class Planner {
     this.proposals.push(proposal);
     this.proposalConstraintRevision = this.constraintRevision;
     this.version++;
-    this.sim.emit("SHEPHERD", "warn", "plan", `${proposal.label}: ${proposal.issues.map((x) => x.problem).join(" ")} (${qualityLabel}; ${search.possiblePlans} possible plans, ${proposal.solveMs} ms)`);
+    this.sim.emit("SHEPHERD", "warn", "plan", `New plan: ${proposal.issues.map((x) => x.problem).join(" ")} (${qualityLabel}; ${search.possiblePlans} possible plans, ${proposal.solveMs} ms)`);
     return proposal;
   }
 
@@ -1421,7 +1421,7 @@ export class Planner {
       for (const c of pending) { c.status = "superseded"; const a = this.actions.get(c.id); if (a) this.handled.delete(a.issue); }
       for (const i of p.issues) this.handled.delete(i.key);
       const reason = `${bad.c.vehicle} ${bad.why}`;
-      this.sim.emit("SHEPHERD", "warn", "plan", `${p.label} is out of date (${reason}): re-planning`);
+      this.sim.emit("SHEPHERD", "warn", "plan", `A waiting plan is out of date (${reason}): re-planning`);
       out.push(reason);
       this.version++;
     }
