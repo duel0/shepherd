@@ -746,3 +746,6 @@ body.resizing .map-wrap { pointer-events: none; } /* the map must not steal the 
 .p-all { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .issue.routine { border-left-color: var(--accent); }
 .issue.tradeoff { border-left-color: var(--crit); }
+
+/* breathing room between the card's content (NEEDS YOU, DECIDE BY, hand-off) and its buttons */
+.issue .ch-actions { margin-top: 12px; }
