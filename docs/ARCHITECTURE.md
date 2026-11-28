@@ -7,6 +7,12 @@ exporter and JSON/WebSocket API provide external situation feeds; see
 
 ## State ownership
 
+The optional [Scenario Builder](SCENARIO_BUILDER.md) holds drafts and proposals
+outside the active simulation. Its server service has no command authority;
+providers return structured data and the server validates/assembles saved JSON.
+Only an explicit normal reset loads a saved version. The builder uses local,
+session-bound HTTP requests; SDK sessions are independent of planning workers.
+
 The main server owns the authoritative `Simulation`, the clock, commands and the
 independent `Monitor`. `Vehicle.state` is simulation truth. `Vehicle.report`, the
 captured mode and the captured health metadata form the observed picture. While a
@@ -50,6 +56,13 @@ Per-client cursors also prevent a newly connected client from appending events
 already present in its initialization while other clients still await the delta.
 
 ## Authorization and execution
+
+The opt-in [multi-operator simulator](MULTI_OPERATOR.md) adds connection-scoped
+demo principals, an authoritative ownership/loan registry and per-action consent.
+The central planning worker evaluates candidate loans; only the main server can
+transfer control after bilateral consent and fresh checks. Control revisions and
+queued-job grants prevent old controllers from issuing deferred commands. This
+mode forces ASK ALL and is loopback-only; the default single-operator path remains.
 
 Approval uses current observed data to recheck feasibility, constraints and
 resource availability, including alternate vehicle choices. An issue or complete
@@ -132,6 +145,9 @@ checkpoint recovery without replay, hard constraints and invalid client inputs.
 Frontend tests cover freshness, snapshot initialization, session and sequence
 handling, preserved view selection and unverified progress.
 
-State and checkpoints live in memory. Restarting the entire server resets the
-game. The game's radio, energy and travel models remain simplified; they are not
+Simulation state and planner checkpoints live in memory. Restarting the server
+resets the game. After-action snapshots are persisted separately every five
+seconds, before reset and on graceful shutdown; see INTEGRATION.md. Saved reviews
+are read-only and cannot restore the simulation or replay commands.
+The game's radio, energy and travel models remain simplified; they are not
 physical or operational validation.

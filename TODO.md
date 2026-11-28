@@ -211,6 +211,22 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
     remain pending; this task is not complete. The opt-in budgeted path is now exercised against the updated
     exact planner on the identical-observation battery and scarcity frames; a claimed optimum must match exact objectives.
 
+### Operator workflow P1 follow-up (user-requested on main)
+
+- Multi-selection and group orders implemented: Ctrl/Cmd+click, Shift+drag, select all UGVs,
+  map context menu, group return and assignment of pending deliveries to free selected vehicles.
+  Existing feasibility/constraint checks are reused; each vehicle has an acceptance/rejection receipt.
+  Duplicate request IDs do not replay orders. Return orders can interrupt current work.
+- Optional sound implemented for new warning/critical episodes and escalations, with baseline suppression,
+  burst coalescing, wall-time rate limiting and mute. No sound is enabled automatically.
+- After-action brief and persistent session snapshots implemented, with evidence links, explicit limits,
+  autosave, manual save, saved-session selection and JSON export. Archives survive a new server instance;
+  they do not restore simulation state or replay commands. Storage is ignored by Git.
+- Validation: typecheck, 100 server tests plus the new live group/persistence integration test,
+  9 frontend tests and both builds pass. Browser visual and audible acceptance remains pending:
+  the browser runtime still reports "The browser access host is unavailable".
+- SAPIENT telemetry transport is deferred at the user's request; no SAPIENT adapter is implemented.
+
 ---
 
 ## Cemre · branch `cemre` · operator UI, docs, demo

@@ -21,6 +21,9 @@ import {
 } from "@shepherd/shared";
 import { LINK_LOST, PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, SEARCH_DONE, lawnmower, segmentAt, type Simulation } from "./sim";
 import { anytimeAssignment, type SearchBudget } from "./integration/anytime-assignment";
+import type { ClientMessage, GroupResult } from "@shepherd/shared";
+import type { CoordinationState, LoanAssessment } from "@shepherd/shared";
+import { createHash } from "node:crypto";
 
 const RESERVE = 0.03; // UGV energy kept back on arrival
 const ROAD_FACTOR = 1.35; // straight line → road distance estimate
@@ -134,6 +137,65 @@ export class Planner {
   constructor(private sim: Simulation, private searchBudget?: SearchBudget) {}
   setSearchBudget(budget?: SearchBudget) { this.searchBudget = budget; }
 
+  assessLoan(vehicle: string, taskId: string, purpose: "mission" | "relay", borrower: string, coordination: CoordinationState, execute = false): LoanAssessment {
+    this.routeCache.clear(); this.scoutedFactor = undefined;
+    const task = this.sim.tasks.get(taskId), v = this.sim.vehicle(vehicle);
+    const current = v?.report.taskId ? this.sim.tasks.get(v.report.taskId) : undefined;
+    const owner = coordination.controls.find((c) => c.vehicle === vehicle)?.owner ?? "supervisor";
+    const lenderWork = [...this.sim.tasks.values()].filter((t) => t.id !== taskId && !["done", "failed"].includes(t.status)
+      && coordination.missions.some((m) => m.task === t.id && m.operator === owner));
+    const fingerprint = createHash("sha256").update(JSON.stringify({ vehicle, task: task && [task.id, task.priority, task.status, task.assignee],
+      current: current && [current.id, current.priority, current.status], epoch: v?.epoch, queued: v?.queued,
+      lenderWork: lenderWork.map((t) => [t.id, t.priority, t.status, t.assignee]), constraints: this.constraints, purpose })).digest("hex");
+    const no = (reason: string): LoanAssessment => ({ feasible: false, significant: false, reason, fingerprint, impact: "Not eligible" });
+    if (!task || !v || ![1, 2].includes(task.priority) || ["done", "failed"].includes(task.status)) return no("An open P1/P2 mission is required");
+    if (current && current.id !== task.id && (current.priority <= task.priority || current.type === "relay")) return no("Equal/higher-priority work and active relay coverage are protected");
+    if (v.queued) return no("A queued mission must be released before lending");
+    const covers = task.assignee ? [task.assignee] : [];
+    const supported = task.assignee ? this.sim.vehicle(task.assignee)?.report : undefined;
+    const get = (id: string) => purpose === "relay"
+      ? (supported ? this.relayOptions(supported.pos, covers, new Set()).find((o) => o.vehicle === id) : undefined)
+      : task.type === "deliver" ? this.deliveryOptions(task, new Set(), new Set([id])).find((o) => o.vehicle === id)
+      : task.type === "search" ? this.searchOptions(task, new Set()).find((o) => o.vehicle === id) : undefined;
+    const option = get(vehicle);
+    if (!option?.feasible || !v.report.contact) return no(option?.note ?? "No compatible mission capability or supported relay target");
+    if (option.draft?.kind === "assign" && option.draft.timeline?.some((p) => p.kind === "wait")) return no("This vehicle is available only after its current mission");
+    // Do not rescue the borrower's urgent outcome by making a lender's equal/higher priority job unserved.
+    const lenderIds = coordination.controls.filter((c) => c.controller === owner).map((c) => c.vehicle);
+    for (const work of lenderWork.filter((t) => t.status === "pending" && t.priority <= task.priority)) {
+      const capable = (id: string) => {
+        const other = this.sim.vehicle(id); if (!other || other.report.taskId || !other.report.contact) return false;
+        const o = work.type === "deliver" ? this.deliveryOptions(work, new Set(), new Set([id])).find((o) => o.vehicle === id)
+          : work.type === "search" ? this.searchOptions(work, new Set()).find((o) => o.vehicle === id) : undefined;
+        return !!o?.feasible && (work.deadline === undefined || (o.etaS !== undefined && this.sim.t + o.etaS <= work.deadline));
+      };
+      if (!lenderIds.filter((id) => id !== vehicle).some(capable) && (current?.priority ?? 4) > work.priority) {
+        const o = work.type === "deliver" ? this.deliveryOptions(work, new Set(), new Set([vehicle])).find((o) => o.vehicle === vehicle)
+          : work.type === "search" ? this.searchOptions(work, new Set()).find((o) => o.vehicle === vehicle) : undefined;
+        if (o?.feasible && (work.deadline === undefined || (o.etaS !== undefined && this.sim.t + o.etaS <= work.deadline)))
+          return no(`Lender's P${work.priority} mission ${work.id} would lose its only evaluated compatible/on-time resource`);
+      }
+    }
+    const ownIds = coordination.controls.filter((c) => c.controller === borrower && c.vehicle !== vehicle
+      && !coordination.loans.some((l) => l.status === "active" && l.vehicle === c.vehicle)).map((c) => c.vehicle);
+    const alreadySearching = task.type === "search" && task.assignee && ownIds.includes(task.assignee) ? this.sim.vehicle(task.assignee)?.report : undefined;
+    if (purpose === "mission" && alreadySearching?.contact && alreadySearching.taskId === task.id && !alreadySearching.faults.length)
+      return no("Owned aircraft is already searching; no verified urgent-outcome improvement established");
+    const own = ownIds.map(get).filter((o): o is Option => !!o?.feasible && Number.isFinite(o.etaS)).sort((a, b) => a.etaS! - b.etaS!)[0];
+    const etaS = option.etaS, ownEtaS = own?.etaS;
+    const significant = purpose === "relay" ? !!supported && !supported.contact
+      : !own || (task.deadline !== undefined && etaS !== undefined && this.sim.t + etaS <= task.deadline && this.sim.t + ownEtaS! > task.deadline);
+    const assessment: LoanAssessment = { feasible: true, significant, etaS, ownEtaS, fingerprint,
+      reason: significant ? purpose === "relay" ? "Restore contact supporting this urgent mission" : !own ? "No compatible owned solution found among evaluated options" : "Avoids an urgent deadline miss"
+        : "Owned vehicles can serve the mission; no urgent outcome improvement found",
+      interruptedTask: current?.id, interruptedPriority: current?.priority,
+      impact: current ? `Pauses P${current.priority}: ${current.label}. Its work requires replanning; resumption and deadlines are not guaranteed. ${option.note}`
+        : `Lender loses one available reserve for the loan. ${option.note}` };
+    if (lenderWork.length) assessment.impact += ` Lender has ${lenderWork.length} other open mission(s); no global feasibility guarantee.`;
+    if (execute && significant) option.run();
+    return assessment;
+  }
+
   setAuthority(level: Authority) {
     if (level === this.authority) return;
     this.authority = level;
@@ -154,6 +216,72 @@ export class Planner {
       issue.autoBy = this.authority;
       this.decideIssue(p.id, issue.id, "approve", undefined, "shepherd");
     }
+  }
+
+  /** Explicit operator orders, evaluated on the worker's received picture using existing routing and constraints. */
+  commandGroup(command: Extract<ClientMessage, { type: "group-command" }>): GroupResult {
+    this.routeCache.clear();
+    const result: GroupResult = { requestId: command.requestId, action: command.action, results: [], unassignedTasks: [] };
+    const selected = new Set(command.vehicles);
+    const used = new Set<string>();
+    if (command.action === "rtb") {
+      for (const id of selected) {
+        const v = this.sim.vehicle(id);
+        let why = this.unusable(id);
+        if (!why && v) {
+          if (v.report.faults.includes("motor")) why = "drive failure";
+          else if (v.spec.type === "usv.surface") why = "waterway return requires a dedicated route";
+          else if (isAir(v.spec.type)) {
+            if (v.report.energy < this.sim.bingo(v.report, v.report.pos)) why = "insufficient return reserve";
+          } else {
+            const route = this.rt(v.report.pos, this.sim.home(v));
+            if (!route) why = "no permitted return route";
+            else if (v.report.energy - this.routeStats(v.profile, route, v.report.payload?.kg ?? 0).energy < RESERVE) why = "insufficient return reserve";
+          }
+        }
+        if (why || !v) result.results.push({ vehicle: id, state: "rejected", detail: why ?? "unknown vehicle" });
+        else {
+          this.sim.cmdRtb(id, "operator group order", this.edgeFactor);
+          used.add(id);
+          result.results.push({ vehicle: id, state: "confirmed", detail: "Return order accepted; arrival not yet verified" });
+        }
+      }
+    } else {
+      const tasks = [...new Set(command.tasks ?? [])].map((id) => this.sim.tasks.get(id));
+      for (const task of tasks.filter((t): t is Task => !!t).sort((a, b) => a.priority - b.priority || (a.deadline ?? Infinity) - (b.deadline ?? Infinity))) {
+        if (task.type !== "deliver" || task.status !== "pending" || task.assignee) continue;
+        // Group assignment only uses free selected vehicles; it never steals an existing delivery.
+        const available = new Set([...selected].filter((id) => !used.has(id) && !this.sim.vehicle(id)?.report.taskId));
+        const option = this.deliveryOptions(task, used, available).filter((o) => o.feasible)
+          .sort((a, b) => a.cost - b.cost)[0];
+        if (!option) continue;
+        option.run(); used.add(option.vehicle);
+        result.results.push({ vehicle: option.vehicle, task: task.id, state: "confirmed", detail: "Task order accepted; completion not yet verified" });
+      }
+      result.unassignedTasks = (command.tasks ?? []).filter((id) => !result.results.some((r) => r.task === id));
+      for (const id of selected) if (!used.has(id)) result.results.push({ vehicle: id, state: "rejected", detail: this.unusable(id) ?? "No selected pending delivery is feasible for this free vehicle" });
+    }
+    // Pending suggestions based on the old assignments must not survive a manual group order.
+    for (const p of this.proposals) for (const issue of p.issues) {
+      if (!p.changes.some((c) => issue.changeIds.includes(c.id) && used.has(c.vehicle))) continue;
+      for (const c of p.changes) if (issue.changeIds.includes(c.id) && c.status === "pending") c.status = "superseded";
+      this.handled.delete(issue.key);
+    }
+    this.version++;
+    return result;
+  }
+
+  /** Only authoritative dispatch receipts establish that a previous order was interrupted. */
+  confirmGroup(result: GroupResult) {
+    const accepted = new Set(result.results.filter((r) => r.state === "confirmed").map((r) => r.vehicle));
+    for (const proposal of this.proposals) for (const change of proposal.changes) {
+      if (!accepted.has(change.vehicle) || change.status !== "approved" || change.achievedT !== undefined
+        || change.execution?.state === "completed" || change.execution?.state === "failed" || change.execution?.state === "interrupted") continue;
+      const text = `Interrupted by operator group order (${result.requestId})`;
+      change.execution = { state: "interrupted", updatedT: this.sim.t, detail: text };
+      change.progress = { state: "interrupted", text };
+    }
+    this.version++;
   }
 
   checkpoint() {
@@ -945,7 +1073,7 @@ export class Planner {
   }
 
   // ================================================================== options
-  private deliveryOptions(task: Task, busy: Set<string>): Option[] {
+  private deliveryOptions(task: Task, busy: Set<string>, selected?: Set<string>): Option[] {
     const dest = this.sim.site(task.to!);
     const destName = this.sim.siteName(task.to!);
     const out: Option[] = [];
@@ -963,7 +1091,7 @@ export class Planner {
     };
     const eligible = this.sim.vehicles.filter((v) => {
       const r = v.report;
-      return v.spec.capabilities.includes("cargo") && !isAir(r.type) && !this.unusable(r.id) && !busy.has(r.id) && !this.excluded(r.id)
+      return (!selected || selected.has(r.id)) && v.spec.capabilities.includes("cargo") && !isAir(r.type) && !this.unusable(r.id) && !busy.has(r.id) && !this.excluded(r.id)
         && !r.faults.includes("battery") && !r.faults.includes("motor") && !["stranded", "lost-link", "rtb"].includes(r.status)
         && !cannotCarry(this.sim.profile(r.id), task.cargo) && !surelyShort(r);
     }).map((v) => v.report).sort((a, b) => lowerBoundM(a) - lowerBoundM(b));
@@ -971,6 +1099,7 @@ export class Planner {
     if (task.assignee) considered.add(task.assignee);
     for (const v of this.sim.vehicles) {
       const r = v.report;
+      if (selected && !selected.has(r.id)) continue;
       if (!v.spec.capabilities.includes("cargo") || isAir(r.type)) continue;
       if (eligible.some((x) => x.id === r.id) && !considered.has(r.id)) {
         out.push({ vehicle: r.id, feasible: false, cost: Infinity, value: "—", note: `farther away than the ${CANDIDATES} nearest candidates`, run: () => {}, hidden: true });
@@ -1566,6 +1695,7 @@ export class Planner {
   private progressOf(c: Change): Change["progress"] {
     const v = this.sim.vehicle(c.vehicle);
     if (!v) return undefined;
+    if (c.execution?.state === "interrupted") return { state: "interrupted", text: c.execution.detail ?? "Interrupted by a newer order" };
     if (c.execution?.state === "completed" && c.kind !== "relay" && c.progress?.state === "done") return c.progress;
     if (c.execution?.state === "failed") return { state: "failed", text: c.execution.detail ?? "Command rejected" };
     if (c.execution?.state === "sent") return { state: "unknown", text: "Waiting for command receipt" };
@@ -1634,7 +1764,7 @@ export class Planner {
       const achieved = c.achievedT !== undefined || c.execution?.state === "completed";
       if (latest.get(c.vehicle) !== c) {
         // A newer order replaced this one: freeze it instead of tracking the vehicle's new job.
-        if (!achieved && c.progress?.state !== "failed") c.progress = { state: "done", text: `Replaced by a newer order for ${c.vehicle}` };
+        if (!achieved && c.progress?.state !== "failed" && c.progress?.state !== "interrupted") c.progress = { state: "done", text: `Replaced by a newer order for ${c.vehicle}` };
         continue;
       }
       const now = this.progressOf(c);

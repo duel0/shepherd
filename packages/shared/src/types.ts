@@ -270,6 +270,9 @@ export type ChangeKind = "rtb" | "assign" | "relay" | "recon" | "recovery" | "se
 export type ChangeStatus = "pending" | "approved" | "rejected" | "overridden" | "superseded";
 
 export interface Change {
+  /** Explicit prerequisites, evaluated before dispatch in multi-operator mode. */
+  dependsOn?: { change: string; state: "confirmed" | "completed" }[];
+  consent?: { actor: string; waitingFor: string[] };
   id: string;
   kind: ChangeKind;
   vehicle: string;
@@ -303,8 +306,8 @@ export interface Change {
   /** who approved it: the operator, or SHEPHERD under delegated authority */
   decidedBy?: "operator" | "shepherd";
   /** after approval: how it is going */
-  progress?: { state: "underway" | "done" | "failed" | "unknown"; text: string };
-  execution?: { state: "approved" | "sent" | "confirmed" | "completed" | "failed" | "unknown"; updatedT: number; detail?: string };
+  progress?: { state: "underway" | "done" | "failed" | "unknown" | "interrupted"; text: string };
+  execution?: { state: "approved" | "sent" | "confirmed" | "completed" | "failed" | "unknown" | "interrupted"; updatedT: number; detail?: string };
   verifies?: string[];
   /** a task moving from one vehicle to another */
   handoff?: { from: string; to: string; what: string };
@@ -401,6 +404,10 @@ export interface Constraint {
 export type Authority = "ask-all" | "routine" | "auto";
 
 export interface PlanState {
+  coordination?: import("./coordination").CoordinationState;
+  loanSuggestions?: import("./coordination").LoanSuggestion[];
+  /** Retained per-vehicle operator group receipts, separate from proposal decisions. */
+  groupOrders?: { confirmed: number; rejected: number };
   /** weather, road conditions and river currents as known to the operator (forecasts and reports) */
   environment?: Environment;
   /** current delegated authority level */
@@ -475,9 +482,11 @@ export interface TruthVehicle {
 export interface ScriptItem { index: number; at: string; t: number; kind: string; label: string; fired: boolean }
 
 export type ServerPayload =
+  | { type: "group-result"; result: GroupResult }
   | { type: "truth"; t: number; vehicles: TruthVehicle[]; script: ScriptItem[]; environment?: Environment }
   | {
       type: "init";
+      identity?: { mode: "single" | "multi-demo"; principal: string | null };
       scenario: { id: string; name: string; start: string };
       sites: Site[];
       /** planned route per vehicle: [lon, lat, elevation m MSL] */
@@ -504,6 +513,8 @@ export type ServerPayload =
 export type ServerMessage = ServerPayload & { session?: string; seq?: number };
 
 export type ClientMessage =
+  | import("./coordination").CoordinationMessage
+  | { type: "group-command"; requestId: string; vehicles: string[]; action: "rtb" | "assign"; tasks?: string[] }
   | { type: "acknowledge-anomaly"; id: string }
   | { type: "retry-planner" }
   | { type: "fire-script"; index: number }
@@ -528,3 +539,11 @@ export type ClientMessage =
   | { type: "decide-issue"; proposalId: string; issueId: string; action: "approve" | "reject"; override?: "avoid-route" | "block-route" | "exclude-vehicle" }
   | { type: "remove-constraint"; id: string }
   | { type: "inject"; injection: Injection };
+
+export interface GroupResult {
+  requestId: string;
+  action: "rtb" | "assign";
+  /** Confirmed means accepted by the simulator, not observed completion. */
+  results: { vehicle: string; task?: string; state: "confirmed" | "rejected"; detail: string }[];
+  unassignedTasks: string[];
+}

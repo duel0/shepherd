@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { PlanState, ServerMessage } from "@shepherd/shared";
 import { useStore } from "../../web/src/store";
+import { scenarioFixture } from "./scenario-builder-fixture";
 
 async function liveServer(t: TestContext, env: Record<string, string> = {}) {
   const child = spawn(process.execPath, ["--import", "tsx", "apps/server/src/index.ts"], {
@@ -70,6 +71,69 @@ async function liveServer(t: TestContext, env: Record<string, string> = {}) {
   await waitFor((m) => m.type === "tick" && m.speed === 0, paused);
   return { send, waitFor, waitPlan, messages, port };
 }
+
+test("saved builder scenario launches through normal reset and invalid selection preserves the exercise", { timeout: 30_000 }, async (t) => {
+  const fixture = scenarioFixture(t);
+  const live = await liveServer(t, { SHEPHERD_SCENARIO_PROVIDER: "disabled", SHEPHERD_GENERATED_SCENARIO_DIR: fixture.generated });
+  const session = useStore.getState().session!;
+  const url = `http://127.0.0.1:${live.port}`;
+  const headers = { "x-shepherd-session": session, "Content-Type": "application/json" };
+  const base = await (await fetch(`${url}/api/scenario-builder/bases/${fixture.base.id}`, { headers })).json();
+  const before = await (await fetch(`${url}/api/fleet`)).json();
+  const response = await fetch(`${url}/api/scenario-builder/save`, { method: "POST", headers,
+    body: JSON.stringify({ draft: { ...fixture.draft, baseHash: base.hash }, generationIds: [] }) });
+  assert.equal(response.status, 200); const saved = await response.json();
+  assert.deepEqual((await (await fetch(`${url}/api/fleet`)).json()).vehicles, before.vehicles);
+  assert.equal((await (await fetch(`${url}/api/health`)).json()).session, session);
+  assert.ok((await (await fetch(`${url}/api/scenarios`)).json()).scenarios.some((s: { id: string }) => s.id === saved.id));
+  let after = live.send({ type: "reset", scenario: "unknown-scenario" });
+  await live.waitFor((m) => m.type === "error" && /Unknown scenario/.test(m.message), after);
+  assert.equal((await (await fetch(`${url}/api/health`)).json()).session, session);
+  await live.waitFor((m) => m.type === "tick", after);
+  after = live.send({ type: "reset", scenario: saved.id });
+  const init = await live.waitFor((m) => m.type === "init" && m.scenario.id === saved.id, after);
+  assert.equal(init.type, "init");
+  if (init.type === "init") {
+    assert.notEqual(init.session, session); assert.equal(init.scenario.name, fixture.draft.name);
+    assert.equal(init.plan.nextScriptT, 60); assert.equal(init.vehicles.length, fixture.base.vehicles.length);
+  }
+  assert.equal((await fetch(`${url}/api/scenario-builder/config`, { headers })).status, 409);
+});
+
+test("live group orders return per-vehicle receipts, deduplicate retries and persist the review across reset", { timeout: 30_000 }, async (t) => {
+  const live = await liveServer(t);
+  const session = useStore.getState().session!;
+  const order = { type: "group-command", requestId: "live-group-test", action: "rtb", vehicles: ["ROVER-1", "missing"] };
+  let after = live.send(order);
+  const first = await live.waitFor((m) => m.type === "group-result" && m.result.requestId === order.requestId, after);
+  assert.equal(first.type, "group-result");
+  if (first.type !== "group-result") throw new Error("Expected group receipt");
+  assert.equal(first.result.results.find((r) => r.vehicle === "ROVER-1")!.state, "confirmed");
+  assert.equal(first.result.results.find((r) => r.vehicle === "missing")!.state, "rejected");
+  after = live.send(order);
+  const duplicate = await live.waitFor((m) => m.type === "group-result" && m.result.requestId === order.requestId, after);
+  assert.deepEqual(duplicate.type === "group-result" && duplicate.result, first.result);
+  const base = `http://127.0.0.1:${live.port}`;
+  const review = await (await fetch(`${base}/api/after-action`)).json();
+  assert.equal(review.entries.filter((e: { requestId?: string }) => e.requestId === order.requestId).length, 2, "retry cannot execute or archive the same group twice");
+  assert.equal(review.summary.approvedByOperator, 1);
+  assert.equal(review.summary.operatorGroupOrders, 2);
+  assert.deepEqual((await (await fetch(`${base}/api/state`)).json()).plan.groupOrders, { confirmed: 1, rejected: 1 });
+  assert.ok(review.brief.findings.some((f: { text: string }) => /rejected/.test(f.text)));
+  const badSave = await fetch(`${base}/api/after-action/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session: "stale" }) });
+  assert.equal(badSave.status, 409);
+  const saved = await fetch(`${base}/api/after-action/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }) });
+  assert.equal(saved.status, 200);
+  after = live.send({ type: "reset" });
+  await live.waitFor((m) => m.type === "init" && m.session !== session, after);
+  const archived = await (await fetch(`${base}/api/reviews/${session}`)).json();
+  assert.equal(archived.session, session);
+  assert.equal(archived.entries.filter((e: { requestId?: string }) => e.requestId === order.requestId).length, 2);
+  assert.ok((await (await fetch(`${base}/api/reviews`)).json()).reviews.some((r: { session: string }) => r.session === session));
+  const current = await (await fetch(`${base}/api/after-action`)).json();
+  assert.notEqual(current.session, session);
+  assert.equal(current.entries.filter((e: { requestId?: string }) => e.requestId === order.requestId).length, 0);
+});
 
 test("live read API, example client and CoT feed expose observations and accepted routes", { timeout: 30_000 }, async (t) => {
   const udp = createSocket("udp4");

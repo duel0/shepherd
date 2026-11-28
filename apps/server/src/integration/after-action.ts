@@ -1,4 +1,5 @@
-import type { MonitorState, PlanState, Proposal, SimEvent, Task } from "@shepherd/shared";
+import type { GroupResult, MonitorState, PlanState, Proposal, SimEvent, Task } from "@shepherd/shared";
+import { buildReviewBrief } from "./review-brief";
 
 export interface ReviewEntry {
   id: number;
@@ -12,6 +13,8 @@ export interface ReviewEntry {
   changeId?: string;
   taskId?: string;
   sourceEventId?: number;
+  orderState?: "confirmed" | "rejected";
+  requestId?: string;
 }
 export interface ReviewInput {
   session: string;
@@ -111,6 +114,23 @@ export class AfterActionArchive {
     }
   }
 
+  recordGroup(result: GroupResult, t: number) {
+    if (this.entries.some((entry) => entry.requestId === result.requestId)) return;
+    for (const item of result.results) {
+      this.entries.push({ id: ++this.sequence, t, recordedT: t, kind: "execution", title: `${item.vehicle}: ${item.state}`,
+        vehicle: item.vehicle, taskId: item.task, requestId: result.requestId, orderState: item.state,
+        detail: [result.action === "rtb" ? "Operator ordered return to base" : "Operator assigned a delivery", item.detail] });
+      if (this.entries.length > this.entryLimit) { this.entries.shift(); this.droppedEntries++; }
+    }
+  }
+
+  groupCounts(session = this.session) {
+    const counts = { confirmed: 0, rejected: 0 };
+    if (session !== this.session) return counts;
+    for (const entry of this.entries) if (entry.requestId && entry.orderState) counts[entry.orderState]++;
+    return counts;
+  }
+
   snapshot(input: ReviewInput) {
     this.capture(input);
     const proposals = [...this.proposals.values()];
@@ -118,11 +138,13 @@ export class AfterActionArchive {
     const completed = deliveries.filter((task) => task.status === "done");
     const deadlineCompleted = completed.filter((task) => task.deadline !== undefined);
     const changes = proposals.flatMap((proposal) => proposal.changes);
-    return structuredClone({
+    const groupOrders = this.groupCounts();
+    const snapshot = structuredClone({
       schema: "shepherd.after-action/v1", session: this.session, scenario: input.scenario, t: input.t, startedT: this.startedT,
       retention: { entryLimit: this.entryLimit, proposalLimit: this.proposalLimit, droppedEntries: this.droppedEntries, droppedProposals: this.droppedProposals },
       entries: [...this.entries].sort((a, b) => a.t - b.t || a.id - b.id),
       proposals, tasks: [...this.tasks.values()], monitor: input.monitor,
+      ...(input.plan.coordination ? { coordination: input.plan.coordination } : {}),
       // A renderer can use the same raw tasks, proposals and anomalies as Cemre's
       // scoreboard. Explicit denominators avoid treating no-deadline tasks as late.
       summary: {
@@ -132,10 +154,14 @@ export class AfterActionArchive {
         late: deadlineCompleted.filter((task) => task.doneT !== undefined && task.doneT > task.deadline!).length,
         completedWithoutDeadline: completed.filter((task) => task.deadline === undefined).length,
         unknownCompletionTime: completed.filter((task) => task.doneT === undefined).length,
-        approvedByOperator: changes.filter((change) => change.status === "approved" && change.decidedBy !== "shepherd").length,
+        approvedByOperator: changes.filter((change) => change.status === "approved" && change.decidedBy !== "shepherd").length + groupOrders.confirmed,
+        operatorGroupOrders: groupOrders.confirmed + groupOrders.rejected,
+        operatorGroupAccepted: groupOrders.confirmed,
+        operatorGroupRejected: groupOrders.rejected,
         approvedByShepherd: changes.filter((change) => change.status === "approved" && change.decidedBy === "shepherd").length,
         averageProposalSolveMs: proposals.length ? proposals.reduce((sum, proposal) => sum + proposal.solveMs, 0) / proposals.length : null,
       },
     });
+    return { ...snapshot, brief: buildReviewBrief(snapshot) };
   }
 }

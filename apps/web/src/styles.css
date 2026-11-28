@@ -34,6 +34,18 @@ button { font: inherit; color: inherit; }
 
 .app { display: flex; flex-direction: column; height: 100%; }
 .main { flex: 1; display: flex; min-height: 0; }
+.coord-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 7px 14px; background: var(--surface); border-bottom: 1px solid var(--line); position: relative; z-index: 25; font-size: 11px; }
+.coord-bar label { display: flex; align-items: center; gap: 6px; }
+.coord-bar select, .coord-panel input:not([type=checkbox]) { background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 5px; min-width: 0; }
+.coord-toggle { margin-left: auto; }
+.coord-toggle > summary, .coord-panel summary { cursor: pointer; }
+.coord-panel { position: absolute; right: 10px; top: 100%; width: min(520px, 95vw); max-height: min(75vh, 760px); overflow-y: auto; background: var(--panel); padding: 16px; border: 1px solid var(--line); box-shadow: 0 8px 30px #0008; }
+.coord-panel label { margin: 8px 0; flex-wrap: wrap; }
+.coord-panel select { max-width: 100%; }
+.coord-panel article { border-top: 1px solid var(--line); padding: 10px 0; }
+.coord-panel .btn { color: var(--text); background: var(--surface); border: 1px solid var(--line); margin: 5px 5px 5px 0; }
+.coord-panel small, .control-badge { display: block; color: var(--muted); }
+.control-badge { font-size: 9px; overflow-wrap: anywhere; }
 .connection-banner { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 16px; background: var(--surface-2); border-bottom: 2px solid var(--warn); color: var(--warn); }
 .monitor-summary { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
 .monitor-card { border: 1px solid var(--surface-2); border-left: 3px solid var(--line); border-radius: 4px; padding: 10px; margin: 8px 0; }
@@ -755,3 +767,27 @@ body.resizing .map-wrap { pointer-events: none; } /* the map must not steal the 
 .review-timeline li { padding: 8px 0 12px 8px; overflow-wrap: anywhere; border-bottom: 1px solid var(--surface-2); }
 .review-timeline p { margin: 5px 0; }
 .review-timeline summary { cursor: pointer; color: var(--muted); }
+.group-controls { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
+.group-controls button, .group-controls section, .group-menu { pointer-events: auto; }
+.group-toolbar { position: absolute; top: 12px; left: 40px; right: 62px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; background: #111517ed; border: 1px solid var(--line); border-radius: 4px; }
+.group-help { font-size: 10px; }
+.group-menu { position: absolute; display: flex; flex-direction: column; gap: 8px; width: 210px; padding: 10px; background: var(--panel); border: 1px solid var(--text); border-radius: 4px; box-shadow: 0 8px 24px #0009; }
+.group-dialog, .group-receipts { position: absolute; top: 80px; left: 40px; width: min(420px, calc(100% - 65px)); max-height: calc(100% - 130px); overflow: auto; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 8px 24px #0009; }
+.group-dialog { z-index: 2; }
+.group-dialog .btn { margin: 8px 5px 0 0; }
+.group-task-list { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow: auto; }
+.group-task-list label { display: flex; align-items: baseline; gap: 6px; }
+.group-task-list input { accent-color: var(--text); }
+.group-receipts ul { padding-left: 16px; }
+.selection-box { position: absolute; z-index: 13; border: 1px solid var(--text); background: #ebf3f719; pointer-events: none; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.review-session { display: flex; flex-direction: column; gap: 5px; margin: 12px 0; }
+.review-session select { min-width: 0; max-width: 100%; background: var(--surface); color: var(--text); padding: 6px; border: 1px solid var(--line); }
+.review-brief { margin: 12px 0; padding: 10px; border: 1px solid var(--line); border-radius: 4px; }
+.review-brief ul { padding-left: 18px; }
+.review-brief p { margin: 6px 0; }
+.review-brief .btn { margin: 2px; }
+.decided.has-interrupted { border-left-color: var(--line); }
+.dc-badge.interrupted { background: var(--surface-2); color: var(--muted); }
+.dc-steps li.interrupted .dc-st { color: var(--muted); }

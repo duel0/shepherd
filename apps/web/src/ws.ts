@@ -12,7 +12,11 @@ export function connect(as?: "operator" | "instructor"): void {
   if (as) role = as;
   if (socket && socket.readyState !== WebSocket.CLOSED) return;
   if (retry !== null) { clearTimeout(retry); retry = null; }
-  const current = new WebSocket(role === "instructor" ? `${BASE}?role=instructor` : BASE);
+  const params = new URLSearchParams();
+  if (role === "instructor") params.set("role", role);
+  const demo = new URLSearchParams(location.search).get("demo");
+  if (demo) params.set("demo", demo);
+  const current = new WebSocket(`${BASE}${params.size ? `?${params}` : ""}`);
   socket = current;
   let lastUpdate = performance.now();
   const watchdog = setInterval(() => {
@@ -47,10 +51,12 @@ export function connect(as?: "operator" | "instructor"): void {
   };
 }
 
-export function send(msg: ClientMessage): void {
+export function send(msg: ClientMessage): boolean {
   const { connected, lastTickAt } = useStore.getState();
   if (socket?.readyState === WebSocket.OPEN && connectionState(connected, lastTickAt, performance.now()) === "live") {
     useStore.setState({ serverError: null });
     socket.send(JSON.stringify({ ...msg, session: useStore.getState().session }));
+    return true;
   }
+  return false;
 }

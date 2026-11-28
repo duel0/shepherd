@@ -108,8 +108,24 @@ and can be filtered by the renderer. Hidden simulation events are excluded.
 
 Retention defaults to 10,000 entries and 1,000 full proposals; dropped-record
 counts are explicit. Summary proposal/approval counts cover retained proposals.
-Task history remains session-local. Reset clears the archive. Restarting the
-server loses it; this is not durable audit storage. The endpoint is read-only and
+The live archive remains session-local. Snapshot copies are saved to
+`data/reviews/<session>.json` every five seconds, before reset and on graceful
+shutdown. `SHEPHERD_REVIEW_DIR` overrides the directory. Writes are serialized and
+use a temporary file plus rename; an abrupt process termination may lose updates
+since the last successful save. Files are ignored by Git. Retention limits still
+apply: persistence does not recover already-dropped records. Saved sessions are
+read-only and never restore simulation state or replay orders.
+
+`POST /api/after-action/save` with `{ "session": "<current-session>" } saves an
+explicit snapshot; a stale session returns 409. `GET /api/reviews` lists the 100
+most recently modified saved sessions and the latest autosave error.
+`GET /api/reviews/:session` reads a saved snapshot. File storage failures surface
+in the API/UI. The snapshot includes a deterministic `brief`: observed completion
+counts, late/overdue deliveries, failed execution updates, rejected group orders
+and open alerts. Findings link to retained record IDs when available and state
+their limits; they do not claim operator fault or infer causes from missing data.
+
+The live review endpoint is read-only and
 does not change simulation time. In TASKS, open **Review the night** for the
 chronological timeline, report/plan/decision/order/task filters and a scoreboard
 computed from the retained archive. The panel polls every five seconds while
@@ -145,6 +161,33 @@ session on **every** command. For example:
 ```
 
 Supported review messages:
+
+- `group-command`: `requestId`, unique `vehicles` (1–200), `action` (`rtb` or
+  `assign`), and selected pending delivery IDs in `tasks` for assignment. This is
+  an explicit operator order. The worker uses existing planner feasibility,
+  route restrictions and energy checks on received observations. Assignment uses
+  free selected cargo vehicles, one delivery per vehicle, in priority/deadline
+  order; it is not a new globally optimal multi-task solver. It does not transfer
+  assigned deliveries. Return orders may interrupt existing work. Surface-vessel
+  return routing is currently rejected with a reason.
+- `group-result` is a server message with the matching `requestId`, per-vehicle
+  `confirmed`/`rejected` outcomes and `unassignedTasks`. Group dispatch is partial:
+  unavailable vehicles do not block valid orders to others. `confirmed` means
+  simulator acceptance, not observed completion. The server deduplicates the last
+  500 request IDs within the session; reconnect never resends orders automatically.
+  Pending suggestions affected by manual orders are superseded and replanned.
+  An accepted group order marks unfinished earlier approved work as `interrupted`,
+  with a neutral history badge. This transition follows the dispatch receipt;
+  a rejected replacement leaves the prior order active. Already observed
+  completions remain completed. Pending replacement calculation cannot establish
+  either interruption or task completion.
+
+The live plan's `groupOrders` counts retained per-vehicle confirmed/rejected
+operator orders. Review summaries expose `operatorGroupOrders`,
+`operatorGroupAccepted` and `operatorGroupRejected`; `approvedByOperator` includes
+accepted group orders alongside approved proposal changes. The scoreboard counts
+both accepted and rejected group outcomes as operator decisions, without counting
+them again as proposal decisions. Repeated receipts are not counted twice.
 
 - `decide`: `proposalId`, `changeId`, `action` (`approve` / `reject`), optional
   `override` (`avoid-route`, `block-route`, `exclude-vehicle`) or `alternative` vehicle ID.

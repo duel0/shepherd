@@ -1,16 +1,18 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import type { VehicleState } from "@shepherd/shared";
 import { useStore } from "./store";
 import { attention, byException, OPEN_MAX } from "./fleetGroups";
 import { recovered } from "./recovery";
 import { ago } from "./time";
 import { readiness } from "./military";
+import { ControlBadge } from "./CoordinationPanel";
+import { mine } from "./coordination";
 
 function level(x: number, warn: number, crit: number) {
   return x < crit ? "crit" : x < warn ? "warn" : "ok";
 }
 
-function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onClick: () => void }) {
+function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onClick: (event: MouseEvent<HTMLButtonElement>) => void }) {
   const e = level(v.energy, 0.3, 0.2);
   const l = level(v.link, 0.4, 0.2);
   const t = useStore((s) => s.t);
@@ -18,6 +20,7 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
   if (!v.contact) {
     return (
       <button className={`row offline ${selected ? "selected" : ""}`} onClick={onClick}>
+        <ControlBadge vehicle={v.id} />
         <div className="row-top">
           <span className="callsign">{v.id} <span className="rdy UNKNOWN">UNKNOWN</span></span>
           <span className="mono tag crit">NO CONTACT</span>
@@ -28,6 +31,7 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
   }
   return (
     <button className={`row ${selected ? "selected" : ""} ${back ? "recovered" : ""}`} onClick={onClick}>
+      <ControlBadge vehicle={v.id} />
       <div className="row-top">
         <span className="callsign">{v.id} <span className={`rdy ${readiness(v)}`}>{readiness(v)}</span></span>
         <span className="mono muted">{v.spd.toFixed(0)} km/h</span>
@@ -47,14 +51,17 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
 }
 
 export function FleetPanel() {
-  const vehicles = useStore((s) => s.vehicles);
+  const rawVehicles = useStore((s) => s.vehicles);
+  const coordination = useStore((s) => s.plan?.coordination), actor = useStore((s) => s.identity.principal), onlyMine = useStore((s) => s.onlyMine);
+  const vehicles = onlyMine ? rawVehicles.filter((v) => mine(coordination, actor, v.id)) : rawVehicles;
   const selectedId = useStore((s) => s.selectedId);
+  const selectedIds = useStore((s) => s.selectedIds);
   const select = useStore((s) => s.select);
   const scenario = useStore((s) => s.scenario);
   // undefined = default (open when small); the operator's choice sticks
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const { flagged, groups } = byException(vehicles, attention);
-  const row = (v: VehicleState) => <Row key={v.id} v={v} selected={v.id === selectedId} onClick={() => select(v.id === selectedId ? null : v.id)} />;
+  const row = (v: VehicleState) => <Row key={v.id} v={v} selected={selectedIds.includes(v.id)} onClick={(e) => select(v.id, e.ctrlKey || e.metaKey || e.shiftKey)} />;
   return (
     <aside className="panel fleet">
       <div className="scenario-name mono">{scenario?.name ?? "connecting…"}</div>

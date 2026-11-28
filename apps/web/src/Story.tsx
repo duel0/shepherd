@@ -122,7 +122,7 @@ export function phaseOf(p: Proposal, issue: Issue): Phase {
   return "hidden";
 }
 
-const STEP_ICON: Record<string, string> = { underway: "›", done: "✓", failed: "✕", unknown: "?" };
+const STEP_ICON: Record<string, string> = { underway: "›", done: "✓", failed: "✕", unknown: "?", interrupted: "↩" };
 
 /** A decided problem: what you decided, and how each step is going. Expand to re-read the full story. */
 export function DecidedIssue({ p, issue, phase }: { p: Proposal; issue: Issue; phase: Phase }) {
@@ -136,14 +136,15 @@ export function DecidedIssue({ p, issue, phase }: { p: Proposal; issue: Issue; p
   const decidedT = Math.max(...cs.map((c) => c.decidedT ?? 0));
   const at = (t: number) => (start ? localHms(simDate(start, t)).slice(0, 5) : "");
   const failed = cs.some((c) => c.progress?.state === "failed");
-  const badge = phase === "underway" ? "IN PROGRESS" : phase === "declined" ? "YOU SAID NO" : failed ? "PARTLY DONE" : "DONE";
+  const interrupted = cs.some((c) => c.progress?.state === "interrupted");
+  const badge = phase === "underway" ? "IN PROGRESS" : phase === "declined" ? "YOU SAID NO" : interrupted ? "INTERRUPTED" : failed ? "PARTLY DONE" : "DONE";
   const auto = !!issue.autoBy || cs.some((c) => c.decidedBy === "shepherd");
   const steps = s?.steps.length ? s.steps : cs.map((c) => ({ vehicle: c.vehicle, text: c.title, changeId: c.id }));
   return (
-    <div className={`decided ${phase} ${failed ? "has-failed" : ""}`} onMouseEnter={() => phase === "underway" && setHover(issue.changeIds.join("|"))} onMouseLeave={() => setHover(null)}>
+    <div className={`decided ${phase} ${failed ? "has-failed" : ""} ${interrupted ? "has-interrupted" : ""}`} onMouseEnter={() => phase === "underway" && setHover(issue.changeIds.join("|"))} onMouseLeave={() => setHover(null)}>
       <button className="dc-head" onClick={() => setOpen(!open)}>
         <span className="dc-title">{s?.headline ?? issue.problem}</span>
-        <span className={`dc-badge mono ${phase} ${failed ? "failed" : ""}`}>{badge}</span>
+        <span className={`dc-badge mono ${interrupted ? "interrupted" : phase} ${failed ? "failed" : ""}`}>{badge}</span>
       </button>
       <div className="dc-meta mono muted">
         {auto && <span className="auto-badge">AUTO</span>}

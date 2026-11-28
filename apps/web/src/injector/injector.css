@@ -69,6 +69,23 @@
 .ij-tabs button { flex: 1; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: 10px 0; font: 600 11px var(--font-mono); letter-spacing: 1.4px; cursor: pointer; }
 .ij-tabs button.on { color: var(--text); border-bottom-color: var(--red); }
 .ij-pane { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.ij-tabs { flex-wrap: wrap; }
+.ij-tabs button { min-width: max-content; padding-inline: 8px; }
+.sb { font-size: 12px; }
+.sb label { display: flex; flex-direction: column; gap: 5px; margin: 5px 0; min-width: 0; }
+.sb input:not([type=checkbox]), .sb select, .sb textarea { width: 100%; min-width: 0; box-sizing: border-box; background: var(--surface); color: var(--text); border: 1px solid var(--line); padding: 7px; border-radius: 3px; font: inherit; }
+.sb textarea { resize: vertical; }
+.sb .sb-check { flex-direction: row; align-items: center; }
+.sb-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sb-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sb .btn { color: var(--text); background: var(--surface); border: 1px solid var(--line); font-size: 11px; }
+.sb .btn:disabled { opacity: .45; cursor: default; }
+.sb fieldset, .sb-event, .sb-proposal { border: 1px solid var(--line); padding: 10px; border-radius: 4px; min-width: 0; }
+.sb summary { cursor: pointer; line-height: 1.6; overflow-wrap: anywhere; }
+.sb p { line-height: 1.5; overflow-wrap: anywhere; }
+.sb small { line-height: 1.5; }
+.sb-error { color: var(--red); }
+.sb-warn { color: var(--warn); }
 .ij-next { font-size: 11px; letter-spacing: 1px; color: var(--muted); }
 .ij-next b { color: var(--red); font-size: 13px; }
 .ij-card { border: 1px solid var(--surface-2); border-left: 3px solid var(--red); border-radius: 4px; background: var(--surface); padding: 9px 11px; }

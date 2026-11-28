@@ -5,3 +5,5 @@ dist-injector/
 *.log
 .env
 data/raw/
+data/reviews/
+data/scenarios/generated/

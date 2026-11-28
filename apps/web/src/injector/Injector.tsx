@@ -9,6 +9,7 @@ import { localHms, simDate, zuluHms } from "../time";
 import { InjectorMap, trueState, type Tool } from "./InjectorMap";
 import { connectionState } from "../connection";
 import { ScenarioSelect } from "./ScenarioSelect";
+import { ScenarioBuilder } from "./ScenarioBuilder";
 import { byException, OPEN_MAX } from "../fleetGroups";
 import { EnvironmentPane, compass, type RoadDraft, type WeatherDraft } from "./EnvironmentPane";
 
@@ -52,7 +53,7 @@ export function Injector() {
   const [radiusKm, setRadiusKm] = useState(6);
   const [effects, setEffects] = useState<("gnss" | "radio")[]>(["gnss", "radio"]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [tab, setTab] = useState<"script" | "task" | "env" | "presets">("script");
+  const [tab, setTab] = useState<"script" | "task" | "env" | "presets" | "builder">("script");
   const [wx, setWx] = useState<WeatherDraft>({ windKmh: 45, windFromDeg: 270, rain: 2, fog: false, temperatureC: 2 });
   const [road, setRoad] = useState<RoadDraft>({ condition: "blocked", radiusM: 200 });
   const [areaKm, setAreaKm] = useState(8);
@@ -245,7 +246,10 @@ export function Injector() {
             <button className={tab === "task" ? "on" : ""} onClick={() => setTab("task")}>NEW TASK</button>
             <button className={tab === "env" ? "on" : ""} onClick={() => setTab("env")}>ENVIRONMENT</button>
             <button className={tab === "presets" ? "on" : ""} onClick={() => setTab("presets")}>PRESETS</button>
+            <button className={tab === "builder" ? "on" : ""} onClick={() => setTab("builder")}>BUILDER</button>
           </nav>
+
+          <div hidden={tab !== "builder"}><ScenarioBuilder /></div>
 
           {tab === "script" && (
             <section className="ij-pane">

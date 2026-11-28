@@ -5,10 +5,12 @@ import { MapboxOverlay } from "@deck.gl/mapbox";
 import { IconLayer, LineLayer, PathLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
 import type { LonLat, RoutePath, Site, VehicleState } from "@shepherd/shared";
 import { history, LAYERS, useStore, type LayerKey } from "./store";
+import { mine } from "./coordination";
 import { iconPx, siteIcon, symbolFontReady, vehicleIcon } from "./symbols";
 import { HoverCard } from "./TelemetryPanel";
 import { VehicleTwin } from "./twin/Twin";
 import { mgrs } from "./format";
+import { GroupControls } from "./GroupControls";
 import { tacticalLayers } from "./tactical";
 import { PathStyleExtension, type PathStyleExtensionProps } from "@deck.gl/extensions";
 import type { Change, Constraint, LonLat as LL, Zone } from "@shepherd/shared";
@@ -249,6 +251,32 @@ export function MapView() {
   const map = useRef<maplibregl.Map | null>(null);
   const [cursor, setCursor] = useState<LonLat | null>(null);
   const [zoom, setZoom] = useState(9.7);
+  const [context, setContext] = useState<{ x: number; y: number } | null>(null);
+  const [box, setBox] = useState<{ x: number; y: number; endX: number; endY: number } | null>(null);
+  const boxStart = useRef<{ x: number; y: number; additive: boolean } | null>(null);
+  useEffect(() => {
+    const move = (e: MouseEvent) => {
+      const start = boxStart.current, rect = el.current?.getBoundingClientRect();
+      if (start && rect) setBox({ ...start, endX: e.clientX - rect.left, endY: e.clientY - rect.top });
+    };
+    const end = (e: MouseEvent) => {
+      const start = boxStart.current, rect = el.current?.getBoundingClientRect(), m = map.current;
+      if (!start || !rect || !m) return;
+      const endX = e.clientX - rect.left, endY = e.clientY - rect.top;
+      const picked = useStore.getState().vehicles.filter((v) => {
+        const p = m.project(v.pos);
+        return p.x >= Math.min(start.x, endX) && p.x <= Math.max(start.x, endX) && p.y >= Math.min(start.y, endY) && p.y <= Math.max(start.y, endY);
+      }).map((v) => v.id);
+      useStore.getState().selectMany(start.additive ? [...useStore.getState().selectedIds, ...picked] : picked);
+      boxStart.current = null; setBox(null);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      boxStart.current = null; setBox(null); setContext(null); useStore.getState().select(null);
+    };
+    window.addEventListener("mousemove", move); window.addEventListener("mouseup", end); window.addEventListener("keydown", escape);
+    return () => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", end); window.removeEventListener("keydown", escape); };
+  }, []);
   const terrain3d = useStore((s) => s.terrain3d);
   const setTerrain3d = useStore((s) => s.setTerrain3d);
 
@@ -262,6 +290,7 @@ export function MapView() {
       attributionControl: { compact: true },
     });
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+    m.boxZoom.disable();
     m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
     m.on("style.load", () => {
       // Quieter basemap labels so callsigns and symbols stand out.
@@ -315,11 +344,12 @@ export function MapView() {
   // Rebuild deck layers on every store change (10 Hz ticks).
   useEffect(() => {
     const render = () => {
-      const { vehicles: raw, sites, routes, selectedId, select, setHover, t, terrain3d, scenario, graphics, zoom, layers, plan, hoverChange, hoverAlt } = useStore.getState();
+      const { vehicles: raw, sites, routes, selectedId, selectedIds, select, setHover, t, terrain3d, scenario, graphics, zoom, layers, plan, hoverChange, hoverAlt } = useStore.getState();
       // A reset or a jump in time (new scenario object) is not a glide.
       if (scenario !== glideScenario) { glideScenario = scenario; lastFix.clear(); glides.clear(); }
       const nowMs = performance.now();
-      const vehicles = raw.map((v) => { const p = shownPos(v.id, v.pos, nowMs); return p === v.pos ? v : { ...v, pos: p }; });
+      const visible = useStore.getState().onlyMine ? raw.filter((v) => mine(plan?.coordination, useStore.getState().identity.principal, v.id)) : raw;
+      const vehicles = visible.map((v) => { const p = shownPos(v.id, v.pos, nowMs); return p === v.pos ? v : { ...v, pos: p }; });
       const pendingChanges: Pending[] = [];
       for (const p of plan?.proposals ?? []) for (const c of p.changes) if (c.status === "pending") pendingChanges.push({ ...c, createdT: p.createdT, step: pendingChanges.length + 1 });
       // Local time, like the big clock and the plain-language cards.
@@ -415,7 +445,7 @@ export function MapView() {
           }),
           new ScatterplotLayer<VehicleState>({
             id: "select-pulse",
-            data: selected ? [selected, selected] : [],
+            data: vehicles.filter((v) => selectedIds.includes(v.id)),
             getPosition: pos,
             getRadius: (_, { index }) => 14 + ((pulse + index * 0.5) % 1) * 26,
             radiusUnits: "pixels",
@@ -460,12 +490,16 @@ export function MapView() {
             data: vehicles,
             pickable: true,
             getPosition: pos,
-            getIcon: (v) => vehicleIcon(v, v.id === selectedId, lkp(v)),
-            getSize: (v) => iconPx(vehicleIcon(v, v.id === selectedId, lkp(v))),
+            getIcon: (v) => vehicleIcon(v, selectedIds.includes(v.id), lkp(v)),
+            getSize: (v) => iconPx(vehicleIcon(v, selectedIds.includes(v.id), lkp(v))),
             sizeUnits: "pixels",
-            onClick: (info) => select(info.object ? info.object.id : null),
+            onClick: (info, event) => {
+              const e = event.srcEvent as MouseEvent;
+              if (e.button === 2) return;
+              select(info.object ? info.object.id : null, e.ctrlKey || e.metaKey || e.shiftKey);
+            },
             onHover: (info) => setHover(info.object ? { id: info.object.id, x: info.x, y: info.y } : null),
-            updateTriggers: { getIcon: [selectedId, t], getSize: [selectedId, t] }, // t: states change with ticks
+            updateTriggers: { getIcon: [selectedIds, t], getSize: [selectedIds, t] },
           }),
           ...planAbove,
         ],
@@ -504,7 +538,7 @@ export function MapView() {
   useEffect(
     () =>
       useStore.subscribe((s, prev) => {
-        if (s.selectedId && s.selectedId !== prev.selectedId) {
+        if (s.selectedIds.length <= 1 && s.selectedId && s.selectedId !== prev.selectedId) {
           const v = s.vehicles.find((x) => x.id === s.selectedId);
           if (v) map.current?.easeTo({ center: v.pos, zoom: Math.max(map.current.getZoom(), 11), duration: 800 });
         }
@@ -513,8 +547,20 @@ export function MapView() {
   );
 
   return (
-    <div className="map-wrap">
+    <div className="map-wrap" onContextMenu={(e) => {
+      if (!useStore.getState().selectedIds.length) return;
+      e.preventDefault(); const r = e.currentTarget.getBoundingClientRect();
+      setContext({ x: Math.max(0, Math.min(e.clientX - r.left, r.width - 220)), y: Math.max(0, Math.min(e.clientY - r.top, r.height - 190)) });
+    }} onMouseDownCapture={(e) => {
+      if (e.button !== 0 || !e.shiftKey || (e.target as HTMLElement).closest("button, input, .group-controls")) return;
+      e.preventDefault(); e.stopPropagation();
+      const r = el.current!.getBoundingClientRect();
+      boxStart.current = { x: e.clientX - r.left, y: e.clientY - r.top, additive: e.ctrlKey || e.metaKey };
+      setBox({ ...boxStart.current, endX: e.clientX - r.left, endY: e.clientY - r.top }); setContext(null);
+    }}>
       <div ref={el} className="map" />
+      {box && <div className="selection-box" style={{ left: Math.min(box.x, box.endX), top: Math.min(box.y, box.endY), width: Math.abs(box.endX - box.x), height: Math.abs(box.endY - box.y) }} />}
+      <GroupControls context={context} close={() => setContext(null)} />
       <div className="hud">
         <span className="corner tl" /><span className="corner tr" /><span className="corner bl" /><span className="corner br" />
         <div className="hud-readout mono">

@@ -3,10 +3,11 @@
 // robots were out of contact (robot-minutes, summed). Values are plain text; a small status mark carries the state, never colour alone.
 import { useStore } from "./store";
 import type { MonitorState, Proposal, Task } from "@shepherd/shared";
+import { decisionCounts } from "./decisionCounts";
 
 const min = (s: number) => Math.round(s / 60);
 
-export function Scoreboard({ review }: { review?: { tasks: Task[]; proposals: Proposal[]; monitor: MonitorState; t: number } } = {}) {
+export function Scoreboard({ review }: { review?: { tasks: Task[]; proposals: Proposal[]; monitor: MonitorState; t: number; summary?: { operatorGroupOrders?: number } } } = {}) {
   const plan = useStore((s) => s.plan);
   const monitor = useStore((s) => s.monitor);
   const liveT = useStore((s) => s.t);
@@ -19,9 +20,8 @@ export function Scoreboard({ review }: { review?: { tasks: Task[]; proposals: Pr
 
   const proposals = review?.proposals ?? plan?.proposals ?? [];
   const avgMs = proposals.length ? proposals.reduce((a, p) => a + p.solveMs, 0) / proposals.length : 0;
-  const decided = proposals.flatMap((p) => p.changes).filter((c) => c.decidedBy);
-  const byOperator = decided.filter((c) => c.decidedBy === "operator").length;
-  const byShepherd = decided.length - byOperator;
+  const groupOrders = review ? review.summary?.operatorGroupOrders ?? 0 : (plan?.groupOrders?.confirmed ?? 0) + (plan?.groupOrders?.rejected ?? 0);
+  const { total, byOperator, byShepherd } = decisionCounts(proposals, groupOrders);
 
   const lost = (review?.monitor.anomalies ?? monitor?.anomalies ?? []).filter((a) => a.kind === "telemetry");
   const lostS = lost.reduce((a, x) => a + Math.max(0, (x.resolvedT ?? t) - x.openedT), 0);
@@ -34,7 +34,7 @@ export function Scoreboard({ review }: { review?: { tasks: Task[]; proposals: Pr
       state: late || overdue ? "crit" : done.length ? "ok" : undefined,
     },
     { label: "RE-PLAN TIME", value: proposals.length ? `${avgMs < 10 ? avgMs.toFixed(1) : Math.round(avgMs)} ms` : "–", sub: `average over ${proposals.length} plan${proposals.length === 1 ? "" : "s"}` },
-    { label: "DECISIONS", value: `${decided.length}`, sub: `${byOperator} by you · ${byShepherd} by SHEPHERD` },
+    { label: "DECISIONS", value: `${total}`, sub: `${byOperator} by you · ${byShepherd} by SHEPHERD` },
     {
       label: "NO CONTACT", value: `${min(lostS)} min`, sub: stillLost ? `vehicle-minutes · ${stillLost} still without contact` : `vehicle-minutes · ${lost.length} time${lost.length === 1 ? "" : "s"}, all back in contact`,
       state: stillLost ? "warn" : undefined,
