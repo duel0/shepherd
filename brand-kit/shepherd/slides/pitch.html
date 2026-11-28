@@ -25,6 +25,15 @@ h1 em{font-style:normal;color:var(--y)}
 .sub{position:absolute;left:110px;font:400 28px/1.35 I;color:#c9d1d5;max-width:1500px}
 .src{position:absolute;left:110px;bottom:118px;font:13px I;color:var(--dim);max-width:1600px}
 .mono{font-family:M}
+#p13-sapient .stat{padding:24px 30px}#p13-sapient .stat b{font-size:76px}#p13-sapient .stat span{font-size:22px;margin-top:8px}#p13-sapient .stat small{font-size:17px}
+.flow{position:absolute;left:110px;right:110px;top:720px;display:grid;grid-template-columns:1fr 50px 1fr 50px 1fr;align-items:stretch}
+.fl{background:#0b0f11;border:1.5px dashed #ebf3f755;border-radius:10px;padding:18px 22px}
+.fl.us{border:1.5px solid #dfb844aa}
+.fl .k{font:700 14px M;letter-spacing:2px;color:var(--y)}
+.fl b{display:block;font:400 30px/1.05 J;margin:8px 0 6px}
+.fl span{font:400 18px/1.4 I;color:#c9d1d5}.fl code{font:700 15px M;color:#ebf3f7;background:#ebf3f714;padding:1px 6px;border-radius:3px}
+.fa{display:grid;place-items:center}.fa svg{width:40px;height:40px}
+.flowh{position:absolute;left:110px;top:682px;font:700 15px M;letter-spacing:3px;color:var(--muted)}
 /* problem */
 .op{position:absolute;left:150px;top:420px;width:260px;text-align:center}
 .op svg{width:180px;height:180px}
@@ -283,10 +292,18 @@ h1 em{font-style:normal;color:var(--y)}
 <div class="s" id="p13-sapient"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
   <div class="kick">WHY NOW · OPEN STANDARDS</div>
   <h1>One open standard for every sensor.<br><em>SHEPHERD will speak it.</em></h1>
-  <div class="stats">
+  <div class="stats" style="top:330px">
     <div class="stat"><b>2019</b><span>UK MoD makes SAPIENT its counter-drone standard</span><small>C-sUAS Strategy; developed by Dstl</small></div>
     <div class="stat"><b>NATO</b><span>adopting SAPIENT as the basis of a counter-drone STANREC</span><small>after its counter-UAS interoperability trials</small></div>
     <div class="stat"><b>OPEN</b><span>free for any maker to implement</span><small>BSI Flex 335 v2.0, published March 2024</small></div>
+  </div>
+  <div class="flowh">HOW A SAPIENT SENSOR PLUGS IN · ONE ADAPTER, NO CHANGE TO THE PLANNER</div>
+  <div class="flow">
+    <div class="fl"><div class="k">1 · SENSOR</div><b>Registers and reports</b><span>A radar or camera sends <code>Registration</code>, <code>StatusReport</code> and <code>DetectionReport</code> messages.</span></div>
+    <div class="fa"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="fl us"><div class="k">2 · SHEPHERD ADAPTER</div><b>Into the same picture</b><span>Detections land in the operator's picture, next to the fleet's own telemetry.</span></div>
+    <div class="fa"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="fl us"><div class="k">3 · PLANNER</div><b>A detection becomes a task</b><span>"Drone spotted at the river": the best camera drone is sent to look, on one card to approve.</span></div>
   </div>
   <div class="src">Sources: GOV.UK (SAPIENT autonomous sensor system; NATO trials Dstl standard) · BSI (Flex 335). SHEPHERD does not implement SAPIENT yet: it is on our roadmap.</div>
   <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
