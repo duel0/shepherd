@@ -1,0 +1,149 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Brainstorming visuals (transparent PNGs, no title/footer) for the 3-minute pitch: stand-out options, value
+     schematic, asks, roadmap and a run-of-show. Each #vN block is rendered by render-visuals.mjs. -->
+<script src="../../../node_modules/milsymbol/dist/milsymbol.js"></script>
+<script src="pitch-assets/fleet.js"></script>
+<style>
+@font-face{font-family:J;src:url("../../fonts/Jockey One/JockeyOne-Regular.ttf")}
+@font-face{font-family:I;src:url("../../fonts/Inter/Inter-Regular.ttf");font-weight:400}
+@font-face{font-family:I;src:url("../../fonts/Inter/Inter-SemiBold.ttf");font-weight:600}
+@font-face{font-family:M;src:url("../../fonts/JetBrains Mono/JetBrainsMono-Bold.ttf");font-weight:700}
+:root{--bg:#0d1215;--panel:#11171a;--line:#ebf3f72e;--text:#ebf3f7;--muted:#929a9d;--y:#dfb844;--red:#ff4d3d;--green:#50d477;--friend:#80d4f5}
+html,body{margin:0;background:transparent;color:var(--text);font-family:I}
+.v{position:relative;width:1700px;margin-bottom:60px}
+.cap{font:700 15px M;letter-spacing:3px;color:var(--y)}
+/* v1: comparison */
+.cmp{display:grid;grid-template-columns:420px repeat(3,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.cmp div{padding:20px 22px;border-top:1px solid #ebf3f714;font:500 23px I;display:flex;align-items:center}
+.cmp .h{font:400 32px J;letter-spacing:.5px;border-top:0;justify-content:center;color:var(--muted)}
+.cmp .h.us{color:var(--y);background:#dfb84412}
+.cmp .us{background:#dfb8440c;justify-content:center}
+.cmp .c{justify-content:center}
+.yes{color:var(--green);font:700 30px I}.no{color:#4b5458;font:700 30px I}.part{color:var(--muted);font:600 18px I}
+/* v2: numbers */
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.n{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:30px 28px;border-top:4px solid var(--y)}
+.n b{display:block;font:400 104px/1 J}.n b small{font-size:46px;color:var(--muted)}
+.n span{display:block;font:600 24px/1.3 I;margin-top:12px}.n em{display:block;font-style:normal;font:400 18px/1.4 I;color:var(--muted);margin-top:8px}
+/* v3: value */
+.vals{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+.vp .ph{display:flex;align-items:baseline;gap:16px;margin-bottom:12px}
+.vp .ph b{font:400 44px J}.vp .ph span{font:400 21px I;color:var(--muted)}
+.vp.l .ph b{color:var(--muted)}.vp.r .ph b{color:var(--y)}
+.vp svg{width:100%;height:430px;background:#0b0f11;border:1px solid var(--line);border-radius:10px}
+.vp.r svg{border-color:#dfb84499}
+.res{margin-top:16px;display:flex;align-items:center;gap:16px;font:600 40px/1 I}
+.res .mk{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font:700 28px I;color:var(--bg)}
+.res.bad .mk{background:var(--red)}.res.ok .mk{background:var(--green)}
+.res em{font-style:normal}.res.bad em{color:#ff6a5c}.res.ok em{color:var(--green)}
+.top{font:400 26px I;color:#c9d1d5;margin-bottom:22px}.top b{font:400 36px J;color:var(--y)}
+/* v4: asks */
+.asks{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.a{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:30px 28px;min-height:400px;position:relative}
+.a svg{width:84px;height:84px}
+.a b{display:block;font:400 38px/1.05 J;margin:18px 0 12px}
+.a p{margin:0;font:400 21px/1.45 I;color:#c9d1d5}
+.a .tbd{position:absolute;left:28px;bottom:26px;font:700 14px M;letter-spacing:2px;color:#f09d24;border:1px dashed #f09d24;padding:4px 9px;border-radius:3px}
+/* v5: roadmap */
+.road{position:relative;height:330px}
+.road .bar{position:absolute;left:40px;right:40px;top:150px;height:6px;background:linear-gradient(90deg,var(--y),#dfb84455)}
+.st{position:absolute;top:0;width:360px}
+.st .dot{position:absolute;top:140px;left:0;width:26px;height:26px;border-radius:50%;background:var(--bg);border:5px solid var(--y)}
+.st.now .dot{background:var(--y);box-shadow:0 0 0 10px #dfb84433}
+.st .t{font:700 18px M;letter-spacing:3px;color:var(--y)}
+.st b{display:block;font:400 40px/1.05 J;margin:10px 0 0;max-width:330px}
+.st ul{position:absolute;top:200px;margin:0;padding:0 0 0 22px;font:400 21px/1.5 I;color:#c9d1d5;width:330px}
+/* v6: run of show */
+.ros{display:grid;grid-template-columns:30fr 25fr 50fr 45fr 30fr;gap:8px}
+.seg{border-radius:10px;padding:22px 20px;min-height:220px;background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--y)}
+.seg.demo{border-top-color:var(--friend)}
+.seg .tm{font:700 17px M;letter-spacing:2px;color:var(--muted)}
+.seg b{display:block;font:400 34px/1.05 J;margin:10px 0}
+.seg p{margin:0;font:400 19px/1.4 I;color:#c9d1d5}
+.seg .vis{margin-top:12px;font:700 13px M;letter-spacing:1px;color:var(--y)}
+</style></head><body>
+
+<!-- v1: what makes us stand out, comparison -->
+<div class="v" id="v1"><div class="cmp">
+  <div class="h"></div><div class="h">SWARM CONTROL</div><div class="h">STRIKE AUTONOMY</div><div class="h us">SHEPHERD</div>
+  <div>Air, land and water, one screen</div><div class="c part">mostly air</div><div class="c part">mostly air</div><div class="us yes">✓</div>
+  <div>Plans logistics for the whole fleet</div><div class="c no">—</div><div class="c no">—</div><div class="us yes">✓</div>
+  <div>Best plan, proven, in milliseconds</div><div class="c no">—</div><div class="c no">—</div><div class="us yes">✓</div>
+  <div>Explains every decision</div><div class="c part">partly</div><div class="c no">—</div><div class="us yes">✓</div>
+  <div>Operator approves, or delegates</div><div class="c yes">✓</div><div class="c part">partly</div><div class="us yes">✓</div>
+  <div>Any maker · ATAK output</div><div class="c part">varies</div><div class="c part">own stack</div><div class="us yes">✓</div>
+</div></div>
+
+<!-- v2: what makes us stand out, numbers -->
+<div class="v" id="v2"><div class="nums">
+  <div class="n"><b>200</b><span>drones in one plan</span><em>air, ground and water</em></div>
+  <div class="n"><b>142<small> ms</small></b><span>to re-plan all of them</span><em>worst case: 8 failures, 6 requests and jamming at once</em></div>
+  <div class="n"><b>1,450</b><span>random failures injected</span><em>every one planned for or reported, none silent</em></div>
+  <div class="n"><b>100<small> %</small></b><span>of decisions explained</span><em>what happened, what to do, until when</em></div>
+</div></div>
+
+<!-- v3: value, greedy vs SHEPHERD on a schematic fleet (computed live) -->
+<div class="v" id="v3">
+  <div class="top" id="v3top"></div>
+  <div class="vals">
+    <div class="vp l"><div class="ph"><b>BY HAND</b><span>most urgent first, nearest drone</span></div><svg id="fg" viewBox="0 0 100 55"></svg><div class="res bad" id="rg"></div></div>
+    <div class="vp r"><div class="ph"><b>SHEPHERD</b><span>every job against every drone</span></div><svg id="fo" viewBox="0 0 100 55"></svg><div class="res ok" id="ro"></div></div>
+  </div>
+</div>
+
+<!-- v4: what we need -->
+<div class="v" id="v4"><div class="asks">
+  <div class="a"><svg viewBox="0 0 84 84" fill="none" stroke="#dfb844" stroke-width="4"><path d="M14 70 V18 M14 20 C30 10 44 30 64 18 V46 C44 58 30 38 14 48"/></svg><b>A field pilot</b><p>A Ukrainian unit running mixed drone fleets: their drones, their missions, our planner.</p></div>
+  <div class="a"><svg viewBox="0 0 84 84" fill="none" stroke="#dfb844" stroke-width="4"><rect x="10" y="26" width="26" height="32" rx="4"/><rect x="48" y="26" width="26" height="32" rx="4"/><path d="M36 42 H48 M42 36 V48"/></svg><b>Drone makers</b><p>Access to vehicle interfaces (MAVLink, ROS 2) to command real drones, not simulated ones.</p></div>
+  <div class="a"><svg viewBox="0 0 84 84" fill="none" stroke="#dfb844" stroke-width="4"><rect x="14" y="14" width="56" height="56" rx="6"/><rect x="28" y="28" width="28" height="28"/><path d="M28 6 V14 M42 6 V14 M56 6 V14 M28 70 V78 M42 70 V78 M56 70 V78 M6 28 H14 M6 42 H14 M6 56 H14 M70 28 H78 M70 42 H78 M70 56 H78"/></svg><b>Compute & data</b><p>Simulation at brigade scale and real mission logs to tune the planner.</p></div>
+  <div class="a"><svg viewBox="0 0 84 84" fill="none" stroke="#dfb844" stroke-width="4"><circle cx="42" cy="42" r="30"/><path d="M52 30 C46 24 32 26 32 36 C32 46 52 40 52 50 C52 60 36 60 30 54 M42 20 V26 M42 58 V64"/></svg><b>Funding</b><p>To turn the prototype into a field-ready system with the team full time.</p><span class="tbd">AMOUNT TBD</span></div>
+</div></div>
+
+<!-- v5: roadmap -->
+<div class="v" id="v5"><div class="road"><div class="bar"></div>
+  <div class="st now" style="left:40px"><div class="t">NOW</div><b>Working prototype</b><div class="dot"></div><ul><li>200 drones, real maps</li><li>Tested against 1,450 failures</li></ul></div>
+  <div class="st" style="left:450px"><div class="t">+3 MONTHS</div><b>Real drones</b><div class="dot"></div><ul><li>Vehicle interfaces</li><li>Exercise with a unit</li></ul></div>
+  <div class="st" style="left:860px"><div class="t">+6 MONTHS</div><b>Field pilot</b><div class="dot"></div><ul><li>Pilot in Ukraine</li><li>ATAK in the loop</li></ul></div>
+  <div class="st" style="left:1270px"><div class="t">+12 MONTHS</div><b>Deployed</b><div class="dot"></div><ul><li>First procurement</li><li>Planning over time</li></ul></div>
+</div></div>
+
+<!-- v6: run of show -->
+<div class="v" id="v6"><div class="ros">
+  <div class="seg demo"><div class="tm">0:00–0:30</div><b>DEMO</b><p>The live app: a plan, a failure, one click.</p></div>
+  <div class="seg"><div class="tm">0:30–0:55</div><b>PROBLEM</b><p>One operator, hundreds of drones.</p><div class="vis">VISUAL-PROBLEM</div></div>
+  <div class="seg"><div class="tm">0:55–1:45</div><b>HOW WE SOLVE IT</b><p>Plan, re-plan, you decide. Six steps on one map.</p><div class="vis">VISUAL-PLANNING · VISUAL-PRODUCT</div></div>
+  <div class="seg"><div class="tm">1:45–2:30</div><b>WHY US</b><p>Whole fleet, every domain, best plan, explained.</p><div class="vis">STANDOUT-COMPARE · STANDOUT-NUMBERS · VALUE</div></div>
+  <div class="seg"><div class="tm">2:30–3:00</div><b>WHAT WE NEED</b><p>Pilot, partners, compute, funding.</p><div class="vis">ASK · ROADMAP</div></div>
+</div></div>
+
+<script>
+// v3: same schematic and algorithms as the pitch deck value slide (fleet.js), seed 2734
+{
+  const NS = "http://www.w3.org/2000/svg";
+  const add = (svg, tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, x] of Object.entries(a)) e.setAttribute(k, x); svg.appendChild(e); return e; };
+  const all = (c) => ms.ColorMode(c, c, c, c, c);
+  const SIDC = { drone: "SFAPMFQ----", rover: "SFGPEVU----", boat: "SFSPCU----" };
+  const symURL = {}; for (const [k, sd] of Object.entries(SIDC)) for (const f of ["#80D4F5", "#80D4F544"]) symURL[k + f] = new ms.Symbol(sd, { size: 30, colorMode: all(f), frameColor: all("#0D1215"), iconColor: all("#0D1215"), outlineWidth: 2, outlineColor: "#0D1215", strokeWidth: 3.2 }).toDataURL();
+  const inst = Fleet.instance(2734), G = Fleet.greedy(inst), O = Fleet.optimal(inst);
+  const draw = (id, plan) => {
+    const svg = document.getElementById(id);
+    for (const t of inst.tasks) {
+      const v = inst.vehicles.find((x) => x.id === plan[t.id]), late = !v || Fleet.eta(v, t) > t.due;
+      if (v) add(svg, "line", { x1: v.x, y1: v.y * 0.9, x2: t.x, y2: t.y * 0.9, stroke: late ? "#ff4d3d" : "#ebf3f7", "stroke-width": late ? 0.5 : 0.35, "stroke-dasharray": late ? "1 0.6" : "" });
+    }
+    for (const v of inst.vehicles) { const used = Object.values(plan).includes(v.id); add(svg, "image", { href: symURL[v.type + (used ? "#80D4F5" : "#80D4F544")], x: v.x - 2, y: v.y * 0.9 - 2, width: 4, height: 4 }); }
+    for (const t of inst.tasks) {
+      const v = inst.vehicles.find((x) => x.id === plan[t.id]), late = !v || Fleet.eta(v, t) > t.due;
+      add(svg, "path", { d: `M${t.x} ${t.y * 0.9 - 1.3} l1.3 1.3 l-1.3 1.3 l-1.3 -1.3 z`, fill: "#0b0f11", stroke: late ? "#ff4d3d" : t.p === 1 ? "#ebf3f7" : "#929a9d", "stroke-width": 0.4 });
+      if (late) add(svg, "circle", { cx: t.x, cy: t.y * 0.9, r: 3, fill: "none", stroke: "#ff4d3d", "stroke-width": 0.35 });
+    }
+  };
+  draw("fg", G); draw("fo", O);
+  const sg = Fleet.score(inst, G), so = Fleet.score(inst, O), n = inst.tasks.length;
+  document.getElementById("rg").innerHTML = `<span class="mk">✕</span><span>${sg.onTime} of ${n} <em>on time</em></span>`;
+  document.getElementById("ro").innerHTML = `<span class="mk">✓</span><span>${so.onTime} of ${n} <em>on time</em></span>`;
+  document.getElementById("v3top").innerHTML = `${inst.vehicles.length} drones · ${n} jobs · <b>~10<sup>${Math.floor(Math.log10(Fleet.possiblePlans(inst)))}</sup> possible plans</b> · a person compares a handful`;
+}
+window.slideReady = () => true;
+</script>
+</body></html>
