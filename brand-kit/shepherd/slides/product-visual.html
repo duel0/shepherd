@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8">
-<!-- Visual only (transparent PNG) for the "Product" slide: a 3-panel storyboard an audience reads without ever
-     having seen SHEPHERD: 1 something breaks, 2 SHEPHERD plans the fix, 3 you approve. NATO APP-6 symbols
-     (milsymbol, same codes and palette as the app). Rendered by render-visuals.mjs to pitch/visual-product.png. -->
+<!-- Visual only (transparent PNG) for the "Product" slide: a 3-panel storyboard with a whole fleet, following the
+     demo storyline: 1 three things break at once, 2 SHEPHERD re-plans the fleet (four robots move together),
+     3 you approve. NATO APP-6 symbols (milsymbol, same codes and palette as the app). Rendered by render-visuals.mjs. -->
 <script src="../../../node_modules/milsymbol/dist/milsymbol.js"></script>
 <style>
 @font-face{font-family:J;src:url("../../fonts/Jockey One/JockeyOne-Regular.ttf")}
@@ -9,73 +9,104 @@
 @font-face{font-family:I;src:url("../../fonts/Inter/Inter-SemiBold.ttf");font-weight:600}
 @font-face{font-family:M;src:url("../../fonts/JetBrains Mono/JetBrainsMono-Bold.ttf");font-weight:700}
 html,body{margin:0;background:transparent;color:#ebf3f7;font-family:I}
-#v{position:relative;width:1700px;height:600px;display:grid;grid-template-columns:1fr 70px 1fr 70px 1fr;align-items:stretch}
+#v{position:relative;width:1700px;height:640px;display:grid;grid-template-columns:1fr 56px 1fr 56px 0.78fr;align-items:stretch}
 .p{position:relative;background:#0b0f11;border:1px solid #ebf3f72e;border-radius:12px;overflow:hidden}
 .p.you{border-color:#dfb84499}
-.hd{position:absolute;left:24px;top:22px;right:24px;display:flex;align-items:center;gap:14px}
+.hd{position:absolute;left:22px;top:20px;right:22px;display:flex;align-items:center;gap:14px;z-index:4}
 .hd .n{width:46px;height:46px;border-radius:50%;background:#dfb844;color:#0d1215;display:grid;place-items:center;font:400 30px J;flex:none}
-.hd b{font:400 34px/1 J;letter-spacing:.5px}
-.ft{position:absolute;left:24px;right:24px;bottom:22px;font:400 22px/1.35 I;color:#c9d1d5}
+.hd b{font:400 32px/1 J;letter-spacing:.5px}
+.ft{position:absolute;left:22px;right:22px;bottom:20px;font:400 21px/1.35 I;color:#c9d1d5;z-index:4}
 .ft em{font-style:normal;color:#ebf3f7;font-weight:600}
-svg.m{position:absolute;left:0;top:90px;width:100%;height:380px}
+svg.m{position:absolute;left:0;top:80px;width:100%;height:440px}
 .arrow{display:grid;place-items:center}
-.arrow svg{width:46px;height:46px}
-.lbl{position:absolute;font:700 17px M;letter-spacing:1px;padding:4px 9px;border-radius:4px;background:#0d1215f2;white-space:nowrap}
-/* the approval card */
-.card{position:absolute;left:28px;right:28px;top:120px;background:#1a2024;border-radius:10px;border:1px solid #ebf3f726;border-left:5px solid #dfb844;padding:22px}
-.card h3{margin:0 0 14px;font:600 25px I}
-.card .a{font:500 20px I;padding:4px 0;display:flex;gap:10px}.card .a b{font:700 18px M;min-width:96px}
-.card .yes{margin-top:20px;background:#ebf3f7;color:#000;font:700 24px M;letter-spacing:2px;padding:16px;border-radius:6px;text-align:center;box-shadow:0 0 0 6px #ebf3f72a}
-.card .no{margin-top:10px;text-align:center;font:700 16px M;letter-spacing:2px;color:#929a9d}
+.arrow svg{width:42px;height:42px}
+.lbl{position:absolute;z-index:3;font:700 15px M;letter-spacing:1px;padding:3px 8px;border-radius:4px;background:#0d1215f2;white-space:nowrap}
+.card{position:absolute;left:22px;right:22px;top:96px;background:#1a2024;border-radius:10px;border:1px solid #ebf3f726;border-left:5px solid #dfb844;padding:20px}
+.card .k{font:700 14px M;letter-spacing:2px;color:#dfb844;margin-bottom:12px}
+.card .row{font:500 19px I;padding:7px 0;border-top:1px solid #ebf3f714;display:grid;grid-template-columns:22px 1fr;gap:8px}
+.card .row:first-of-type{border-top:0}
+.card .row i{width:12px;height:12px;border-radius:50%;margin-top:6px}
+.card .yes{margin-top:18px;background:#ebf3f7;color:#000;font:700 22px M;letter-spacing:2px;padding:15px;border-radius:6px;text-align:center;box-shadow:0 0 0 6px #ebf3f72a}
+.card .no{margin-top:10px;text-align:center;font:700 15px M;letter-spacing:2px;color:#929a9d}
 </style></head><body>
 <div id="v">
-  <div class="p" id="p1"><div class="hd"><span class="n">1</span><b>SOMETHING BREAKS</b></div><svg class="m" viewBox="0 0 520 380"></svg>
-    <div class="ft"><em>ROVER-3's battery is failing</em> on its way to deliver ammo. It won't make it.</div></div>
+  <div class="p" id="p1"><div class="hd"><span class="n">1</span><b>THREE THINGS BREAK AT ONCE</b></div><svg class="m" viewBox="0 0 640 440"></svg>
+    <div class="ft"><em>A battery fails, jamming cuts two robots off, and a casualty needs medical supplies.</em></div></div>
   <div class="arrow"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-  <div class="p" id="p2"><div class="hd"><span class="n">2</span><b>SHEPHERD PLANS THE FIX</b></div><svg class="m" viewBox="0 0 520 380"></svg>
-    <div class="ft"><em>ROVER-3 goes home, ROVER-6 takes the ammo.</em> Every robot checked, best plan in milliseconds.</div></div>
+  <div class="p" id="p2"><div class="hd"><span class="n">2</span><b>SHEPHERD RE-PLANS THE FLEET</b></div><svg class="m" viewBox="0 0 640 440"></svg>
+    <div class="ft"><em>Four robots get new orders, together.</em> Every robot checked, best plan in milliseconds.</div></div>
   <div class="arrow"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
   <div class="p you" id="p3"><div class="hd"><span class="n">3</span><b>YOU APPROVE</b></div>
-    <div class="card"><h3>ROVER-3's battery is failing</h3>
-      <div class="a"><b>ROVER-3</b><span>→ back to base</span></div>
-      <div class="a"><b>ROVER-6</b><span>→ ammo to 2nd Coy</span></div>
-      <div class="yes">✓ YES, DO IT</div><div class="no">or change it</div></div>
+    <div class="card"><div class="k">3 PROBLEMS · 4 ROBOTS</div>
+      <div class="row"><i style="background:#c12d30"></i><span><b>ROVER-3</b> home · <b>ROVER-6</b> takes its ammo</span></div>
+      <div class="row"><i style="background:#f09d24"></i><span><b>HAWK-2</b> relays for ROVER-2 and ROVER-4</span></div>
+      <div class="row"><i style="background:#ebf3f7"></i><span><b>ROVER-5</b> takes the medical to 3rd Coy</span></div>
+      <div class="yes">✓ YES TO ALL</div><div class="no">or change any of it</div></div>
     <div class="ft"><em>One click.</em> Nothing moves without your OK.</div></div>
 </div>
 <script>
 const NS = "http://www.w3.org/2000/svg";
 const all = (c) => ms.ColorMode(c, c, c, c, c);
-const BG = "#0D1215", FRIEND = "#80D4F5", CRIT = "#C12D30", SITE = "#242A2D", SITEF = "#C9D2D6";
+const BG = "#0D1215", FRIEND = "#80D4F5", DIM = "#80D4F555", CRIT = "#C12D30", WARN = "#F09D24", SITE = "#242A2D", SITEF = "#C9D2D6";
+const UAV = "SFAPMFQ----", RELAY = "SFAPMFQR---", UGV = "SFGPEVU----", USV = "SFSPCU----";
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// shared world: base, units, roads, river, jamming area, a fleet of ~24 robots
+const BASE = [70, 70], COY2 = [520, 330], COY3 = [120, 380], R3 = [330, 170], R2 = [470, 250], R4 = [440, 290], R6 = [105, 120], R5 = [80, 135], H2 = [250, 70];
+const JAM = [470, 270];
+const ROAD_COY2 = "M70 70 C 200 60, 300 110, 340 180 S 470 300, 520 330", ROAD_COY3 = "M70 70 C 60 180, 160 260, 120 380";
+const r = rng(5), others = [];
+const types = [UAV, UGV, USV, UGV, UAV, RELAY];
+while (others.length < 18) {
+  const x = 40 + r() * 570, y = 30 + r() * 380;
+  const near = [BASE, COY2, COY3, R3, R2, R4, R6, R5, H2].some(([a, b]) => Math.hypot(a - x, b - y) < 55) || others.some(([a, b]) => Math.hypot(a - x, b - y) < 48);
+  if (!near) others.push([x, y, types[others.length % types.length]]);
+}
 function panel(id) {
   const svg = document.querySelector(`#${id} svg.m`), box = document.getElementById(id);
   const add = (tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, x] of Object.entries(a)) e.setAttribute(k, x); svg.appendChild(e); return e; };
-  const sym = (sidc, x, y, fill, size, frame = BG, icon = BG) => {
+  const sym = (sidc, [x, y], fill, size, frame = BG, icon = BG) => {
     const s = new ms.Symbol(sidc, { size, colorMode: all(fill), frameColor: all(frame), iconColor: all(icon), outlineWidth: 2, outlineColor: BG, strokeWidth: 3.2 });
     const a = s.getAnchor(), z = s.getSize();
     add("image", { href: s.toDataURL(), x: x - a.x, y: y - a.y, width: z.width, height: z.height });
   };
-  const lbl = (x, y, text, color, border) => { const d = document.createElement("div"); d.className = "lbl"; d.textContent = text; d.style.left = `${x}px`; d.style.top = `${y + 90}px`; d.style.color = color; d.style.border = `1.5px solid ${border}`; box.appendChild(d); };
-  const road = "M70 80 C 200 70, 300 120, 340 200 S 420 300, 450 310";
-  add("path", { d: road, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.1, "stroke-width": 14, "stroke-linecap": "round" });
-  sym("SFGPUSS----F", 70, 80, SITE, 44, SITEF, SITEF); lbl(30, 22, "BASE", "#c9d1d5", "#ebf3f744");
-  sym("SFGPUCA----E", 450, 310, SITE, 44, SITEF, SITEF); lbl(340, 330, "2ND COY", "#c9d1d5", "#ebf3f744");
-  return { add, sym, lbl, road };
+  const lbl = ([x, y], text, color, border) => { const d = document.createElement("div"); d.className = "lbl"; d.textContent = text; d.style.left = `${x}px`; d.style.top = `${y + 80}px`; d.style.color = color; d.style.border = `1.5px solid ${border}`; box.appendChild(d); };
+  for (const d of [ROAD_COY2, ROAD_COY3, "M0 210 C 200 230, 420 180, 640 210"]) add("path", { d, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.08, "stroke-width": 12, "stroke-linecap": "round" });
+  add("path", { d: "M0 250 C 160 230, 300 280, 460 240 S 600 230, 640 250", fill: "none", stroke: "#3987e5", "stroke-opacity": 0.5, "stroke-width": 4 });
+  sym("SFGPUSS----F", BASE, SITE, 36, SITEF, SITEF); lbl([BASE[0] - 50, BASE[1] - 62], "BASE", "#c9d1d5", "#ebf3f744");
+  sym("SFGPUCA----E", COY2, SITE, 36, SITEF, SITEF); lbl([COY2[0] - 120, COY2[1] + 26], "2ND COY", "#c9d1d5", "#ebf3f744");
+  sym("SFGPUCA----E", COY3, SITE, 36, SITEF, SITEF); lbl([COY3[0] + 28, COY3[1] - 12], "3RD COY", "#c9d1d5", "#ebf3f744");
+  return { add, sym, lbl };
 }
-{ // 1: ROVER-3 halfway, red, battery 17 %
+{ // 1: the fleet, three problems
   const { add, sym, lbl } = panel("p1");
-  add("path", { d: "M70 80 C 200 70, 300 120, 330 185", fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.5, "stroke-width": 4, "stroke-dasharray": "2 10", "stroke-linecap": "round" });
-  add("path", { d: "M340 200 S 420 300, 450 310", fill: "none", stroke: "#ff4d3d", "stroke-width": 4, "stroke-dasharray": "10 10" });
-  add("text", { x: 410, y: 245, fill: "#ff4d3d", style: "font:700 40px I" }).textContent = "✕";
-  sym("SFGPEVU----", 330, 185, CRIT, 50, BG, "#EBF3F7"); lbl(230, 110, "ROVER-3 · BATTERY 17 %", "#ff8a7e", "#ff4d3d");
-  sym("SFGPEVU----", 90, 170, FRIEND, 40); lbl(48, 205, "ROVER-6", "#ebf3f7", "#ebf3f755");
+  add("circle", { cx: JAM[0], cy: JAM[1], r: 80, fill: "#f09d24", "fill-opacity": 0.08, stroke: "#f09d24", "stroke-width": 2, "stroke-dasharray": "6 6" });
+  for (const [x, y, s] of others) sym(s, [x, y], FRIEND, 26);
+  sym(UGV, R6, FRIEND, 26); sym(UGV, R5, FRIEND, 26); sym(UAV, H2, FRIEND, 26);
+  sym(UGV, R2, WARN, 30); sym(UGV, R4, WARN, 30);
+  sym(UGV, R3, CRIT, 34, BG, "#EBF3F7");
+  sym("SFGPUCA----E", COY3, "#EBF3F7", 40, CRIT, CRIT);
+  lbl([R3[0] - 40, R3[1] - 54], "BATTERY 17 %", "#ff8a7e", "#ff4d3d");
+  lbl([JAM[0] - 230, JAM[1] - 50], "JAMMED · NO CONTACT", "#f5c27a", "#f09d24");
+  lbl([COY3[0] + 28, COY3[1] - 44], "P1 MEDICAL", "#ff8a7e", "#ff4d3d");
 }
-{ // 2: ROVER-3 home (dashed), ROVER-6 base -> 2nd Coy (bright)
-  const { add, sym, lbl, road } = panel("p2");
-  add("path", { d: "M325 182 C 290 120, 200 70, 95 78", fill: "none", stroke: "#ebf3f7", "stroke-width": 4, "stroke-dasharray": "12 9", "stroke-linecap": "round" });
-  add("path", { d: road, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.2, "stroke-width": 16, "stroke-linecap": "round" });
-  add("path", { d: road, fill: "none", stroke: "#ebf3f7", "stroke-width": 5, "stroke-linecap": "round" });
-  sym("SFGPEVU----", 330, 185, CRIT, 44, BG, "#EBF3F7"); lbl(140, 196, "ROVER-3 → HOME", "#ff8a7e", "#ff4d3d");
-  sym("SFGPEVU----", 185, 86, FRIEND, 44, "#EBF3F7"); lbl(60, 262, "ROVER-6 → AMMO TO 2ND COY", "#ebf3f7", "#ebf3f799");
+{ // 2: four robots move, the rest dimmed
+  const { add, sym, lbl } = panel("p2");
+  add("circle", { cx: JAM[0], cy: JAM[1], r: 80, fill: "#f09d24", "fill-opacity": 0.05, stroke: "#f09d24", "stroke-opacity": 0.5, "stroke-width": 2, "stroke-dasharray": "6 6" });
+  for (const [x, y, s] of others) sym(s, [x, y], DIM, 24, "#0D121577", "#0D121577");
+  const route = (d, w = 5, dash = "") => { add("path", { d, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.18, "stroke-width": w * 3, "stroke-linecap": "round" }); add("path", { d, fill: "none", stroke: "#ebf3f7", "stroke-width": w, "stroke-linecap": "round", "stroke-dasharray": dash }); };
+  route(`M${R3[0]} ${R3[1]} C 300 110, 200 70, ${BASE[0] + 18} ${BASE[1] + 4}`, 3.5, "10 8");
+  route(ROAD_COY2);
+  route(ROAD_COY3);
+  route(`M${H2[0]} ${H2[1]} L ${JAM[0] - 40} ${JAM[1] - 40}`, 3, "4 8");
+  sym(UGV, R2, WARN, 28); sym(UGV, R4, WARN, 28);
+  sym(UGV, R3, CRIT, 32, BG, "#EBF3F7");
+  sym(UGV, [200, 72], FRIEND, 32, "#EBF3F7");
+  sym(UGV, [78, 200], FRIEND, 32, "#EBF3F7");
+  sym(RELAY, [JAM[0] - 40, JAM[1] - 40], FRIEND, 32, "#EBF3F7");
+  lbl([R3[0] + 34, R3[1] - 10], "ROVER-3 → HOME", "#ff8a7e", "#ff4d3d");
+  lbl([215, 98], "ROVER-6 → AMMO", "#ebf3f7", "#ebf3f799");
+  lbl([95, 205], "ROVER-5 → MEDICAL", "#ebf3f7", "#ebf3f799");
+  lbl([JAM[0] - 200, JAM[1] - 10], "HAWK-2 → RELAY", "#ebf3f7", "#ebf3f799");
 }
 window.slideReady = () => true;
 </script>
