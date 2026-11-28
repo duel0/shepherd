@@ -20,7 +20,7 @@ const SITE_SIDC: Record<Site["kind"], string> = {
 const C = {
   bg: "#0D1215", fill: "#16190f", accent: "#DFB844", accentHot: "#F3CC5A",
   crit: "#C12D30", critFill: "#2a0d0e", text: "#EBF3F7", site: "#C9D2D6",
-  grey: "#242A2D", line: "#50565A", neutral: "#AEB8BD", warn: "#F09D24",
+  grey: "#242A2D", line: "#50565A", neutral: "#AEB8BD", warn: "#F09D24", friend: "#80D4F5",
 };
 
 type Theme = { fill: string; frame: string; icon: string; glow: string; tag: string };
@@ -28,10 +28,11 @@ type Theme = { fill: string; frame: string; icon: string; glow: string; tag: str
 const THEMES: Record<"normal" | "selected" | "warning" | "critical" | "site" | "offline" | "offlineSelected", Theme> = {
   offline: { fill: "#8a9296", frame: "#C9D2D6", icon: C.grey, glow: "", tag: "#8a9296" },
   offlineSelected: { fill: "#8a9296", frame: C.text, icon: C.grey, glow: "", tag: C.text },
-  // hollow and high-contrast when all is well; solid colour only for warning / critical; solid white = selected
-  normal: { fill: C.bg, frame: C.text, icon: C.text, glow: "", tag: C.line },
+  // APP-6 friendly fill (light blue) when all is well: high contrast on the dark map and read as "own forces";
+  // yellow = warning, red = critical; the selected vehicle gets a white frame
+  normal: { fill: C.friend, frame: C.bg, icon: C.bg, glow: "", tag: C.line },
   warning: { fill: C.warn, frame: C.bg, icon: C.bg, glow: "", tag: C.warn },
-  selected: { fill: C.text, frame: C.text, icon: C.bg, glow: "", tag: C.text },
+  selected: { fill: C.friend, frame: C.text, icon: C.bg, glow: "", tag: C.text },
   critical: { fill: C.crit, frame: C.bg, icon: C.text, glow: "", tag: C.crit },
   site: { fill: C.grey, frame: C.site, icon: C.site, glow: "", tag: C.line },
 };

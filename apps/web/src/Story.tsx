@@ -12,7 +12,6 @@ const TYPE_WORD: Record<string, string> = {
   "usv.surface": "robot boat",
 };
 
-const ICON: Record<Issue["kind"], string> = { energy: "🔋", comms: "📡", task: "📦", recovery: "🔧" };
 
 /** A vehicle name with what it is, e.g. "ROVER-5 · ground robot". */
 export function VehicleChip({ id }: { id: string }) {
@@ -55,7 +54,6 @@ export function StoryView({ issue, p }: { issue: Issue; p: Proposal }) {
   return (
     <div className="story">
       <div className="st-head">
-        <span className="st-icon" aria-hidden>{ICON[issue.kind]}</span>
         <h3>{s.headline}</h3>
       </div>
       {s.steps.length > 0 && (
@@ -126,7 +124,7 @@ export function phaseOf(p: Proposal, issue: Issue): Phase {
   return "hidden";
 }
 
-const STEP_ICON: Record<string, string> = { underway: "⏳", done: "✓", failed: "✕", unknown: "?" };
+const STEP_ICON: Record<string, string> = { underway: "›", done: "✓", failed: "✕", unknown: "?" };
 
 /** A decided problem: what you decided, and how each step is going. Expand to re-read the full story. */
 export function DecidedIssue({ p, issue, phase }: { p: Proposal; issue: Issue; phase: Phase }) {
@@ -146,7 +144,6 @@ export function DecidedIssue({ p, issue, phase }: { p: Proposal; issue: Issue; p
   return (
     <div className={`decided ${phase} ${failed ? "has-failed" : ""}`} onMouseEnter={() => phase === "underway" && setHover(issue.changeIds.join("|"))} onMouseLeave={() => setHover(null)}>
       <button className="dc-head" onClick={() => setOpen(!open)}>
-        <span className="dc-icon" aria-hidden>{ICON[issue.kind]}</span>
         <span className="dc-title">{s?.headline ?? issue.problem}</span>
         <span className={`dc-badge mono ${phase} ${failed ? "failed" : ""}`}>{badge}</span>
       </button>

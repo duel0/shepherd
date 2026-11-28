@@ -716,3 +716,7 @@ body.resizing .map-wrap { pointer-events: none; } /* the map must not steal the 
 .fa-card span { font-size: 11.5px; color: var(--muted); }
 .fa-card.crit span { color: #ff9c9c; } .fa-card.warn span { color: #f5c27a; }
 .fa-more { font-size: 11px; color: var(--muted); padding-left: 4px; }
+
+/* no emoji icons in the plans: text starts flush left */
+.story .st-what, .story .st-label, .story .st-steps, .story .st-result, .story .st-acts, .story .st-why, .issue .handoff,
+.decide-by, .needs-you, .dc-meta, .dc-steps, .dc-story { margin-left: 0; }
