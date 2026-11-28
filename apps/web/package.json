@@ -15,7 +15,7 @@
     "@deck.gl/extensions": "^9.4.2",
     "@deck.gl/layers": "^9.0.0",
     "@deck.gl/mapbox": "^9.0.0",
-    "@react-three/drei": "^9.114.0",
+    "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.17.10",
     "@shepherd/shared": "*",
     "maplibre-gl": "^4.7.1",
