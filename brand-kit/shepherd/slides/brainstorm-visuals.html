@@ -61,6 +61,21 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 .seg b{display:block;font:400 34px/1.05 J;margin:10px 0}
 .seg p{margin:0;font:400 19px/1.4 I;color:#c9d1d5}
 .seg .vis{margin-top:12px;font:700 13px M;letter-spacing:1px;color:var(--y)}
+/* v7: integration */
+.integ{position:relative;height:560px}
+.integ svg.wires{position:absolute;inset:0;width:100%;height:100%}
+.box{position:absolute;background:var(--panel);border:1.5px solid #ebf3f7aa;border-radius:12px;padding:18px 22px;width:340px}
+.box.next{border:1.5px dashed #ebf3f755}
+.box .k{font:700 14px M;letter-spacing:2px;color:var(--muted)}
+.box b{display:block;font:400 32px/1.05 J;margin:6px 0 6px}
+.box span{font:400 18px/1.35 I;color:#c9d1d5}
+.box .tag{position:absolute;right:14px;top:14px;font:700 12px M;letter-spacing:2px;padding:3px 8px;border-radius:3px}
+.box .tag.now{background:#ebf3f7;color:#0d1215}.box .tag.nx{border:1px dashed #f09d24;color:#f09d24}
+.core{position:absolute;left:650px;top:170px;width:400px;height:220px;border-radius:16px;background:#1b1a12;border:2px solid var(--y);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.core b{font:400 54px/1 J;color:var(--y)}.core span{font:400 19px/1.4 I;color:#c9d1d5;margin-top:10px;max-width:330px}
+.legend7{position:absolute;left:650px;top:410px;width:400px;display:flex;justify-content:center;gap:26px;font:700 13px M;letter-spacing:2px;color:var(--muted)}
+.legend7 i{display:inline-block;width:34px;height:0;vertical-align:4px;margin-right:8px;border-top:3px solid #ebf3f7}
+.legend7 i.d{border-top:3px dashed #ebf3f777}
 </style></head><body>
 
 <!-- v1: what makes us stand out, comparison -->
@@ -116,6 +131,19 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   <div class="seg"><div class="tm">2:30–3:00</div><b>WHAT WE NEED</b><p>Pilot, partners, compute, funding.</p><div class="vis">ASK · ROADMAP</div></div>
 </div></div>
 
+<!-- v7: integration -->
+<div class="v" id="v7"><div class="integ">
+  <svg class="wires" viewBox="0 0 1700 560"></svg>
+  <div class="box" style="left:0;top:20px"><span class="tag now">TODAY</span><div class="k">IN · VEHICLES</div><b>Fleet telemetry</b><span>Position, battery, link, faults (simulated fleet, real maps)</span></div>
+  <div class="box next" style="left:0;top:210px"><span class="tag nx">NEXT</span><div class="k">IN · VEHICLES</div><b>MAVLink · ROS 2</b><span>Real drones, any maker; STANAG 4586 per platform</span></div>
+  <div class="box next" style="left:0;top:400px"><span class="tag nx">NEXT</span><div class="k">IN · SENSORS</div><b>SAPIENT</b><span>BSI Flex 335 sensor network, basis of NATO counter-drone standard</span></div>
+  <div class="core"><b>SHEPHERD</b><span>Plans, explains, and waits for the operator's OK</span></div>
+  <div class="legend7"><span><i></i>WORKS TODAY</span><span><i class="d"></i>NEXT</span></div>
+  <div class="box" style="right:0;top:20px"><span class="tag now">TODAY</span><div class="k">OUT · C2</div><b>CoT → ATAK</b><span>Fleet picture and approved routes as Cursor-on-Target</span></div>
+  <div class="box" style="right:0;top:210px"><span class="tag now">TODAY</span><div class="k">OUT · SYSTEMS</div><b>Read-only API</b><span>JSON state, fleet, plan and tasks, plus a live WebSocket feed</span></div>
+  <div class="box next" style="right:0;top:400px"><span class="tag nx">NEXT</span><div class="k">OUT · VEHICLES</div><b>Approved orders</b><span>Sent to the drones only after the operator's OK</span></div>
+</div></div>
+
 <script>
 // v3: same schematic and algorithms as the pitch deck value slide (fleet.js), seed 2734
 {
@@ -143,6 +171,16 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   document.getElementById("rg").innerHTML = `<span class="mk">✕</span><span>${sg.onTime} of ${n} <em>on time</em></span>`;
   document.getElementById("ro").innerHTML = `<span class="mk">✓</span><span>${so.onTime} of ${n} <em>on time</em></span>`;
   document.getElementById("v3top").innerHTML = `${inst.vehicles.length} drones · ${n} jobs · <b>~10<sup>${Math.floor(Math.log10(Fleet.possiblePlans(inst)))}</sup> possible plans</b> · a person compares a handful`;
+}
+
+// v7 wires
+{
+  const NS = "http://www.w3.org/2000/svg", svg = document.querySelector("#v7 svg.wires");
+  const wire = (x1, y1, x2, y2, now) => { const p = document.createElementNS(NS, "path"); const mx = (x1 + x2) / 2;
+    p.setAttribute("d", `M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`); p.setAttribute("fill", "none");
+    p.setAttribute("stroke", now ? "#ebf3f7" : "#ebf3f777"); p.setAttribute("stroke-width", "3"); if (!now) p.setAttribute("stroke-dasharray", "10 8"); svg.appendChild(p); };
+  wire(388, 85, 650, 240, true); wire(388, 275, 650, 280, false); wire(388, 465, 650, 320, false);
+  wire(1050, 240, 1312, 85, true); wire(1050, 280, 1312, 275, true); wire(1050, 320, 1312, 465, false);
 }
 window.slideReady = () => true;
 </script>
