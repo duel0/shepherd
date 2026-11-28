@@ -34,10 +34,10 @@ const SKY = {
 /** Metres per screen pixel at a zoom level (MapLibre uses 512 px tiles). */
 const metresPerPx = (zoom: number, lat: number) => (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
 
-export function SensorFeed() {
+export function SensorFeed({ inline = false }: { inline?: boolean }) {
   const v = useStore((s) => s.vehicles.find((x) => x.id === s.selectedId));
-  const open = useStore((s) => s.cameraOn);
-  const setOpen = useStore((s) => s.setCameraOn);
+  const twinOn = useStore((s) => s.twinOn);
+  const setTwinOn = useStore((s) => s.setTwinOn);
   const [mode, setMode] = useState<SensorMode>("ir");
   const [big, setBig] = useState(false);
   const selectedId = useStore((s) => s.selectedId);
@@ -46,17 +46,17 @@ export function SensorFeed() {
     const t = useStore.getState().vehicles.find((x) => x.id === selectedId)?.type;
     setMode(t?.startsWith("uav") ? "ir" : "eo");
   }, [selectedId]);
-  if (!v || !open) return null;
+  if (!v) return null;
   return (
-    <div className={`sfeed ${big ? "big" : ""}`}>
+    <div className={`sfeed ${inline ? "inline" : ""} ${big ? "big" : ""}`}>
       <div className="sfeed-bar">
         <span className="mono">{v.id} · {CAMERA[v.type].name}</span>
         <span className="sfeed-modes">
           {(["eo", "ir", "nv"] as SensorMode[]).map((m) => (
             <button key={m} className={m === mode ? "on" : ""} onClick={() => setMode(m)}>{m.toUpperCase()}</button>
           ))}
-          <button onClick={() => setBig(!big)} title="Resize">{big ? "▭" : "⛶"}</button>
-          <button onClick={() => setOpen(false)} title="Close">✕</button>
+          <button className={twinOn ? "on" : ""} onClick={() => setTwinOn(!twinOn)} title="Show the 3D model of this vehicle on the map">3D</button>
+          {!inline && <button onClick={() => setBig(!big)} title="Resize">{big ? "▭" : "⛶"}</button>}
         </span>
       </div>
       {v.contact ? <FeedView key={v.id} id={v.id} mode={mode} /> : <NoSignal v={v} />}

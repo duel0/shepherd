@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { VehicleState } from "@shepherd/shared";
 import { useStore } from "./store";
 import { attention, byException, OPEN_MAX } from "./fleetGroups";
+import { recovered } from "./recovery";
 import { ago } from "./time";
 import { readiness } from "./military";
 
@@ -13,6 +14,7 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
   const e = level(v.energy, 0.3, 0.2);
   const l = level(v.link, 0.4, 0.2);
   const t = useStore((s) => s.t);
+  const back = recovered(`fleet:${v.id}`, attention(v) ? (attention(v)!.rank <= 3 ? "crit" : "warn") : "ok");
   if (!v.contact) {
     return (
       <button className={`row offline ${selected ? "selected" : ""}`} onClick={onClick}>
@@ -25,7 +27,7 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
     );
   }
   return (
-    <button className={`row ${selected ? "selected" : ""}`} onClick={onClick}>
+    <button className={`row ${selected ? "selected" : ""} ${back ? "recovered" : ""}`} onClick={onClick}>
       <div className="row-top">
         <span className="callsign">{v.id} <span className={`rdy ${readiness(v)}`}>{readiness(v)}</span></span>
         <span className="mono muted">{v.spd.toFixed(0)} km/h</span>
@@ -77,5 +79,37 @@ export function FleetPanel() {
         );
       })}
     </aside>
+  );
+}
+
+/** The fleet list stays out of the way so the map gets the whole width: a slim tab on the left edge (with the
+ *  number of vehicles that need attention) slides the list over the map on hover; a click pins it open. */
+export function FleetDock() {
+  const vehicles = useStore((s) => s.vehicles);
+  const [pinned, setPinned] = useState(false);
+  const selectedId = useStore((s) => s.selectedId);
+  const select = useStore((s) => s.select);
+  const { flagged } = byException(vehicles, attention);
+  const n = flagged.length;
+  return (
+    <div className={`fleet-dock ${pinned ? "pinned" : ""}`}>
+      <FleetPanel />
+      <button className="fleet-tab" onClick={() => setPinned(!pinned)} title={pinned ? "Unpin the fleet list" : "Pin the fleet list open"}>
+        <span className="ft-label">FLEET</span>
+        <span className="ft-count mono">{vehicles.length}</span>
+        {n > 0 && <span className="ft-attn mono" title={`${n} need attention`}>{n}</span>}
+        <span className="ft-pin">{pinned ? "◂" : "▸"}</span>
+      </button>
+      {!pinned && flagged.length > 0 && (
+        <div className="fleet-alerts">
+          {flagged.slice(0, 8).map(({ v, a }) => (
+            <button key={v.id} className={`fa-card ${a.rank <= 3 ? "crit" : "warn"} ${v.id === selectedId ? "on" : ""}`} onClick={() => select(v.id === selectedId ? null : v.id)}>
+              <b className="mono">{v.id}</b><span>{a.why}{v.contact ? ` · ${Math.round(v.energy * 100)} %` : ""}</span>
+            </button>
+          ))}
+          {flagged.length > 8 && <span className="fa-more mono">+{flagged.length - 8} more</span>}
+        </div>
+      )}
+    </div>
   );
 }

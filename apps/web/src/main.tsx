@@ -2,7 +2,7 @@ import { StrictMode, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { MapView } from "./MapView";
-import { FleetPanel } from "./FleetPanel";
+import { FleetDock } from "./FleetPanel";
 import { TopBar } from "./TopBar";
 import { RightPanel } from "./RightPanel";
 import { EventLog } from "./AlertFeed";
@@ -33,8 +33,7 @@ function App() {
       <TopBar />
       <ConnectionStatus />
       <div className="main" ref={main}>
-        <FleetPanel />
-        <Splitter side="left" main={main} />
+        <FleetDock />
         <div className="center">
           <MapView />
           <EventLog />

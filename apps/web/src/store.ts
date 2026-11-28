@@ -64,8 +64,8 @@ interface State {
   layers: Record<LayerKey, boolean>;
   toggleLayer: (k: LayerKey) => void;
   /** sensor feed (camera) window */
-  cameraOn: boolean;
-  setCameraOn: (on: boolean) => void;
+  twinOn: boolean;
+  setTwinOn: (on: boolean) => void;
   setTerrain3d: (on: boolean) => void;
   vehicles: VehicleState[];
   t: number;
@@ -110,10 +110,10 @@ export const useStore = create<State>((set, get) => ({
   selectedId: null,
   hover: null,
   terrain3d: false,
-  cameraOn: false,
+  twinOn: false,
   layers: { frontier: true, routes: true, control: false, grid: false, rings: false, trails: true, links: false },
   toggleLayer: (k) => set((s) => ({ layers: { ...s.layers, [k]: !s.layers[k] } })),
-  setCameraOn: (cameraOn) => set({ cameraOn }),
+  setTwinOn: (twinOn) => set({ twinOn }),
   setTerrain3d: (terrain3d) => set({ terrain3d }),
   setConnected: (connected) => set({ connected }),
   select: (selectedId) => set(selectedId ? { selectedId, tab: "vehicle" } : { selectedId }),

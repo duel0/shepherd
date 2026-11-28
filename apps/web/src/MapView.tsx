@@ -7,7 +7,7 @@ import type { LonLat, RoutePath, Site, VehicleState } from "@shepherd/shared";
 import { history, LAYERS, useStore, type LayerKey } from "./store";
 import { iconPx, siteIcon, symbolFontReady, vehicleIcon } from "./symbols";
 import { HoverCard } from "./TelemetryPanel";
-import { SensorFeed } from "./SensorFeed";
+import { VehicleTwin } from "./twin/Twin";
 import { mgrs } from "./format";
 import { tacticalLayers } from "./tactical";
 import { PathStyleExtension, type PathStyleExtensionProps } from "@deck.gl/extensions";
@@ -15,7 +15,8 @@ import type { Change, Constraint, LonLat as LL, Zone } from "@shepherd/shared";
 
 const dashExt = new PathStyleExtension({ dash: true });
 const GHOST: Record<Change["kind"], [number, number, number]> = {
-  assign: [223, 184, 68], rtb: [255, 110, 110], recon: [80, 212, 119], relay: [96, 176, 255], recovery: [255, 176, 102], search: [190, 140, 255],
+  // every proposed action is drawn white: colour on the map is kept for warnings (yellow) and critical (red)
+  assign: [235, 243, 247], rtb: [235, 243, 247], recon: [235, 243, 247], relay: [235, 243, 247], recovery: [235, 243, 247], search: [235, 243, 247],
 };
 
 /** Cumulative distances along a path (cached per path array). */
@@ -123,13 +124,13 @@ function planLayers(
     const eta = c.etaS !== undefined ? clock(c.createdT + c.etaS) : "";
     const lateBy = c.deadlineS !== undefined && c.etaS !== undefined ? c.etaS - c.deadlineS : undefined;
     const tail = lateBy === undefined ? "" : lateBy > 0 ? ` · ${Math.round(lateBy / 60)} MIN LATE` : ` · ${Math.round(-lateBy / 60)} MIN EARLY`;
-    labels.push({ pos: c.path!.at(-1)!, text: `${c.vehicle} ${c.kind === "rtb" ? "BACK AT BASE" : "ARRIVES"} ${eta}${tail}`, color: c.kind === "rtb" ? [255, 140, 140] : [223, 184, 68], prio: (hovered.has(c.id) ? 10 : 0) + (c.kind === "assign" ? 4 : 3) });
+    labels.push({ pos: c.path!.at(-1)!, text: `${c.vehicle} ${c.kind === "rtb" ? "BACK AT BASE" : "ARRIVES"} ${eta}${tail}`, color: [235, 243, 247], prio: (hovered.has(c.id) ? 10 : 0) + (c.kind === "assign" ? 4 : 3) });
   }
   for (const c of relays) labels.push({ pos: c.at!, text: `${c.vehicle} RELAYING RADIO FROM ${c.etaS !== undefined ? clock(c.createdT + c.etaS) : ""}`, color: [120, 180, 255], prio: (hovered.has(c.id) ? 10 : 0) + 3 });
   for (const c of abandoned) labels.push({ pos: along(c.before!.path, 0.5), text: `✕ ${c.vehicle} STOPS GOING ${c.before!.label.replace("→ ", "TO ").replace("FSP", "BASE").toUpperCase()}`, color: [255, 120, 120], prio: (hovered.has(c.id) ? 10 : 0) + 1 });
   for (const c of pending) if (c.handoff) {
     const p = vehiclePos(c.handoff.from);
-    if (p) labels.push({ pos: p, text: `${c.handoff.what.toUpperCase()} GOES TO ${c.handoff.to}`, color: [223, 184, 68], prio: (hovered.has(c.id) ? 10 : 0) + 2 });
+    if (p) labels.push({ pos: p, text: `${c.handoff.what.toUpperCase()} GOES TO ${c.handoff.to}`, color: [235, 243, 247], prio: (hovered.has(c.id) ? 10 : 0) + 2 });
   }
   const steps = pending.map((c) => ({ c, pos: vehiclePos(c.vehicle) })).filter((x) => x.pos) as { c: Pending; pos: LL }[];
   const mono = { fontFamily: "IBM Plex Mono, monospace", characterSet: "auto" as const };
@@ -210,8 +211,9 @@ import { DEM_SOURCE, EXAGGERATION } from "./tiles";
 const STYLE = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 type RGB = [number, number, number];
 type P3 = [number, number, number];
-const ACCENT: RGB = [223, 184, 68];
-const OK: RGB = [80, 212, 119];
+const NEUTRAL: RGB = [174, 184, 189];
+const WHITE: RGB = [235, 243, 247];
+const OK: RGB = [174, 184, 189]; // neutral: colour only for warning / critical
 const WARN: RGB = [240, 157, 36];
 const CRIT: RGB = [193, 45, 48];
 const INFO: RGB = [50, 132, 208];
@@ -356,7 +358,7 @@ export function MapView() {
             id: "routes",
             data: routeData,
             getPath: (d) => d.path.map(([x, y, e]): P3 => [x, y, z(e) + (terrain3d ? 3 : 0)]),
-            getColor: (d) => [...(d.boat ? INFO : ACCENT), d.id === selectedId ? 230 : d.boat ? 140 : 80],
+            getColor: (d) => [...(d.boat ? INFO : NEUTRAL), d.id === selectedId ? 230 : d.boat ? 140 : 70],
             getWidth: (d) => (d.id === selectedId ? 3.5 : d.boat ? 2.5 : 1.8),
             widthUnits: "pixels",
             updateTriggers: { getColor: selectedId, getWidth: selectedId, getPath: terrain3d },
@@ -421,7 +423,7 @@ export function MapView() {
             stroked: true,
             filled: false,
             billboard: true,
-            getLineColor: (_, { index }) => [...ACCENT, Math.round(255 * (1 - ((pulse + index * 0.5) % 1)))],
+            getLineColor: (_, { index }) => [...WHITE, Math.round(255 * (1 - ((pulse + index * 0.5) % 1)))],
             lineWidthUnits: "pixels",
             getLineWidth: 2,
             updateTriggers: { getRadius: t, getLineColor: t },
@@ -525,9 +527,18 @@ export function MapView() {
           {terrain3d ? "3D" : "2D"}
         </button>
       </div>
-      <SensorFeed />
+      <TwinFloat />
 
       <HoverCard />
     </div>
   );
+}
+
+/** The 3D model of the selected vehicle, floating over the map (opened from the camera's 3D button). */
+function TwinFloat() {
+  const v = useStore((s) => s.vehicles.find((x) => x.id === s.selectedId));
+  const on = useStore((s) => s.twinOn);
+  const setOn = useStore((s) => s.setTwinOn);
+  if (!v || !on) return null;
+  return <div className="twin-float"><VehicleTwin v={v} onClose={() => setOn(false)} /></div>;
 }

@@ -7,7 +7,7 @@ import { ago, zuluHms, simDate } from "./time";
 import { RadarScope, TerrainProfile, TiltDial, routeLengthM, trackSpeeds } from "./instruments";
 import type { Sample } from "./store";
 import { readiness } from "./military";
-import { VehicleTwin } from "./twin/Twin";
+import { SensorFeed } from "./SensorFeed";
 
 const COLOR = { ok: "var(--ok)", warn: "var(--warn)", crit: "var(--crit)" } as const;
 
@@ -36,7 +36,7 @@ export function TelemetryPanel() {
 
       {!v.contact && <OfflineBanner v={v} />}
       <StatusTags v={v} />
-      <VehicleTwin v={v} />
+      <SensorFeed inline />
 
       <div className="tele-order">
         <span className="label">ORDER</span>

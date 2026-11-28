@@ -25,33 +25,74 @@ export function VehicleChip({ id }: { id: string }) {
   );
 }
 
-export function StoryView({ issue }: { issue: Issue }) {
+/** One short line per step, e.g. "Go back to base", "Take 600 kg ammo to 2nd Coy". */
+function shortAction(c: Change | undefined, tasks: { id: string; to?: string; cargo?: { kind: string; kg: number } }[], siteName: (id?: string) => string): string {
+  if (!c) return "";
+  const t = tasks.find((x) => x.id === c.task);
+  switch (c.kind) {
+    case "rtb": return "Go back to base";
+    case "assign": return t?.cargo ? `Take ${t.cargo.kg} kg ${t.cargo.kind} to ${siteName(t.to)}` : c.title.replace(`${c.vehicle} `, "");
+    case "relay": return c.verifies?.length ? `Relay radio for ${c.verifies.join(", ")}` : "Relay radio";
+    case "recon": return "Scout the route";
+    case "search": return "Search the area";
+    case "recovery": return "Send the recovery crew";
+    default: return c.title;
+  }
+}
+
+/** A problem at a glance: headline and one short line per step; the explanation opens on demand ("WHY"). */
+export function StoryView({ issue, p }: { issue: Issue; p: Proposal }) {
   const s = issue.story!;
   const setHover = useStore((st) => st.setHoverChange);
+  const tasks = useStore((st) => st.plan?.tasks ?? []);
+  const sites = useStore((st) => st.sites);
+  const start = useStore((st) => st.scenario?.start);
+  const select = useStore((st) => st.select);
+  const [why, setWhy] = useState(false);
+  const siteName = (id?: string) => sites.find((x) => x.id === id)?.name ?? id ?? "";
+  const change = (id?: string) => p.changes.find((c) => c.id === id);
+  const at = (c?: Change) => (c?.etaS !== undefined && start ? localHms(simDate(start, p.createdT + c.etaS)).slice(0, 5) : "");
   return (
     <div className="story">
       <div className="st-head">
         <span className="st-icon" aria-hidden>{ICON[issue.kind]}</span>
         <h3>{s.headline}</h3>
       </div>
-      <p className="st-what">{s.what}</p>
       {s.steps.length > 0 && (
-        <>
-          <div className="st-label mono">SHEPHERD SUGGESTS</div>
-          <ol className="st-steps">
-            {s.steps.map((x, i) => (
+        <ul className="st-acts">
+          {s.steps.map((x, i) => {
+            const c = change(x.changeId);
+            return (
               <li key={i} onMouseEnter={() => x.changeId && setHover(x.changeId)} onMouseLeave={() => setHover(issue.changeIds.join("|"))}>
-                <span className="st-num mono">{i + 1}</span>
-                <span><VehicleChip id={x.vehicle} /> {x.text}.</span>
+                <button className="st-veh mono" onClick={() => select(x.vehicle)} title="Show this vehicle">{x.vehicle}</button>
+                <span className="st-arrow" aria-hidden>→</span>
+                <span className="st-do">{shortAction(c, tasks, siteName) || x.text}</span>
+                {at(c) && <span className="st-eta mono">{at(c)}</span>}
               </li>
-            ))}
-          </ol>
-        </>
+            );
+          })}
+        </ul>
       )}
-      <div className={`st-result ${s.tone}`}>
-        <span aria-hidden>{s.tone === "ok" ? "✓" : "⚠"}</span>
-        <span><b>{s.steps.length ? "Result: " : ""}</b>{s.result}</span>
-      </div>
+      <button className="st-why mono" onClick={() => setWhy(!why)} aria-expanded={why}>{why ? "▾" : "▸"} WHY</button>
+      {why && (
+        <div className="st-more">
+          <p className="st-what">{s.what}</p>
+          {s.steps.length > 0 && (
+            <ol className="st-steps">
+              {s.steps.map((x, i) => (
+                <li key={i}>
+                  <span className="st-num mono">{i + 1}</span>
+                  <span><VehicleChip id={x.vehicle} /> {x.text}.</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className={`st-result ${s.tone}`}>
+            <span aria-hidden>{s.tone === "ok" ? "✓" : "⚠"}</span>
+            <span><b>{s.steps.length ? "Result: " : ""}</b>{s.result}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

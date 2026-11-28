@@ -200,7 +200,7 @@ function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; c
         </button>
       ) : (
         <>
-          {issue.story && <StoryView issue={issue} />}
+          {issue.story && <StoryView issue={issue} p={p} />}
           {issue.story && status === "pending" && <Handoff changes={changes} />}
         </>
       )}

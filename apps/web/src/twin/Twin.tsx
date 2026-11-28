@@ -142,10 +142,8 @@ export function TwinCanvas({ v, mode, height = 210 }: { v: VehicleState; mode: M
 const SUB_LABEL: Record<Subsystem, string> = { battery: "POWER", radio: "COMMS", motor: "DRIVE", sensor: "SENSORS" };
 
 /** Twin with REAL / X-RAY toggle and a subsystem health list. Switches to X-ray when a subsystem goes critical. */
-export function VehicleTwin({ v }: { v: VehicleState }) {
+export function VehicleTwin({ v, onClose }: { v: VehicleState; onClose?: () => void }) {
   const [mode, setMode] = useState<Mode>("real");
-  const cameraOn = useStore((s) => s.cameraOn);
-  const setCameraOn = useStore((s) => s.setCameraOn);
   const health = healthOf(v);
   const critical = Object.values(health).includes("crit") && v.contact;
   useEffect(() => { if (critical) setMode("xray"); }, [critical]);
@@ -163,7 +161,7 @@ export function VehicleTwin({ v }: { v: VehicleState }) {
           <button key={m} className={m === mode ? "on" : ""} onClick={() => setMode(m)}>{m === "real" ? "REAL" : "X-RAY"}</button>
         ))}
         <span className="sep" />
-        <button className={cameraOn ? "on cam" : "cam"} onClick={() => setCameraOn(!cameraOn)} title="Toggle the onboard camera feed">◉ CAM</button>
+        {onClose && <button onClick={onClose} title="Close the 3D view">✕</button>}
       </div>
       <ul className="subsystems">
         {(Object.keys(SUB_LABEL) as Subsystem[]).map((s) => (
