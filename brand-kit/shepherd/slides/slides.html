@@ -21,13 +21,20 @@ html,body{margin:0}
 .sub{font:400 46px/1.32 I;color:#ebf3f7;margin-top:60px;max-width:1500px}.sub b{color:#dfb844;font-weight:600}.ch{font:22px M;letter-spacing:4px;color:#929a9d;margin-top:34px}
 .names{position:absolute;left:110px;bottom:120px;font:22px M;letter-spacing:3px;color:#929a9d}
 .names span{color:#50565a;margin:0 6px}.names b{color:#ebf3f7;font-weight:700}
+
+/* EDTH logos: the official files are white on black JPGs; cropped with background-position and the black dropped with mix-blend-mode:screen */
+.edth{display:inline-block;background:url("../../logos/edth-lockup-white-on-black-1200x630.jpg") no-repeat;mix-blend-mode:screen;filter:contrast(2.2)}
+.edth.lockup{width:237px;height:90px;background-size:360px 189px;background-position:-61.5px -49.5px}
+.edth.mark{width:57px;height:22px;background-image:url("../../logos/edth-icon-270.png");background-size:78px 78px;background-position:-10.7px -28.3px;vertical-align:-4px}
+.event{position:absolute;bottom:84px;display:flex;align-items:center;gap:26px;font:18px M;letter-spacing:4px;color:#7c8589}
+.event .bar{width:2px;height:58px;background:#ebf3f733}
 </style></head><body>
 <!-- 1 title, finished -->
 <div class="s" id="title"><div class="grid"></div><div class="glow"></div><div class="vig"></div>
 <img class="bigchev" src="../../shepherd/logo/shepherd-mark-yellow.svg">
 <div class="hero"><img src="../../shepherd/logo/shepherd-lockup-white.svg">
 <div class="sub"><b>S</b>upervised <b>H</b>uman-<b>E</b>nabled <b>P</b>lanning for<br><b>H</b>eterogeneous <b>E</b>xpeditionary <b>R</b>obotic <b>D</b>eployments</div><div class="ch">MULTI-VEHICLE TASK ALLOCATION FOR A SINGLE HUMAN OPERATOR</div></div>
-</div>
+<div class="event" style="left:110px"><span class="edth lockup" aria-label="EDTH European Defense Tech Hub"></span><span class="bar"></span><span>HACKATHON<br>BERLIN 2026</span></div></div>
 <!-- 2 title, empty -->
 <div class="s" id="title-blank"><div class="grid"></div><div class="glow"></div><div class="vig"></div>
 <img class="bigchev" src="../../shepherd/logo/shepherd-mark-yellow.svg"></div>
@@ -36,18 +43,20 @@ html,body{margin:0}
 <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
 <div class="rule"></div>
 <div class="foot"><img src="../../shepherd/logo/shepherd-mark-yellow.svg">SHEPHERD</div>
-<div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> EDTH BERLIN 2026</div></div>
+<div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth mark"></i> BERLIN 2026</div></div>
 <!-- 4 section -->
 <div class="s" id="section"><div class="grid"></div><div class="glow" style="background:radial-gradient(ellipse 60% 70% at 80% 50%,#dfb8441c,transparent 70%)"></div><div class="vig"></div>
 <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
 <img class="bigchev" style="opacity:.16;right:80px;height:760px" src="../../shepherd/logo/shepherd-mark-yellow.svg">
 <div class="foot"><img src="../../shepherd/logo/shepherd-mark-yellow.svg">SHEPHERD</div>
-<div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> EDTH BERLIN 2026</div></div>
+<div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth mark"></i> BERLIN 2026</div></div>
 <!-- 5 title, centred -->
 <div class="s" id="title-centered"><div class="grid"></div><div class="vig"></div>
 <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
 <img src="../../shepherd/logo/shepherd-lockup-white.svg" style="height:200px">
 <div class="sub" style="max-width:none;margin-top:56px;font-size:36px;line-height:1.38"><b>S</b>upervised <b>H</b>uman-<b>E</b>nabled <b>P</b>lanning for<br><b>H</b>eterogeneous <b>E</b>xpeditionary <b>R</b>obotic <b>D</b>eployments</div>
+<div class="ch" style="margin-top:40px">MULTI-VEHICLE TASK ALLOCATION FOR A SINGLE HUMAN OPERATOR</div>
 </div>
+<div class="event" style="left:0;right:0;justify-content:center"><span class="edth lockup" aria-label="EDTH European Defense Tech Hub"></span><span class="bar"></span><span>HACKATHON<br>BERLIN 2026</span></div>
 </div>
 </body></html>
