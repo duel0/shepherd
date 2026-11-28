@@ -28,10 +28,11 @@ type Theme = { fill: string; frame: string; icon: string; glow: string; tag: str
 const THEMES: Record<"normal" | "selected" | "warning" | "critical" | "site" | "offline" | "offlineSelected", Theme> = {
   offline: { fill: "#8a9296", frame: "#C9D2D6", icon: C.grey, glow: "", tag: "#8a9296" },
   offlineSelected: { fill: "#8a9296", frame: C.text, icon: C.grey, glow: "", tag: C.text },
-  normal: { fill: C.neutral, frame: C.grey, icon: C.grey, glow: "", tag: C.line },
-  warning: { fill: C.warn, frame: C.grey, icon: C.grey, glow: "", tag: C.warn },
-  selected: { fill: C.grey, frame: C.text, icon: C.text, glow: "", tag: C.text },
-  critical: { fill: C.crit, frame: C.grey, icon: C.grey, glow: "", tag: C.crit },
+  // hollow and high-contrast when all is well; solid colour only for warning / critical; solid white = selected
+  normal: { fill: C.bg, frame: C.text, icon: C.text, glow: "", tag: C.line },
+  warning: { fill: C.warn, frame: C.bg, icon: C.bg, glow: "", tag: C.warn },
+  selected: { fill: C.text, frame: C.text, icon: C.bg, glow: "", tag: C.text },
+  critical: { fill: C.crit, frame: C.bg, icon: C.text, glow: "", tag: C.crit },
   site: { fill: C.grey, frame: C.site, icon: C.site, glow: "", tag: C.line },
 };
 
