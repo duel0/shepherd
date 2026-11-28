@@ -67,7 +67,8 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 .box{position:absolute;background:var(--panel);border:1.5px solid #ebf3f7aa;border-radius:12px;padding:18px 22px;width:340px}
 .box.next{border:1.5px dashed #ebf3f755}
 .box .k{font:700 14px M;letter-spacing:2px;color:var(--muted)}
-.box b{display:block;font:400 32px/1.05 J;margin:6px 0 6px}
+.box b{display:block;font:400 40px/1.05 J;margin:6px 0;text-align:center}
+#v7 .box{padding:26px 22px}
 .box span{font:400 18px/1.35 I;color:#c9d1d5}
 .box .soon{font-style:normal;font:700 12px M;letter-spacing:1.5px;color:#f09d24;border:1px dashed #f09d24;padding:1px 6px;border-radius:3px;vertical-align:2px;margin-left:4px}
 .box .tag{position:absolute;right:14px;top:14px;font:700 12px M;letter-spacing:2px;padding:3px 8px;border-radius:3px}
@@ -84,6 +85,16 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 .lnode b{display:block;font:400 44px/1 J;margin:10px 0 10px}
 .lnode span{font:400 21px/1.35 I;color:#c9d1d5}
 .lnode.you{border-color:var(--y);background:#1b1a12}
+/* v9: one line */
+.line9{display:flex;align-items:center;justify-content:space-between;height:300px}
+.grp{display:flex;flex-direction:column;gap:18px}
+.chip9{font:400 46px/1 J;letter-spacing:.5px;padding:18px 30px;border-radius:12px;background:var(--panel);border:1.5px solid #ebf3f755;text-align:center;min-width:250px}
+.hub9{font:400 76px/1 J;color:var(--y);padding:40px 56px;border-radius:18px;border:2.5px solid var(--y);background:#1b1a12}
+.ar9 svg{width:160px;height:40px}
+/* v10: hub */
+.hub10{position:relative;height:620px}
+.hub10 .c{position:absolute;left:650px;top:210px;width:400px;height:200px;border-radius:18px;border:2.5px solid var(--y);background:#1b1a12;display:grid;place-items:center;font:400 76px J;color:var(--y)}
+.hub10 .sp{position:absolute;font:400 52px/1 J;padding:20px 34px;border-radius:12px;background:var(--panel);border:1.5px solid #ebf3f755}
 </style></head><body>
 
 <!-- v1: what makes us stand out, comparison -->
@@ -141,11 +152,11 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 <!-- v7: integration -->
 <div class="v" id="v7"><div class="integ">
   <svg class="wires" viewBox="0 0 1700 560"></svg>
-  <div class="box" style="left:0;top:90px"><div class="k">IN · DRONES & SENSORS</div><b>Fleet & sensor telemetry</b><span>Position, battery, link, faults; SAPIENT sensor networks</span></div>
-  <div class="box" style="left:0;top:330px"><div class="k">IN & OUT · DRONES</div><b>MAVLink · ROS 2</b><span>Real drones, any maker, in and out</span></div>
-  <div class="core"><b>SHEPHERD</b><span>Plans, explains, and waits for the operator's OK</span></div>
-    <div class="box" style="right:0;top:90px"><div class="k">OUT · C2</div><b>ATAK-compatible</b><span>Fleet picture and approved routes as Cursor-on-Target, for TAK maps</span></div>
-  <div class="box" style="right:0;top:330px"><div class="k">OUT · DRONES</div><b>Approved orders</b><span>Sent to the fleet only after the operator's OK, each one confirmed</span></div>
+  <div class="box" style="left:0;top:90px"><b>Fleet & sensor telemetry</b></div>
+  <div class="box" style="left:0;top:330px"><b>MAVLink · ROS 2</b></div>
+  <div class="core"><b>SHEPHERD</b></div>
+    <div class="box" style="right:0;top:90px"><b>ATAK-compatible</b></div>
+  <div class="box" style="right:0;top:330px"><b>Approved orders</b></div>
 </div></div>
 
 <!-- v8: solution loop (watch, plan, explain, you decide) -->
@@ -155,6 +166,19 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   <div class="lnode" style="left:455px;top:20px"><div class="ln">02</div><b>PLAN</b><span>Every job against every drone, together. The best plan, in milliseconds.</span></div>
   <div class="lnode" style="left:910px;top:20px"><div class="ln">03</div><b>EXPLAIN</b><span>One card per problem: what happened, what to do, until when.</span></div>
   <div class="lnode you" style="left:1365px;top:20px"><div class="ln">04</div><b>YOU DECIDE</b><span>Approve, change, or let it act on routine work by itself.</span></div>
+</div></div>
+
+<!-- v9: one line -->
+<div class="v" id="v9"><div class="line9">
+  <div class="grp"><div class="chip9">SAPIENT</div><div class="chip9">MAVLink · ROS 2</div></div>
+  <div class="ar9"><svg viewBox="0 0 160 40"><path d="M6 20 H148 M134 8 L150 20 L134 32" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="hub9">SHEPHERD</div><div class="ar9"><svg viewBox="0 0 160 40"><path d="M6 20 H148 M134 8 L150 20 L134 32" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="grp"><div class="chip9">ATAK</div><div class="chip9">Drones</div></div>
+</div></div>
+<!-- v10: hub -->
+<div class="v" id="v10"><div class="hub10"><svg class="wires10" style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 1700 620"></svg>
+  <div class="c">SHEPHERD</div>
+  <div class="sp" style="left:120px;top:40px">SAPIENT</div><div class="sp" style="left:60px;top:470px">MAVLink</div>
+  <div class="sp" style="right:150px;top:40px">ATAK</div><div class="sp" style="right:100px;top:470px">ROS 2</div>
 </div></div>
 
 <script>
@@ -204,6 +228,8 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   add("path", { d: "M1530 260 C 1530 430, 165 430, 165 260", fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.5, "stroke-width": 2, "stroke-dasharray": "8 8" });
   add("text", { x: 850, y: 452, "text-anchor": "middle", fill: "#929a9d", style: "font:700 16px M;letter-spacing:3px" }, "CONTINUOUSLY · EVERY DRONE · EVERY MINUTE");
 }
+
+{ const svg = document.querySelector("#v10 .wires10"); for (const [x1, y1, x2, y2] of [[346, 88, 650, 260], [290, 518, 650, 360], [1390, 88, 1050, 260], [1430, 518, 1050, 360]]) { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", `M${x1} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}`); p.setAttribute("fill", "none"); p.setAttribute("stroke", "#dfb844"); p.setAttribute("stroke-width", "3"); p.setAttribute("stroke-opacity", "0.7"); svg.appendChild(p); } }
 window.slideReady = () => true;
 </script>
 </body></html>
