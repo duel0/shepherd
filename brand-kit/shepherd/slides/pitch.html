@@ -1,0 +1,384 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- SHEPHERD 3-minute pitch, brainstorming deck (Act I set-up · Act II confrontation · Act III resolution).
+     Same template as slides.html. Visuals are mockups or crops of the real app (pitch-assets/); the fleet slide
+     computes greedy vs optimal live (pitch-assets/fleet.js). Rendered to pitch-NN-*.png by render.mjs. -->
+<script src="pitch-assets/fleet.js"></script>
+<style>
+@font-face{font-family:J;src:url("../../fonts/Jockey One/JockeyOne-Regular.ttf")}
+@font-face{font-family:I;src:url("../../fonts/Inter/Inter-Regular.ttf");font-weight:400}
+@font-face{font-family:I;src:url("../../fonts/Inter/Inter-SemiBold.ttf");font-weight:600}
+@font-face{font-family:M;src:url("../../fonts/JetBrains Mono/JetBrainsMono-Medium.ttf");font-weight:400}@font-face{font-family:M;src:url("../../fonts/JetBrains Mono/JetBrainsMono-Bold.ttf");font-weight:700}
+:root{--bg:#0d1215;--panel:#151b1e;--line:#ebf3f71f;--text:#ebf3f7;--muted:#929a9d;--dim:#6b7378;--y:#dfb844;--red:#ff4d3d;--warn:#f09d24;--green:#50d477;--friend:#80d4f5}
+html,body{margin:0;background:var(--bg)}
+.s{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:var(--text);font-family:I}
+.grid{position:absolute;inset:0;background-image:linear-gradient(#ebf3f708 1px,transparent 1px),linear-gradient(90deg,#ebf3f708 1px,transparent 1px);background-size:96px 96px;background-position:-1px -1px;opacity:.6}
+.c{position:absolute;width:46px;height:46px;border:0 solid var(--y);opacity:.85}
+.tl{top:40px;left:40px;border-width:3px 0 0 3px}.tr{top:40px;right:40px;border-width:3px 3px 0 0}
+.bl{bottom:40px;left:40px;border-width:0 0 3px 3px}.br{bottom:40px;right:40px;border-width:0 3px 3px 0}
+.foot{position:absolute;bottom:62px;left:110px;display:flex;align-items:center;gap:14px;font:400 30px J}.foot img{height:34px}
+.credit{position:absolute;bottom:70px;right:110px;font:16px M;letter-spacing:3px;color:var(--dim)}.credit b{color:#c9d1d5;font-weight:700}.credit span{color:#3d4448;margin:0 6px}
+.edth{display:inline-block;background:url("../../logos/edth-icon-270.png") no-repeat;mix-blend-mode:screen;filter:contrast(2.2);width:57px;height:22px;background-size:78px 78px;background-position:-10.7px -28.3px;vertical-align:-4px}
+.kick{position:absolute;left:110px;top:96px;font:700 18px M;letter-spacing:4px;color:var(--y)}
+.kick span{color:var(--dim);margin-left:14px}
+h1{position:absolute;left:110px;top:130px;margin:0;font:400 72px/1.02 J;letter-spacing:.5px;max-width:1700px}
+h1 em{font-style:normal;color:var(--y)}
+.sub{position:absolute;left:110px;font:400 28px/1.35 I;color:#c9d1d5;max-width:1500px}
+.src{position:absolute;left:110px;bottom:118px;font:13px I;color:var(--dim);max-width:1600px}
+.mono{font-family:M}
+/* problem */
+.op{position:absolute;left:150px;top:420px;width:260px;text-align:center}
+.op svg{width:180px;height:180px}
+.op b{display:block;font:400 40px J;margin-top:6px}.op small{font:600 18px I;color:var(--muted)}
+.swarm{position:absolute;left:560px;top:330px;width:1240px;height:520px}
+.fan{position:absolute;left:390px;top:330px;width:200px;height:520px}
+.callout{position:absolute;font:600 17px M;letter-spacing:1px;padding:5px 10px;border-radius:4px;background:#0d1215f2;white-space:nowrap}
+.callout.r{color:#ff8a7e;border:1.5px solid var(--red)}.callout.w{color:#f5c27a;border:1.5px solid var(--warn)}
+/* stats */
+.stats{position:absolute;left:110px;right:110px;top:380px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.stat{background:var(--panel);border-radius:8px;padding:34px 36px;border-top:4px solid var(--y)}
+.stat b{display:block;font:400 110px/1 J;color:var(--text)}
+.stat span{display:block;font:600 26px/1.3 I;margin-top:14px}
+.stat small{display:block;font:400 19px/1.4 I;color:var(--muted);margin-top:10px}
+/* loop */
+.loop{position:absolute;left:110px;right:110px;top:340px;height:520px}
+.node{position:absolute;width:330px;padding:26px 28px;background:var(--panel);border-radius:10px;border:1px solid var(--line)}
+.node .n{font:700 16px M;letter-spacing:3px;color:var(--y)}
+.node b{display:block;font:400 44px/1 J;margin:10px 0 10px}
+.node span{font:400 21px/1.35 I;color:#c9d1d5}
+.node.you{border-color:var(--y);background:#dfb8440f}
+/* product mockup */
+.mock{position:absolute;left:110px;top:300px;width:1700px;height:600px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#0b0f11;box-shadow:0 30px 80px #000c}
+.card{position:absolute;right:28px;top:28px;width:560px;background:#1a2024;border-radius:8px;border:1px solid #ebf3f726;border-left:4px solid var(--y);padding:22px 24px;box-shadow:0 20px 50px #000a}
+.card h3{margin:0 0 14px;font:600 28px I}
+.card .act{display:grid;grid-template-columns:110px 26px 1fr auto;gap:8px;font:500 21px I;padding:5px 0}
+.card .act b{font:700 19px M}.card .act i{font-style:normal;color:var(--muted)}.card .act em{font:400 18px M;color:var(--muted);font-style:normal}
+.card .ho{display:flex;align-items:center;gap:10px;margin:14px 0;font:600 16px M}
+.card .ho .f{color:#ff8c8c;border:1px solid #c12d3088;text-decoration:line-through;padding:3px 8px;border-radius:3px}
+.card .ho .t{color:var(--text);border:1px solid var(--text);padding:3px 8px;border-radius:3px}
+.card .ho .g{flex:1;height:0;border-top:2px solid var(--text)}
+.card .db{font:600 16px M;letter-spacing:1px;color:var(--y);margin-bottom:16px}.card .db span{font:400 16px I;color:var(--muted);letter-spacing:0}
+.card .btns{display:flex;gap:10px}.card .btns div{font:700 17px M;letter-spacing:2px;padding:12px 18px;border-radius:4px}
+.card .yes{background:var(--text);color:#000}.card .no{border:1px solid #ebf3f755;color:var(--text)}.card .mp{margin-left:auto;border:1px solid #ebf3f799}
+.card .why{margin-top:16px;padding-top:12px;border-top:1px solid #ebf3f71a;font:500 18px I;color:var(--muted);display:flex;justify-content:space-between}
+.tag{position:absolute;font:700 15px M;letter-spacing:2px;color:var(--y);display:flex;align-items:center;gap:10px}
+.tag::before{content:"";width:46px;height:2px;background:var(--y)}
+/* devices */
+.cols{position:absolute;left:110px;right:110px;top:300px;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.col{background:var(--panel);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.col .h{display:flex;justify-content:space-between;align-items:baseline;padding:16px 20px 10px}
+.col .h b{font:400 36px J}.col .h span{font:700 15px M;letter-spacing:2px;color:var(--y)}
+.col img{display:block;width:100%}
+.col .tw{height:190px;object-fit:cover}
+.col .cam{height:214px;object-fit:cover;border-top:1px solid #000}
+.col .ins{height:118px;object-fit:contain;background:#111517;padding:6px 0}
+/* fleet */
+.fp{position:absolute;top:290px;width:820px}
+.fp.l{left:110px}.fp.r{left:990px}
+.fp .ph{display:flex;align-items:baseline;gap:18px;margin-bottom:12px}
+.fp .ph b{font:400 46px J}.fp .ph span{font:400 21px I;color:var(--muted)}
+.fp.l .ph b{color:var(--muted)}.fp.r .ph b{color:var(--y)}
+.fp svg{width:820px;height:450px;background:#0b0f11;border:1px solid var(--line);border-radius:8px}
+.fp.r svg{border-color:#dfb84499}
+.res{margin-top:18px;display:flex;align-items:center;gap:16px;font:600 40px/1 I}
+.res .mk{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font:700 28px I}
+.res.bad .mk{background:var(--red);color:var(--bg)}.res.ok .mk{background:var(--green);color:var(--bg)}
+.res em{font-style:normal}.res.bad em{color:#ff6a5c}.res.ok em{color:var(--green)}
+.res-d{margin:8px 0 0 66px;font:19px M;letter-spacing:1px;color:var(--muted)}.res-d b{color:var(--text)}
+.plans{position:absolute;left:110px;right:110px;top:222px;font:400 26px I;color:#c9d1d5}
+.plans b{font:400 34px J;color:var(--y);letter-spacing:.5px}
+.lg{display:flex;gap:18px;font:600 14px M;letter-spacing:1px;color:var(--muted);margin-top:10px}
+.lg i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+/* competition */
+.mx{position:absolute;left:330px;top:290px;width:1260px;height:620px}
+.mx .ax{position:absolute;font:700 15px M;letter-spacing:2px;color:var(--muted)}
+.mx .q{position:absolute;border:1px solid var(--line)}
+.dot{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:10px;font:600 20px I;white-space:nowrap}
+.dot i{width:16px;height:16px;border-radius:50%;background:#7c8589;flex:none}
+.dot small{font:400 15px I;color:var(--muted);margin-left:2px}
+.dot.us{font:400 40px J;color:var(--y)}.dot.us i{width:26px;height:26px;background:var(--y);box-shadow:0 0 0 8px #dfb84433}
+/* market / model */
+.three{position:absolute;left:110px;right:110px;top:330px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.box{background:var(--panel);border-radius:10px;padding:30px 32px;border:1px solid var(--line)}
+.box .n{font:700 16px M;letter-spacing:3px;color:var(--y)}
+.box b{display:block;font:400 42px/1.05 J;margin:12px 0 16px}
+.box ul{margin:0;padding:0 0 0 22px;font:400 22px/1.5 I;color:#c9d1d5}
+.todo{display:inline-block;margin-top:14px;font:700 13px M;letter-spacing:2px;color:var(--warn);border:1px dashed var(--warn);padding:3px 8px;border-radius:3px}
+/* team */
+.team{position:absolute;left:110px;right:110px;top:340px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.pp{background:var(--panel);border-radius:10px;padding:34px;border:1px solid var(--line)}
+.pp .av{width:120px;height:120px;border-radius:50%;background:#1f272b;border:2px solid var(--y);display:grid;place-items:center;font:400 52px J;color:var(--y)}
+.pp b{display:block;font:400 40px J;margin:22px 0 4px}.pp span{font:700 16px M;letter-spacing:2px;color:var(--y)}
+.pp p{font:400 21px/1.45 I;color:#c9d1d5;margin:14px 0 0}
+/* traction */
+.kpis{position:absolute;left:110px;right:110px;top:330px;display:grid;grid-template-columns:repeat(4,1fr);gap:26px}
+.kpi{background:var(--panel);border-radius:10px;padding:30px;border:1px solid var(--line)}
+.kpi b{display:block;font:400 92px/1 J;color:var(--text)}.kpi b small{font-size:44px;color:var(--muted)}
+.kpi span{display:block;font:600 22px/1.3 I;margin-top:12px}.kpi em{display:block;font-style:normal;font:400 18px/1.4 I;color:var(--muted);margin-top:8px}
+.strip{position:absolute;left:110px;right:110px;top:700px;display:flex;gap:16px;flex-wrap:wrap}
+.pill{font:700 16px M;letter-spacing:2px;padding:10px 16px;border-radius:4px;border:1px solid var(--line);color:#c9d1d5}
+/* ask */
+.ask{position:absolute;left:110px;top:330px;width:760px}
+.ask .row{display:grid;grid-template-columns:64px 1fr;gap:18px;align-items:start;margin-bottom:28px}
+.ask .row i{font:400 46px/1 J;color:var(--y);font-style:normal}
+.ask .row b{display:block;font:600 28px I}.ask .row span{font:400 21px/1.4 I;color:var(--muted)}
+.vision{position:absolute;right:110px;top:330px;width:820px;height:520px;border-radius:12px;background:var(--panel);border:1px solid #dfb84466;overflow:hidden}
+.vision svg{position:absolute;inset:0}
+.vision .q{position:absolute;left:40px;bottom:40px;right:40px;font:400 54px/1.05 J}
+.vision .q em{font-style:normal;color:var(--y)}
+</style></head><body>
+
+<!-- 02 PROBLEM -->
+<div class="s" id="p02-problem"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+  <div class="kick">ACT I · THE PROBLEM</div>
+  <h1>One operator. <em>Hundreds</em> of robots.</h1>
+  <div class="sub" style="top:228px">Air, land and water. Something changes every minute: who goes where, now?</div>
+  <div class="op"><svg viewBox="0 0 100 100"><circle cx="50" cy="34" r="17" fill="none" stroke="#ebf3f7" stroke-width="4"/><path d="M18 92 C18 66 82 66 82 92" fill="none" stroke="#ebf3f7" stroke-width="4"/></svg><b>1 OPERATOR</b><small>plans, watches, re-plans</small></div>
+  <svg class="fan" viewBox="0 0 200 520" id="fan"></svg>
+  <svg class="swarm" id="swarm" viewBox="0 0 1240 520"></svg>
+</div>
+
+<!-- 03 WHY NOW -->
+<div class="s" id="p03-why-now"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+  <div class="kick">ACT I · WHY NOW</div>
+  <h1>Robots now ship <em>by the thousand.</em><br>Operators don't.</h1>
+  <div class="stats">
+    <div class="stat"><b>50,000</b><span>autonomy modules for Ukraine's drones</span><small>Auterion Skynode, one software layer across makers (2025)</small></div>
+    <div class="stat"><b>100+</b><span>ground robots for one army in one order</span><small>Milrem THeMIS UGVs for Ukraine: cargo and casualty evacuation</small></div>
+    <div class="stat"><b>1 → many</b><span>one person, many vehicles: now a funded goal</span><small>DIU programme for single-operator, multi-drone control</small></div>
+  </div>
+  <div class="src">Sources: Auterion (Nemyx launch, 2025) · army-technology.com (Milrem, THeMIS for Ukraine) · DIU CADDS selection (Tesseract). Figures to re-check before the pitch.</div>
+  <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
+</div>
+
+<!-- 04 SOLUTION -->
+<div class="s" id="p04-solution"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+  <div class="kick">ACT I · SOLUTION</div>
+  <h1>SHEPHERD plans the fleet. <em>You decide.</em></h1>
+  <div class="loop">
+    <svg style="position:absolute;inset:0" viewBox="0 0 1700 520" id="loopsvg"></svg>
+    <div class="node" style="left:0;top:40px"><div class="n">01</div><b>WATCH</b><span>Every robot's telemetry: battery, link, faults, jamming, weather.</span></div>
+    <div class="node" style="left:455px;top:40px"><div class="n">02</div><b>PLAN</b><span>Every job against every robot, together. The best plan, in milliseconds.</span></div>
+    <div class="node" style="left:910px;top:40px"><div class="n">03</div><b>EXPLAIN</b><span>One card per problem: what happened, what to do, until when.</span></div>
+    <div class="node you" style="left:1365px;top:40px"><div class="n">04</div><b>YOU DECIDE</b><span>Approve, change, or let it act on routine work by itself.</span></div>
+  </div>
+  <div class="sub" style="top:228px">Drones · ground robots · boats · any maker. Plugs into ATAK.</div>
+  <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
+</div>
+
+<!-- 05 PRODUCT -->
+<div class="s" id="p05-product"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+  <div class="kick">ACT I · PRODUCT</div>
+  <h1>A problem becomes <em>one decision.</em></h1>
+  <div class="mock">
+    <svg style="position:absolute;inset:0" viewBox="0 0 1700 600" id="mockmap"></svg>
+    <div class="card">
+      <h3>ROVER-3's battery is failing</h3>
+      <div class="act"><b>ROVER-3</b><i>→</i><span>Go back to base</span><em>03:44</em></div>
+      <div class="act"><b>ROVER-6</b><i>→</i><span>Take 600 kg ammo to 2nd Coy</span><em>04:53</em></div>
+      <div class="ho"><span class="f">ROVER-3</span><span style="color:#ff8c8c">✕</span><span>600 kg ammo</span><span class="g"></span><span class="t">ROVER-6</span></div>
+      <div class="db">DECIDE BY 03:16 · in 6 min <span>· after that ROVER-3 can't get home</span></div>
+      <div class="btns"><div class="yes">✓ YES, DO IT</div><div class="no">✗ NO ▾</div><div class="no mp">◎ MAP</div></div>
+      <div class="why"><span>Why this plan</span><span>▾</span></div>
+    </div>
+  </div>
+  <div class="tag" style="left:110px;top:930px">BEST OF EVERY COMBINATION · 14 MS</div>
+  <div class="tag" style="left:700px;top:930px">NOTHING MOVES WITHOUT YOUR OK</div>
+  <div class="tag" style="left:1280px;top:930px">DECIDE-BY TIME</div>
+</div>
+
+<!-- 06 DEVICES -->
+<div class="s" id="p06-devices"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+  <div class="kick">ACT I · PRODUCT</div>
+  <h1>Every robot, <em>up close.</em></h1>
+  <div class="sub" style="top:226px">3D model · live camera · the instruments that matter for air, land and water.</div>
+  <div class="cols">
+    <div class="col"><div class="h"><b>AIR</b><span>HAWK · VTOL DRONE</span></div><img class="tw" src="pitch-assets/twin-1.png"><img class="cam" src="pitch-assets/cam-HAWK-2.png"><img class="ins" src="pitch-assets/gauges-HAWK-2.png"></div>
+    <div class="col"><div class="h"><b>LAND</b><span>ROVER · TRACKED UGV</span></div><img class="tw" src="pitch-assets/twin-0.png"><img class="cam" src="pitch-assets/cam-ROVER-1.png"><img class="ins" src="pitch-assets/tilt-ROVER-1.png"></div>
+    <div class="col"><div class="h"><b>WATER</b><span>SKIFF · SURFACE BOAT</span></div><img class="tw" src="pitch-assets/twin-3.png"><img class="cam" src="pitch-assets/cam-SKIFF-1.png"><img class="ins" src="pitch-assets/sea-SKIFF-1.png"></div>
+  </div>
+</div>
+
+<!-- 07 VALUE: fleet schematic -->
+<div class="s" id="p07-value"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+  <div class="kick">ACT II · VALUE</div>
+  <h1 style="font-size:60px">Not just less work: <em>a better plan.</em></h1>
+  <div class="fp l"><div class="ph"><b>BY HAND / GREEDY</b><span>most urgent first, nearest robot</span></div><svg id="fg" viewBox="0 0 100 55"></svg><div class="res bad" id="rg"></div><div class="res-d" id="dg"></div></div>
+  <div class="fp r"><div class="ph"><b>SHEPHERD</b><span>every job against every robot</span></div><svg id="fo" viewBox="0 0 100 55"></svg><div class="res ok" id="ro"></div><div class="res-d" id="do"></div></div>
+  <div class="plans" id="plans"></div>
+</div>
+
+<!-- 08 COMPETITION -->
+<div class="s" id="p08-competition"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+  <div class="kick">ACT II · COMPETITION</div>
+  <h1>Others fly swarms. <em>We plan the whole fleet.</em></h1>
+  <div class="mx">
+    <div class="q" style="left:0;top:0;width:50%;height:50%"></div><div class="q" style="left:50%;top:0;width:50%;height:50%;background:#dfb8440a"></div>
+    <div class="q" style="left:0;top:50%;width:50%;height:50%"></div><div class="q" style="left:50%;top:50%;width:50%;height:50%"></div>
+    <div class="ax" style="left:0;bottom:-34px">ONE DOMAIN (MOSTLY AIR)</div><div class="ax" style="right:0;bottom:-34px">AIR + LAND + WATER</div>
+    <div class="ax" style="left:-210px;top:0;width:190px;text-align:right">PLANS & EXPLAINS<br>LOGISTICS DECISIONS</div><div class="ax" style="left:-210px;bottom:0;width:190px;text-align:right">CONTROLS / STRIKES<br>AS A SWARM</div>
+    <div class="dot" style="left:16%;top:78%"><i></i>Auterion Nemyx<small>strike swarms</small></div>
+    <div class="dot" style="left:22%;top:62%"><i></i>Shield AI Hivemind<small>aircraft autonomy</small></div>
+    <div class="dot" style="left:30%;top:88%"><i></i>Autonodyne<small>multi-drone control</small></div>
+    <div class="dot" style="left:66%;top:70%"><i></i>Anduril Lattice<small>US, closed stack</small></div>
+    <div class="dot" style="left:78%;top:58%"><i></i>L3Harris AMORPHOUS</div>
+    <div class="dot" style="left:60%;top:44%"><i></i>Scout AI<small>natural-language command</small></div>
+    <div class="dot" style="left:72%;top:84%"><i></i>Mutable Tactics<small>teaming</small></div>
+    <div class="dot" style="left:84%;top:40%"><i></i>Swarm Aero Legion<small>multi-domain C2</small></div>
+    <div class="dot us" style="left:80%;top:20%"><i></i>SHEPHERD</div>
+  </div>
+  <div class="src">Positions are our reading of public material (press releases, defence media, 2023–2026); to validate before the pitch.</div>
+</div>
+
+<!-- 09 MARKET & MODEL -->
+<div class="s" id="p09-market"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+  <div class="kick">ACT II · MARKET & BUSINESS MODEL</div>
+  <h1>Software for <em>every unit</em> that runs robots.</h1>
+  <div class="three">
+    <div class="box"><div class="n">WHO</div><b>Units fielding mixed robot fleets</b><ul><li>Logistics and support battalions</li><li>Border and coastal guards</li><li>Robot makers who need a C2 layer</li></ul><span class="todo">ADD MARKET SIZE · SOURCED</span></div>
+    <div class="box"><div class="n">HOW WE CHARGE</div><b>Licence per operator, priced per robot</b><ul><li>On-prem, runs offline at the edge</li><li>Integration per vehicle family</li><li>Training & support</li></ul><span class="todo">VALIDATE PRICING</span></div>
+    <div class="box"><div class="n">WHY WE WIN</div><b>Any maker, any domain</b><ul><li>Vendor-agnostic: air, land, water</li><li>Outputs to ATAK (CoT), no new silo</li><li>Explains every plan: trusted, auditable</li></ul></div>
+  </div>
+</div>
+
+<!-- 10 TEAM -->
+<div class="s" id="p10-team"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+  <div class="kick">ACT II · TEAM</div>
+  <h1>AeroCyber <em>Defense Team</em></h1>
+  <div class="team">
+    <div class="pp"><div class="av">C</div><b>CEMRE DEKELI</b><span>OPERATOR UX · DEMO</span><p>The screen an operator understands in seconds.</p></div>
+    <div class="pp"><div class="av">V</div><b>VINCENZO JUNIOR DI ROSA</b><span>INTEGRATION · RELIABILITY</span><p>ATAK / CoT, live APIs, a system that doesn't fall over.</p></div>
+    <div class="pp"><div class="av">F</div><b>FRANCESCO BALASSONE</b><span>PLANNING · ALGORITHMS</span><p>The planner: provably best plans, in milliseconds.</p></div>
+  </div>
+  <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><i class="edth"></i> BERLIN 2026</div>
+</div>
+
+<!-- 11 TRACTION -->
+<div class="s" id="p11-traction"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+  <div class="kick">ACT III · TRACTION</div>
+  <h1>Built at EDTH. <em>Already holds up.</em></h1>
+  <div class="kpis">
+    <div class="kpi"><b>200</b><span>robots in one plan</span><em>drones, ground robots, boats</em></div>
+    <div class="kpi"><b>142<small> ms</small></b><span>worst case to re-plan them all</span><em>8 failures + 6 requests + jamming at once</em></div>
+    <div class="kpi"><b>1,450</b><span>random failures injected</span><em>every one planned for or reported</em></div>
+    <div class="kpi"><b>89</b><span>automated tests</span><em>incl. 14, 50 and 200-robot runs</em></div>
+  </div>
+  <div class="strip"><span class="pill">REAL ROAD NETWORK · OSM</span><span class="pill">WEATHER · TERRAIN · RIVER CURRENT</span><span class="pill">JAMMING & LOST LINK</span><span class="pill">ATAK / CoT OUTPUT</span><span class="pill">EXERCISE INJECTOR</span></div>
+  <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
+</div>
+
+<!-- 12 ASK & VISION -->
+<div class="s" id="p12-ask"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+  <div class="kick">ACT III · ASK & VISION</div>
+  <h1>Next: <em>real robots, real units.</em></h1>
+  <div class="ask">
+    <div class="row"><i>01</i><div><b>A pilot with one unit</b><span>a training area, their robots, our planner</span></div></div>
+    <div class="row"><i>02</i><div><b>Access to vehicle interfaces</b><span>robot makers' APIs (MAVLink, ROS 2) to close the loop</span></div></div>
+    <div class="row"><i>03</i><div><b>Operators to test it with</b><span>every screen shaped by the people who use it</span></div></div>
+  </div>
+  <div class="vision"><svg id="vis" viewBox="0 0 820 520"></svg><div class="q">One operator.<br><em>A whole fleet.</em></div></div>
+  <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
+</div>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const add = (svg, tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; svg.appendChild(e); return e; };
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/** tiny vehicle glyphs: drone triangle, rover square, boat diamond */
+function glyph(svg, type, x, y, s, fill, stroke = "none") {
+  if (type === "drone") return add(svg, "path", { d: `M${x} ${y - s} L${x + s} ${y + s * 0.8} L${x - s} ${y + s * 0.8} Z`, fill, stroke, "stroke-width": 1 });
+  if (type === "rover") return add(svg, "rect", { x: x - s * 0.85, y: y - s * 0.85, width: s * 1.7, height: s * 1.7, rx: s * 0.2, fill, stroke, "stroke-width": 1 });
+  return add(svg, "path", { d: `M${x} ${y - s} L${x + s} ${y} L${x} ${y + s} L${x - s} ${y} Z`, fill, stroke, "stroke-width": 1 });
+}
+
+// ---- 02 problem: 200 robots, a few in trouble
+{
+  const svg = document.getElementById("swarm"), r = rng(7), types = ["drone", "rover", "boat"];
+  const issues = [[3, "BATTERY 12 %", "r"], [41, "NO CONTACT", "r"], [77, "P1 MEDICAL", "w"], [118, "JAMMED", "r"], [151, "MOTOR FAULT", "r"], [176, "ROAD BLOCKED", "w"]];
+  const pts = [];
+  for (let i = 0; i < 200; i++) { const col = i % 20, row = Math.floor(i / 20); pts.push([30 + col * 60 + (r() - 0.5) * 22, 30 + row * 50 + (r() - 0.5) * 18]); }
+  pts.forEach(([x, y], i) => { const iss = issues.find((q) => q[0] === i); glyph(svg, types[i % 3], x, y, iss ? 12 : 9, iss ? (iss[2] === "r" ? "#ff4d3d" : "#f09d24") : "#80d4f5"); });
+  const wrap = svg.parentElement;
+  for (const [i, text, k] of issues) { const [x, y] = pts[i]; const c = document.createElement("div"); c.className = `callout ${k}`; c.textContent = text; c.style.left = `${560 + x + 18}px`; c.style.top = `${330 + y - 16}px`; wrap.appendChild(c); }
+  const fan = document.getElementById("fan");
+  for (let k = 0; k < 9; k++) add(fan, "path", { d: `M0 260 C 90 260, 110 ${20 + k * 60}, 200 ${20 + k * 60}`, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.18, "stroke-width": 2 });
+}
+
+// ---- 04 solution: arrows between the four steps, and back
+{
+  const svg = document.getElementById("loopsvg");
+  for (const x of [335, 790, 1245]) { add(svg, "path", { d: `M${x + 8} 150 L${x + 112} 150`, stroke: "#dfb844", "stroke-width": 3 }); add(svg, "path", { d: `M${x + 100} 140 L${x + 114} 150 L${x + 100} 160`, fill: "none", stroke: "#dfb844", "stroke-width": 3 }); }
+  add(svg, "path", { d: "M1530 300 C 1530 470, 165 470, 165 300", fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.35, "stroke-width": 2, "stroke-dasharray": "8 8" });
+  add(svg, "text", { x: 850, y: 470, "text-anchor": "middle", fill: "#929a9d", style: "font:700 16px M;letter-spacing:3px" }, "CONTINUOUSLY · EVERY ROBOT · EVERY MINUTE");
+}
+
+// ---- 05 product mockup map
+{
+  const svg = document.getElementById("mockmap"), r = rng(3);
+  for (let k = 0; k < 14; k++) add(svg, "path", { d: `M${r() * 1700} ${r() * 600} q ${r() * 300 - 150} ${r() * 200 - 100} ${r() * 400 - 200} ${r() * 300 - 150}`, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.05, "stroke-width": 2 });
+  add(svg, "path", { d: "M0 470 C 200 420, 380 520, 560 470 S 900 380, 1100 460", fill: "none", stroke: "#3987e5", "stroke-opacity": 0.6, "stroke-width": 4 });
+  add(svg, "path", { d: "M120 120 C 300 110, 420 160, 600 130 S 820 110, 860 260 S 900 420, 980 470", fill: "none", stroke: "#ebf3f7", "stroke-width": 5, "stroke-linecap": "round" });
+  add(svg, "path", { d: "M640 128 C 560 140, 400 150, 300 118 S 160 110, 120 120", fill: "none", stroke: "#ebf3f7", "stroke-width": 3, "stroke-dasharray": "10 8", "stroke-opacity": 0.8 });
+  add(svg, "circle", { cx: 120, cy: 120, r: 12, fill: "none", stroke: "#929a9d", "stroke-width": 3 });
+  add(svg, "text", { x: 140, y: 108, fill: "#929a9d", style: "font:700 16px M;letter-spacing:2px" }, "BASE");
+  glyph(svg, "rover", 640, 128, 15, "#ff4d3d");
+  add(svg, "text", { x: 662, y: 112, fill: "#ff8a7e", style: "font:700 16px M;letter-spacing:1px" }, "ROVER-3 · 17 %");
+  glyph(svg, "rover", 170, 150, 13, "#80d4f5");
+  add(svg, "text", { x: 192, y: 176, fill: "#ebf3f7", style: "font:700 16px M;letter-spacing:1px" }, "ROVER-6");
+  add(svg, "path", { d: "M980 470 l 10 -10 l 10 10 l -10 10 z", fill: "none", stroke: "#ebf3f7", "stroke-width": 3 });
+  add(svg, "text", { x: 1006, y: 476, fill: "#ebf3f7", style: "font:700 16px M;letter-spacing:2px" }, "2ND COY");
+  const rr = rng(11); for (let k = 0; k < 9; k++) glyph(svg, ["drone", "rover", "boat"][k % 3], 200 + rr() * 800, 220 + rr() * 300, 10, "#80d4f5");
+  add(svg, "circle", { cx: 860, cy: 430, r: 110, fill: "#ff4d3d", "fill-opacity": 0.1, stroke: "#ff4d3d", "stroke-width": 2 });
+  add(svg, "text", { x: 860, y: 560, "text-anchor": "middle", fill: "#ff8a7e", style: "font:700 14px M;letter-spacing:2px" }, "JAMMING");
+}
+
+// ---- 07 value: schematic fleet, greedy vs optimal, computed live (seed 2734)
+{
+  const inst = Fleet.instance(2734), G = Fleet.greedy(inst), O = Fleet.optimal(inst);
+  const draw = (id, plan, score) => {
+    const svg = document.getElementById(id);
+    add(svg, "path", { d: "M0 30 C 20 26, 35 34, 55 29 S 85 27, 100 31", fill: "none", stroke: "#3987e5", "stroke-opacity": 0.5, "stroke-width": 0.8 });
+    for (const t of inst.tasks) {
+      const vid = plan[t.id], v = inst.vehicles.find((x) => x.id === vid);
+      const late = !v || Fleet.eta(v, t) > t.due;
+      if (v) add(svg, "line", { x1: v.x, y1: v.y * 0.9, x2: t.x, y2: t.y * 0.9, stroke: late ? "#ff4d3d" : "#ebf3f7", "stroke-width": late ? 0.5 : 0.35, "stroke-opacity": late ? 1 : 0.85, "stroke-dasharray": late ? "1 0.6" : "" });
+    }
+    for (const v of inst.vehicles) glyph(svg, v.type, v.x, v.y * 0.9, 1.1, Object.values(plan).includes(v.id) ? "#80d4f5" : "#80d4f544");
+    for (const t of inst.tasks) {
+      const vid = plan[t.id], v = inst.vehicles.find((x) => x.id === vid);
+      const late = !v || Fleet.eta(v, t) > t.due;
+      add(svg, "path", { d: `M${t.x} ${t.y * 0.9 - 1.3} l1.3 1.3 l-1.3 1.3 l-1.3 -1.3 z`, fill: "#0b0f11", stroke: late ? "#ff4d3d" : t.p === 1 ? "#ebf3f7" : "#929a9d", "stroke-width": 0.4 });
+      if (t.p === 1) add(svg, "text", { x: t.x + 1.8, y: t.y * 0.9 + 0.7, fill: late ? "#ff8a7e" : "#ebf3f7", style: "font:700 1.9px M" }, "P1");
+      if (late) add(svg, "circle", { cx: t.x, cy: t.y * 0.9, r: 3, fill: "none", stroke: "#ff4d3d", "stroke-width": 0.35 });
+    }
+  };
+  const sg = Fleet.score(inst, G), so = Fleet.score(inst, O);
+  draw("fg", G, sg); draw("fo", O, so);
+  const n = inst.tasks.length;
+  document.getElementById("rg").innerHTML = `<span class="mk">✕</span><span>${sg.onTime} of ${n} <em>on time</em></span>`;
+  document.getElementById("dg").innerHTML = `<b>${sg.late + sg.unserved}</b> late${sg.lateP1 ? ` · <b style="color:#ff8a7e">${sg.lateP1} life-critical</b>` : ""} · ${sg.time} robot-min travelling`;
+  document.getElementById("ro").innerHTML = `<span class="mk">✓</span><span>${so.onTime} of ${n} <em>on time</em></span>`;
+  document.getElementById("do").innerHTML = `<b>${so.late + so.unserved}</b> late · <b>${Math.round((1 - so.time / sg.time) * 100)} %</b> less travelling · same ${inst.vehicles.length} robots`;
+  const exp = Math.floor(Math.log10(Fleet.possiblePlans(inst)));
+  document.getElementById("plans").innerHTML = `${inst.vehicles.length} robots · ${n} jobs · <b>~10<sup>${exp}</sup> possible plans</b> · a person compares a handful, SHEPHERD checks them all`;
+  for (const id of ["fg", "fo"]) {
+    const lg = document.createElement("div"); lg.className = "lg";
+    lg.innerHTML = `<span><i style="background:#80d4f5;clip-path:polygon(50% 0,100% 100%,0 100%)"></i>drone</span><span><i style="background:#80d4f5"></i>ground robot</span><span><i style="background:#80d4f5;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)"></i>boat</span><span><i style="border:2px solid #ebf3f7;transform:rotate(45deg);width:8px;height:8px"></i>job</span><span><i style="border:2px solid #ff4d3d;border-radius:50%;width:9px;height:9px"></i>late</span>`;
+    document.getElementById(id).after(lg);
+  }
+}
+
+// ---- 12 vision: a calm fleet radiating from one point
+{
+  const svg = document.getElementById("vis"), r = rng(21);
+  add(svg, "circle", { cx: 410, cy: 200, r: 18, fill: "#dfb844" });
+  for (let k = 0; k < 60; k++) {
+    const a = r() * Math.PI * 2, d = 90 + r() * 260, x = 410 + Math.cos(a) * d, y = 200 + Math.sin(a) * d * 0.55;
+    add(svg, "line", { x1: 410, y1: 200, x2: x, y2: y, stroke: "#ebf3f7", "stroke-opacity": 0.08, "stroke-width": 1 });
+    glyph(svg, ["drone", "rover", "boat"][k % 3], x, y, 7, "#80d4f5");
+  }
+}
+// every slide gets the brand footer unless it has its own
+for (const s of document.querySelectorAll(".s")) if (!s.querySelector(".foot")) s.insertAdjacentHTML("beforeend", `<div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>`);
+window.slideReady = () => true;
+</script>
+</body></html>
