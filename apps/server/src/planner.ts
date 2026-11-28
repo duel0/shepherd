@@ -19,7 +19,7 @@ import {
   carries, cannotCarry,
   DEFAULT_OBJECTIVE, type Objective,
 } from "@shepherd/shared";
-import { PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, SEARCH_DONE, lawnmower, segmentAt, type Simulation } from "./sim";
+import { LINK_LOST, PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, SEARCH_DONE, lawnmower, segmentAt, type Simulation } from "./sim";
 import { anytimeAssignment, type SearchBudget } from "./integration/anytime-assignment";
 
 const RESERVE = 0.03; // UGV energy kept back on arrival
@@ -474,10 +474,17 @@ export class Planner {
       const at = centroid(cluster.map((r) => r.pos));
       // Only a relay on its way counts, and only if its post reaches every unit in the group. A relay already circling
       // nearby does not: if these units are still out of contact, it is out of their reach and they need another one.
-      const reach = relayReach(cluster);
-      const coming = this.sim.vehicles.some((v) => v.mode.kind === "goto" && v.mode.label === "relay"
-        && cluster.every((r) => haversineM((v.mode as { target: LonLat }).target, r.pos) <= reach / 0.9));
-      if (coming) continue;
+      // usable link range from a relay post: where the link quality is still above "lost", minus the orbit radius
+      const usable = (relayReach(cluster) / 0.9) * Math.sqrt(1 - LINK_LOST) - 300;
+      const coming = this.sim.vehicles.find((v) => v.mode.kind === "goto" && v.mode.label === "relay"
+        && cluster.every((r) => haversineM((v.mode as { target: LonLat }).target, r.pos) <= usable));
+      if (coming) {
+        // say so once: the operator must never see a unit out of contact with no word from SHEPHERD
+        const m = coming.mode as { target: LonLat };
+        const etaMin = Math.max(1, Math.round(haversineM(coming.state.pos, m.target) / 1000 / Math.max(10, coming.state.spd) * 60));
+        this.noSolution(`cover:${key}`, `${list(ids)} out of contact: ${coming.spec.id} is already flying a relay post that will cover ${ids.length > 1 ? "them" : "it"} (about ${etaMin} min).`);
+        continue;
+      }
       const jammed = this.sim.zones.some((z) => z.active && haversineM(z.center, at) <= z.radiusM);
       needs.push({ kind: "relay", key, at, covers: ids, jammed });
     }

@@ -481,6 +481,14 @@ export class Simulation {
       this.emit(id, "info", "task", air ? "Recovery team swapped its battery: flying back to base" : "Recovery crew recharged it to 60%: ready");
       this.updateLinks();
       if (s.link >= LINK_LOST) this.report(v);
+      else {
+        // The crew reports back on its own radio: the operator learns the vehicle is working again (state and
+        // position), even though the vehicle itself is still out of radio range. Without this its last report
+        // ("stranded") stayed on the picture and SHEPHERD never planned a relay for it.
+        v.report = { ...v.report, status: s.status, energy: s.energy, order: `${s.order} (recovery crew report)`, faults: [...s.faults], pos: [round6(s.pos[0]), round6(s.pos[1])], lastContact: this.t };
+        this.observedModes.set(id, { raw: { mode: { ...v.mode } as Mode, depleted: v.depleted, destroyed: v.destroyed, epoch: v.epoch, queued: v.queued } });
+        this.emit(id, "info", "task", "Recovery crew report: working again, but still out of radio contact");
+      }
       this.triggers.push(`${id} recovered`);
       this.planVersion++;
     }
