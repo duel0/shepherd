@@ -259,12 +259,10 @@ function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; c
 
 function ChangeCard({ p, c }: { p: Proposal; c: Change }) {
   const [alts, setAlts] = useState(false);
-  const [menu, setMenu] = useState(false);
   const setHover = useStore((s) => s.setHoverChange);
   const select = useStore((s) => s.select);
   const decided = c.status !== "pending";
   const decide = (action: "approve" | "reject", extra: { override?: "avoid-route" | "block-route" | "exclude-vehicle"; alternative?: string } = {}) => {
-    setMenu(false);
     send({ type: "decide", proposalId: p.id, changeId: c.id, action, ...extra });
   };
   return (
@@ -306,24 +304,6 @@ function ChangeCard({ p, c }: { p: Proposal; c: Change }) {
             </>
           )}
           <div className="if-rejected"><span className="label">IF REJECTED</span> {c.ifRejected}</div>
-          <div className="ch-actions">
-            <button className="btn approve" onClick={() => decide("approve")}>✓ APPROVE</button>
-            <div className="reject-wrap">
-              <button className="btn reject" onClick={() => setMenu(!menu)}>✗ REJECT ▾</button>
-              {menu && (
-                <div className="reject-menu">
-                  <button onClick={() => decide("reject")}>No, don't do this</button>
-                  {c.kind === "assign" && c.path && (
-                    <>
-                    <button onClick={() => decide("reject", { override: "avoid-route" })}>Avoid this route if possible</button>
-                    <button onClick={() => decide("reject", { override: "block-route" })}>Never use this route</button>
-                    </>
-                  )}
-                  <button onClick={() => decide("reject", { override: "exclude-vehicle" })}>Use another vehicle, not {c.vehicle}</button>
-                </div>
-              )}
-            </div>
-          </div>
         </>
       )}
     </div>
