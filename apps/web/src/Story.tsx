@@ -40,17 +40,35 @@ function shortAction(c: Change | undefined, tasks: { id: string; to?: string; ca
 }
 
 /** A problem at a glance: headline and one short line per step; the explanation opens on demand ("WHY"). */
-export function StoryView({ issue, p }: { issue: Issue; p: Proposal }) {
+export function StoryView({ issue, p, open = false }: { issue: Issue; p: Proposal; open?: boolean }) {
   const s = issue.story!;
   const setHover = useStore((st) => st.setHoverChange);
   const tasks = useStore((st) => st.plan?.tasks ?? []);
   const sites = useStore((st) => st.sites);
   const start = useStore((st) => st.scenario?.start);
   const select = useStore((st) => st.select);
-  const [why, setWhy] = useState(false);
   const siteName = (id?: string) => sites.find((x) => x.id === id)?.name ?? id ?? "";
   const change = (id?: string) => p.changes.find((c) => c.id === id);
   const at = (c?: Change) => (c?.etaS !== undefined && start ? localHms(simDate(start, p.createdT + c.etaS)).slice(0, 5) : "");
+  if (open) return (
+    <div className="story st-more">
+      <p className="st-what">{s.what}</p>
+      {s.steps.length > 0 && (
+        <ol className="st-steps">
+          {s.steps.map((x, i) => (
+            <li key={i}>
+              <span className="st-num mono">{i + 1}</span>
+              <span><VehicleChip id={x.vehicle} /> {x.text}.</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className={`st-result ${s.tone}`}>
+        <span aria-hidden>{s.tone === "ok" ? "✓" : "⚠"}</span>
+        <span><b>{s.steps.length ? "Result: " : ""}</b>{s.result}</span>
+      </div>
+    </div>
+  );
   return (
     <div className="story">
       <div className="st-head">
@@ -70,26 +88,6 @@ export function StoryView({ issue, p }: { issue: Issue; p: Proposal }) {
             );
           })}
         </ul>
-      )}
-      <button className="st-why mono" onClick={() => setWhy(!why)} aria-expanded={why}>{why ? "▾" : "▸"} WHY</button>
-      {why && (
-        <div className="st-more">
-          <p className="st-what">{s.what}</p>
-          {s.steps.length > 0 && (
-            <ol className="st-steps">
-              {s.steps.map((x, i) => (
-                <li key={i}>
-                  <span className="st-num mono">{i + 1}</span>
-                  <span><VehicleChip id={x.vehicle} /> {x.text}.</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          <div className={`st-result ${s.tone}`}>
-            <span aria-hidden>{s.tone === "ok" ? "✓" : "⚠"}</span>
-            <span><b>{s.steps.length ? "Result: " : ""}</b>{s.result}</span>
-          </div>
-        </div>
       )}
     </div>
   );

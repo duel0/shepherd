@@ -720,3 +720,21 @@ body.resizing .map-wrap { pointer-events: none; } /* the map must not steal the 
 /* no emoji icons in the plans: text starts flush left */
 .story .st-what, .story .st-label, .story .st-steps, .story .st-result, .story .st-acts, .story .st-why, .issue .handoff,
 .decide-by, .needs-you, .dc-meta, .dc-steps, .dc-story { margin-left: 0; }
+
+/* decision card, tighter: step lines in a compact grid, one plain expander, MAP as a real button */
+.st-acts { margin: 8px 0 6px; gap: 2px; }
+.st-acts li { grid-template-columns: 58px 12px 1fr auto; gap: 6px; padding: 3px 0; background: none; font-size: 13.5px; line-height: 1.35; }
+.st-acts li:hover { background: none; color: #fff; }
+.st-veh { font-size: 12.5px; text-align: left; }
+.st-eta { font-size: 12px; }
+.proposal header { margin-bottom: 8px; }
+.btn.btn-map { margin-left: auto; background: transparent; border: 1px solid #ebf3f799; color: var(--text); }
+.btn.btn-map:hover { background: var(--surface-2); border-color: var(--text); }
+.issue .ch-actions { flex-wrap: nowrap; }
+.more-toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 10px; padding: 7px 0 0; background: none; border: 0;
+  border-top: 1px solid var(--surface-2); color: var(--muted); font: 500 12.5px var(--font-ui); cursor: pointer; text-align: left; }
+.more-toggle:hover { color: var(--text); }
+.more { margin-top: 8px; display: flex; flex-direction: column; gap: 10px; }
+.more .expert { margin: 0; }
+.more-h { font-size: 10px; letter-spacing: 1.4px; color: var(--muted); margin: 4px 0 -4px; }
+.more .how-body { margin: 0; }

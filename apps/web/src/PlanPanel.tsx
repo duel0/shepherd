@@ -132,38 +132,34 @@ export function PlanPanel() {
 }
 
 function ProposalCard({ p, focusId }: { p: Proposal; focusId?: string }) {
-  const start = useStore((s) => s.scenario?.start);
-  const [how, setHow] = useState(false);
   const openIssues = p.issues.filter((i) => i.changeIds.some((id) => p.changes.find((c) => c.id === id)?.status === "pending")).length;
-  const s = p.search;
-  const gain = s.greedyCost > 0 ? Math.round((1 - s.cost / s.greedyCost) * 100) : 0;
   return (
     <section className="proposal">
       <header>
         <div>
           <div className="p-label">{p.label}</div>
-          <div className="mono muted p-meta">
-            {p.issues.length} problem{p.issues.length > 1 ? "s" : ""} · best of {s.possiblePlans} possible plans · worked out in {p.solveMs} ms</div>
-          <div className="mono muted p-meta">{start ? zuluHm(simDate(start, p.createdT)) : ""}
-          </div>
         </div>
         {openIssues > 1 && <button className="btn approve" onClick={() => send({ type: "approve-all", proposalId: p.id })}>✓ YES TO ALL</button>}
       </header>
       {p.issues.filter((i) => pendingIn(p, i)).sort(byUrgency).map((i) => <IssueCard key={i.id} p={p} issue={i} compact={i.id !== focusId} />)}
-      <button className="how mono" onClick={() => setHow(!how)}>
-        {how ? "▾" : "▸"} HOW SHEPHERD CHOSE · best of {s.possiblePlans} plan{s.possiblePlans > 1 ? "s" : ""}{gain > 0 ? ` · ${gain}% better than a quick first pick` : ""}
-      </button>
-      {how && (
-        <div className="how-body">
-          <div><span className="label">TRIGGERED BY</span> {p.triggers.join(" · ")}</div>
-          <div><span className="label">METHOD</span> {s.method}</div>
-          <div><span className="label">JOBS TO FILL</span> {s.needs} (who takes each delivery, relay or search, or leave it waiting)</div>
-          <div><span className="label">PLANS CHECKED</span> {s.possiblePlans} possible · {s.nodes} partial plans explored · a better plan found {s.plansEvaluated} times</div>
-          <div><span className="label">PLAN COST</span> {s.cost} (quick first pick: {s.greedyCost}{s.cost === s.greedyCost ? ", same plan here" : ""})</div>
-          <div className="muted">Plan cost is a score; lower is better. It adds travel time (weighted by priority), lateness (weighted by urgency), tasks dropped and battery risk. Work left undone adds a penalty by priority. The quick first pick takes the most valuable job first and gives it the best free vehicle.</div>
-        </div>
-      )}
     </section>
+  );
+}
+
+/** How SHEPHERD found this plan (inside the card's "Why this plan"). */
+function HowChosen({ p }: { p: Proposal }) {
+  const s = p.search;
+  const gain = s.greedyCost > 0 ? Math.round((1 - s.cost / s.greedyCost) * 100) : 0;
+  return (
+    <div className="how-body">
+      <div className="more-h mono">HOW SHEPHERD CHOSE</div>
+      <div>Best of {s.possiblePlans} possible plan{s.possiblePlans > 1 ? "s" : ""}, worked out in {p.solveMs} ms{gain > 0 ? `, ${gain}% better than a quick first pick` : ""}.</div>
+      <div><span className="label">TRIGGERED BY</span> {p.triggers.join(" · ")}</div>
+      <div><span className="label">METHOD</span> {s.method}</div>
+      <div><span className="label">PLANS CHECKED</span> {s.possiblePlans} possible · {s.nodes} partial plans explored</div>
+      <div><span className="label">PLAN COST</span> {s.cost} (quick first pick: {s.greedyCost}{s.cost === s.greedyCost ? ", same plan here" : ""})</div>
+      <div className="muted">Plan cost is a score; lower is better. It adds travel time (weighted by priority), lateness (weighted by urgency), tasks dropped and battery risk.</div>
+    </div>
   );
 }
 
@@ -178,9 +174,8 @@ function issueStatus(p: Proposal, issue: Issue): Change["status"] {
 
 function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; compact?: boolean }) {
   const [expanded, setExpanded] = useState(false);
-  const [steps, setSteps] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [details, setDetails] = useState(!issue.story);
+  const [more, setMore] = useState(!issue.story);
   const setHover = useStore((s) => s.setHoverChange);
   const showOnMap = useStore((s) => s.showOnMap);
   const status = issueStatus(p, issue);
@@ -210,20 +205,6 @@ function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; c
       {status === "pending" && issue.decideBy !== undefined && (
         <DecideBy t={issue.decideBy} why={issue.decideByWhy} />
       )}
-      {details && (!compact || expanded) && (
-        <div className={issue.story ? "expert" : ""}>
-          <div className="i-row problem"><span className="i-tag mono">PROBLEM</span><p>{issue.problem}</p></div>
-          <div className="i-row why"><span className="i-tag mono">WHY</span><p>{issue.cause}</p></div>
-          <div className="i-row solution"><span className="i-tag mono">ACTION</span><p>{issue.solution}</p></div>
-          {status === "pending" && (
-            <>
-              {!issue.story && <Handoff changes={changes} />}
-              {main?.whyNot && <div className="i-row choice"><span className="i-tag mono">CHOICE</span><p>{main.whyNot}</p></div>}
-              <Timeline changes={changes} createdT={p.createdT} />
-            </>
-          )}
-        </div>
-      )}
       <div className="ch-actions">
         {status === "pending" && (
           <>
@@ -246,13 +227,35 @@ function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; c
           </>
         )}
         {issue.story && issue.story.focus.length > 0 && (
-          <button className="link-btn mono" onClick={() => { showOnMap(issue.story!.focus); setHover(issue.changeIds.join("|")); }} title="Zoom the map to this problem">◎ MAP</button>
+          <button className="btn btn-map" onClick={() => { showOnMap(issue.story!.focus); setHover(issue.changeIds.join("|")); }} title="Zoom the map to this problem">◎ MAP</button>
         )}
-        {issue.story && (!compact || expanded) && <button className="link-btn mono" onClick={() => setDetails(!details)}>{details ? "▾" : "▸"} DETAILS</button>}
-        {compact && !expanded && <button className="link-btn mono" onClick={() => setExpanded(true)}>▸ OPEN</button>}
-        {details && <button className="steps-toggle mono" onClick={() => setSteps(!steps)}>{steps ? "▾" : "▸"} STEPS ({changes.length})</button>}
+        {compact && !expanded && <button className="btn btn-map" onClick={() => setExpanded(true)}>OPEN</button>}
       </div>
-      {details && steps && changes.map((c) => <ChangeCard key={c.id} p={p} c={c} />)}
+      {(!compact || expanded) && (
+        <button className="more-toggle" onClick={() => setMore(!more)} aria-expanded={more}>
+          <span>Why this plan</span><span className="mono">{more ? "▴" : "▾"}</span>
+        </button>
+      )}
+      {more && (!compact || expanded) && (
+        <div className="more">
+          {issue.story && <StoryView issue={issue} p={p} open />}
+          <div className="expert">
+            <div className="i-row problem"><span className="i-tag mono">PROBLEM</span><p>{issue.problem}</p></div>
+            <div className="i-row why"><span className="i-tag mono">WHY</span><p>{issue.cause}</p></div>
+            <div className="i-row solution"><span className="i-tag mono">ACTION</span><p>{issue.solution}</p></div>
+            {status === "pending" && (
+              <>
+                {!issue.story && <Handoff changes={changes} />}
+                {main?.whyNot && <div className="i-row choice"><span className="i-tag mono">CHOICE</span><p>{main.whyNot}</p></div>}
+                <Timeline changes={changes} createdT={p.createdT} />
+              </>
+            )}
+          </div>
+          <div className="more-h mono">OTHER OPTIONS, STEP BY STEP</div>
+          {changes.map((c) => <ChangeCard key={c.id} p={p} c={c} />)}
+          <HowChosen p={p} />
+        </div>
+      )}
     </div>
   );
 }
