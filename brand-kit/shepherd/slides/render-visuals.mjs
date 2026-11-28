@@ -7,7 +7,7 @@ const VISUALS = [["problem-visual.html", "visual-problem.png"], ["product-visual
   ["brainstorm-visuals.html", "visual-standout-compare.png", "v1"], ["brainstorm-visuals.html", "visual-standout-numbers.png", "v2"],
   ["brainstorm-visuals.html", "visual-value.png", "v3"], ["brainstorm-visuals.html", "visual-ask.png", "v4"],
   ["brainstorm-visuals.html", "visual-roadmap.png", "v5"], ["brainstorm-visuals.html", "visual-integration.png", "v7"], ["brainstorm-visuals.html", "visual-solution.png", "v8"],
-  ["problem-options.html", "visual-problem-a-tangle.png", "p1"], ["problem-options.html", "visual-problem-b-map.png", "p2"],
+  ["problem-options.html", "visual-problem-a-tangle.png", "p1"], ["problem-options.html", "visual-problem-b-map.png", "p2"], ["problem-options.html", "visual-problem-b-map-full.png", "p2full"],
   ["problem-options.html", "visual-problem-c-alerts.png", "p3"], ["problem-options.html", "visual-problem-d-scale.png", "p4"]];
 const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--remote-debugging-port=9346", "--hide-scrollbars", "--allow-file-access-from-files", `--user-data-dir=${mkdtempSync("/tmp/cdp-")}`, "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -19,7 +19,7 @@ const call = (m, p = {}) => new Promise((res) => { const i = ++id; pend.set(i, r
 ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m.result); pend.delete(m.id); } if (m.method === "Runtime.exceptionThrown") console.log("[exception]", m.params.exceptionDetails.exception?.description?.slice(0, 300)); });
 await call("Page.enable"); await call("Runtime.enable");
 await call("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
-await call("Emulation.setDeviceMetricsOverride", { width: 1800, height: 800, deviceScaleFactor: 2, mobile: false });
+await call("Emulation.setDeviceMetricsOverride", { width: 2000, height: 1200, deviceScaleFactor: 2, mobile: false });
 for (const [page, out, sel = "v"] of VISUALS) {
   await call("Page.navigate", { url: new URL(`./${page}`, import.meta.url).href }); await sleep(1500);
   for (let i = 0; i < 60; i++) { if ((await call("Runtime.evaluate", { expression: "!window.slideReady || window.slideReady()", returnByValue: true })).result.value) break; await sleep(500); }
