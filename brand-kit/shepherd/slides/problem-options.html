@@ -61,10 +61,32 @@ let mapsReady = 0;
   const pts = [];
   while (pts.length < 70) { const x = 60 + r() * 1580, y = 50 + r() * 580; if (!pts.some(([a, b]) => Math.hypot(a - x, b - y) < 60)) pts.push([x, y]); }
   const hot = new Set([4, 13, 22, 31, 40, 49, 58, 66]);
+  // routes: some drones are on a job, each with a short task tag; jobs of drones in trouble turn red
+  const TASKS = ["AMMO", "MEDICAL", "RELAY", "RECON", "WATER", "SEARCH", "BATTERIES", "AMMO", "MEDICAL", "RECON", "WATER", "RELAY"];
+  const jobsFor = [4, 13, 22, 31, 7, 18, 26, 37, 45, 53, 61, 68], ends = [];
+  jobsFor.forEach((i, k) => {
+    const [x, y] = pts[i], ang = r() * Math.PI * 2, d = 170 + r() * 160;
+    const tx = Math.max(90, Math.min(1610, x + Math.cos(ang) * d)), ty = Math.max(60, Math.min(620, y + Math.sin(ang) * d * 0.7));
+    const mx = (x + tx) / 2 + (ty - y) * 0.25, my = (y + ty) / 2 - (tx - x) * 0.25;
+    const broken = hot.has(i), c = broken ? "#ff4d3d" : "#ebf3f7";
+    if (!broken) add(svg, "path", { d: `M${x} ${y} Q ${mx} ${my} ${tx} ${ty}`, fill: "none", stroke: c, "stroke-opacity": 0.16, "stroke-width": 10, "stroke-linecap": "round" });
+    add(svg, "path", { d: `M${x} ${y} Q ${mx} ${my} ${tx} ${ty}`, fill: "none", stroke: c, "stroke-opacity": broken ? 0.9 : 0.75, "stroke-width": broken ? 3 : 3.5, "stroke-dasharray": broken ? "8 8" : "", "stroke-linecap": "round" });
+    ends.push([tx, ty, c, broken, TASKS[k]]);
+    return;
+    const t = add(svg, "text", { x: tx + (tx > 1450 ? -18 : 18), y: ty + 6, "text-anchor": tx > 1450 ? "end" : "start", fill: broken ? "#ff8a7e" : "#ebf3f7", style: "font:700 17px M;letter-spacing:1.5px;paint-order:stroke;stroke:#0b0f11;stroke-width:6px" });
+    t.textContent = TASKS[k];
+  });
   pts.forEach(([x, y], i) => {
     if (hot.has(i)) { const c = i % 3 ? "#ff4d3d" : "#f09d24"; for (const [rr, o] of [[34, 0.9], [58, 0.45], [86, 0.18]]) add(svg, "circle", { cx: x, cy: y, r: rr, fill: "none", stroke: c, "stroke-opacity": o, "stroke-width": 3 }); }
     sym(svg, SIDCS[i % 4], x, y, hot.has(i) ? (i % 3 ? CRIT : WARN) : FRIEND, hot.has(i) ? 30 : 24);
   });
+  for (const [tx, ty, c, broken, name] of ends) {
+    add(svg, "path", { d: `M${tx} ${ty - 11} L${tx + 11} ${ty} L${tx} ${ty + 11} L${tx - 11} ${ty} Z`, fill: "#0b0f11", stroke: c, "stroke-width": 3 });
+    const right = tx > 1450, w = name.length * 12.5 + 18, lx = right ? tx - 20 - w : tx + 20;
+    add(svg, "rect", { x: lx, y: ty - 15, width: w, height: 30, rx: 4, fill: "#0b0f11", "fill-opacity": 0.92, stroke: c, "stroke-opacity": 0.6 });
+    const t = add(svg, "text", { x: lx + 9, y: ty + 6, fill: broken ? "#ff8a7e" : "#ebf3f7", style: "font:700 17px M;letter-spacing:1.5px" });
+    t.textContent = name;
+  }
 }
 
 // p3: alert storm, radar around the operator
