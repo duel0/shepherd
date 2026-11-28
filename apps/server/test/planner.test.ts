@@ -405,3 +405,21 @@ test("scale: with 200 vehicles units are split between several relays, and a lon
   assert.deepEqual(unaccounted(w), [], "no unit silently lost");
   for (const c of w.planner.proposals.flatMap((p) => p.changes)) assert.ok(c.alternatives.length <= 30, `${c.title}: ${c.alternatives.length} alternatives`);
 });
+
+test("a route beyond radio range: the plan says so, the rover keeps driving its approved route and arrives on the planned time", async () => {
+  const { baseScenario } = await import("./harness");
+  const w = new World({ ...baseScenario(), script: [] });
+  w.until(595);
+  w.sim.inject({ kind: "request", to: "COY3", priority: 1, cargo: { kind: "medical", kg: 120 }, label: "medical" });
+  w.operator = (p, h) => h.planner.approveAll(p.id);
+  w.until(640);
+  const p = w.planner.proposals.find((x) => x.changes.some((c) => c.kind === "assign" && w.sim.tasks.get(c.task!)?.to === "COY3"))!;
+  const step = p.changes.find((c) => c.kind === "assign")!;
+  assert.match(p.issues[0].story!.result, /leaves radio range/, "the card warns about the stretch out of radio range");
+  const planned = p.createdT + step.etaS!;
+  const task = w.sim.tasks.get(step.task!)!;
+  w.until(planned + 15 * 60);
+  assert.equal(task.status, "done", "delivered");
+  assert.ok(task.doneT! <= planned + 10 * 60, `arrived ${Math.round((task.doneT! - planned) / 60)} min after the planned time`);
+  assert.ok(w.sim.events.some((e) => e.vehicle === step.vehicle && /continuing its approved route/.test(e.text)), "kept driving when out of contact");
+});

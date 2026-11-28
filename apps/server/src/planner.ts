@@ -34,6 +34,8 @@ const NODE_BUDGET = 150_000;
 const CANDIDATES = 12;
 /** vehicles that can't do a job, listed one by one on its card (with the reason); the rest are summarised */
 const MAX_UNABLE_LISTED = 8;
+/** link quality a route point needs to count as "in radio contact" (above the lost-link threshold, with margin) */
+const COVER_Q = 0.15;
 
 // ---------------------------------------------------------------- cost model (minutes-equivalent)
 /** weight of each minute of travel, by priority */
@@ -74,6 +76,8 @@ interface Option {
   drops?: string;
   /** priority of the task it drops, for the ranked objective */
   dropsPriority?: number;
+  /** deliveries: the same command with the pre-approved "keep driving when out of radio range" behaviour */
+  runCarryOn?: () => void;
   /** ranked cost in the scenario's objective order (set by run) */
   vec?: number[];
   /** not fully evaluated because closer candidates exist: summarised as "+N more" on the card */
@@ -91,7 +95,7 @@ type Need =
   | { kind: "relay"; key: string; at: LonLat; covers: string[]; jammed: boolean }
   | { kind: "search"; key: string; task: Task };
 
-interface Action { run: () => void; check: () => string | null; issue: string; alts: Map<string, () => void>; edges?: number[]; covers?: string[] }
+interface Action { run: () => void; check: () => string | null; issue: string; alts: Map<string, () => void>; edges?: number[]; covers?: string[]; carryOn?: boolean }
 
 /** Energy left after driving `m` metres (UGV). */
 const afterDrive = (p: VehicleProfile, energy: number, m: number, kg = 0) => energy - energyForMetres(p, m, kg);
@@ -731,7 +735,7 @@ export class Planner {
         issues.push({
           kind: "comms", key: n.key, draftIdx: idx !== null ? [idx] : [], needsYou: tradeoffs(o),
           story: {
-            headline: `Lost contact with ${list(n.covers)}`,
+            headline: `Lost contact with ${listShort(n.covers)}`,
             what: n.jammed
               ? "Enemy radio jamming near the border is blocking their radios. Without contact they stop and wait."
               : "They are too far away for their radios to reach base. Without contact they stop and wait.",
@@ -776,6 +780,14 @@ export class Planner {
         const idx = stepFor(i);
         const steps = idx !== null ? [idx] : [];
         if (o) { const r = this.reconStep(n, o, busy, drafts); if (r !== null) steps.push(r); }
+        // a route beyond radio range: the rover stops when it loses contact, so a relay goes with it (or we say so)
+        const escort = o ? this.relayEscort(n, o, busy, drafts) : null;
+        if (escort && idx !== null && o?.runCarryOn) {
+          drafts[idx].run = o.runCarryOn;
+          (drafts[idx] as { carryOn?: boolean }).carryOn = true;
+          drafts[idx].reasons = [...(drafts[idx].reasons ?? []), { label: "Out of radio range", value: `${escort.text}: keeps driving its approved route and reports back in range`, tone: "warn" }];
+        }
+        if (escort?.idx !== undefined) steps.push(escort.idx);
         // the blocked rover hands its load over: it must not keep driving into the blockage
         let handBack: number | null = null;
         if (n.blockedAhead && o && o.vehicle !== n.blockedAhead.vehicle) {
@@ -800,7 +812,7 @@ export class Planner {
         const t = n.task;
         const due = t.deadline !== undefined ? `, needed by ${this.clock(t.deadline)}` : "";
         issues.push({
-          kind: "task", key: n.key, draftIdx: steps, needsYou: tradeoffs(o, t, n.overridden),
+          kind: "task", key: n.key, draftIdx: steps, needsYou: [...tradeoffs(o, t, n.overridden), ...(o && escort && escort.idx === undefined ? [`${o.vehicle} drives ${escort.text} with no relay: you will not see it there`] : [])],
           ...this.decideByDeadline(t, o),
           story: ((): DraftStory => {
             const to = plainSite(this.sim.siteName(t.to!));
@@ -818,10 +830,12 @@ export class Planner {
               steps: [
                 ...(handBack !== null ? [{ vehicle: n.blockedAhead!.vehicle, text: "turns back to base on a road that avoids the blockage", d: handBack }] : []),
                 ...(o && idx !== null ? [{ vehicle: o.vehicle, text: o.plain ?? "delivers it", d: idx }] : []),
-                ...(steps.length > 1 ? [{ vehicle: drafts[steps[1]].vehicle, text: "flies over the route first to check it is safe", d: steps[1] }] : []),
+                ...steps.slice(1).filter((d) => drafts[d].kind === "recon").map((d) => ({ vehicle: drafts[d].vehicle, text: "flies over the route first to check it is safe", d })),
+                ...(escort?.idx !== undefined ? [{ vehicle: drafts[escort.idx].vehicle, text: `flies a relay post so you can still see ${o!.vehicle} where its route leaves radio range (${escort.text})`, d: escort.idx }] : []),
               ],
               result: o
                 ? `Arrives ${this.when(o.etaS ?? 0)}` + (late === undefined ? "." : late > 0 ? `: ${mins(late)} after the deadline.` : `: ${mins(-late)} before the deadline.`)
+                  + (escort ? ` Its route leaves radio range (${escort.text}): it keeps driving its approved route and reports back when in range${escort.idx === undefined ? "; no aircraft is free to relay, so you will not see it out there" : ""}.` : "")
                 : "No vehicle is free right now. SHEPHERD tries again as soon as one is.",
               tone: !o ? "warn" : late !== undefined && late > 0 ? "warn" : "ok",
               focus: [this.sim.site(t.to!), ...(o ? [this.posOf(o.vehicle)!].filter(Boolean) : [])],
@@ -838,7 +852,7 @@ export class Planner {
             ? "You flagged the suggested route as under enemy observation, so it must be avoided."
             : t.note ? `${t.note}.` : t.requester ? `Requested by ${t.requester}.` : "Its vehicle had to drop it.",
           solution: o
-            ? `${o.phrase}.` + (steps.length > 1 ? ` ${drafts[steps[1]].summary}` : "")
+            ? `${o.phrase}.` + steps.slice(1).map((d) => ` ${drafts[d].summary}`).join("")
             : `No vehicle can take it right now (${summarize(options[i])}). SHEPHERD re-plans when one frees up.`,
         });
         if (!o) this.noSolution(n.key, `No vehicle can take ${t.label} now: ${summarize(options[i])}`);
@@ -888,8 +902,8 @@ export class Planner {
     const pid = `P${++this.seq}`;
     const changes: Change[] = drafts.map((d, i) => {
       const id = `${pid}-${i + 1}`;
-      const { key, run, check, alts, edges, covers, ...rest } = d;
-      this.actions.set(id, { run, check, issue: key, alts, edges, covers });
+      const { key, run, check, alts, edges, covers, carryOn, ...rest } = d as typeof d & { carryOn?: boolean };
+      this.actions.set(id, { run, check, issue: key, alts, edges, covers, carryOn });
       this.markHandled(key);
       return { ...rest, id, verifies: covers, status: "pending" };
     });
@@ -1040,6 +1054,7 @@ export class Planner {
         value: `arrives ${this.clock(arrive)}`,
         note: `${km(plan.lengthM)} · ${pct(sc.fraction)} scouted · ${pct(after)} battery after${preempt ? ` · drops ${preempt.label}` : ""}`,
         run: () => this.sim.cmdDeliver(r.id, task.id, plan.factor),
+        runCarryOn: () => this.sim.cmdDeliver(r.id, task.id, plan.factor, true),
         draft: {
           kind: "assign", vehicle: r.id, task: task.id,
           title: `${r.id} delivers ${task.cargo?.kg} kg ${task.cargo?.kind} to ${destName}`,
@@ -1296,6 +1311,66 @@ export class Planner {
   }
 
   /** P1/P2 delivery on a poorly scouted route: add a recon aircraft flying it ahead. */
+  /**
+   * Radio coverage along a delivery route. Ground vehicles stop and hold when they lose contact (lost-link
+   * doctrine), so a route that runs beyond the FSP's radio range (and any relay already up) stalls. Find that
+   * stretch and send an aircraft to hold a relay post over it as part of the same decision. Returns the step, or
+   * only a description of the uncovered stretch when no aircraft is free (the card then warns about the stops).
+   */
+  private relayEscort(need: Extract<Need, { kind: "deliver" }>, opt: Option, busy: Set<string>, drafts: (Draft & { key: string; run: () => void; check: () => string | null; alts: Map<string, () => void> })[]): { idx?: number; text: string } | null {
+    if (!opt.path || opt.path.length < 2) return null;
+    const pf = this.sim.profile(opt.vehicle);
+    const q = (d: number, range: number) => 1 - (d / range) ** 2;
+    // relays up (or on their way), and until when they can stay before flying home to swap batteries
+    const stayUntil = (v: Simulation["vehicles"][number], post: LonLat) => {
+      const r = v.report, vp = this.sim.profile(r.id);
+      const rate = energyForMinutes(vp, 1) * airEffect(vp, weatherAt(this.sim.known, post), 0).energyFactor;
+      return this.sim.t + Math.max(0, (r.energy - this.sim.bingo(r, post)) / rate) * 60;
+    };
+    const relayPosts: { at: LonLat; range: number; untilT: number }[] = [
+      ...this.sim.relays().map((v) => ({ at: v.state.pos, range: v.profile.relayRangeM, untilT: stayUntil(v, v.state.pos) })),
+      ...this.sim.vehicles.filter((v) => v.mode.kind === "goto" && v.mode.label === "relay").map((v) => { const at = (v.mode as { target: LonLat }).target; return { at, range: v.profile.relayRangeM, untilT: stayUntil(v, at) }; }),
+    ];
+    // a point is in contact if the FSP reaches it, or a relay that will still be on station when the rover gets there
+    const covered = (p: LonLat, t: number) => {
+      const jam = this.sim.jamFactor(p, false);
+      return q(haversineM(p, this.sim.fsp), pf.radioRangeM * jam) >= COVER_Q
+        || relayPosts.some((r) => r.untilT >= t && q(haversineM(p, r.at), r.range * jam) >= COVER_Q);
+    };
+    // sample the route every ~500 m, with the time the rover passes each point (proportional along the route)
+    const pts: LonLat[] = [];
+    for (let i = 0; i < opt.path.length; i++) if (!pts.length || haversineM(pts.at(-1)!, opt.path[i]) > 500 || i === opt.path.length - 1) pts.push([opt.path[i][0], opt.path[i][1]]);
+    const eta = opt.etaS ?? 0;
+    const out = pts.filter((p, i) => !covered(p, this.sim.t + (eta * i) / Math.max(1, pts.length - 1)));
+    if (!out.length) return null;
+    const lengthM = out.length * 500;
+    const text = `about ${km(lengthM)} out of radio range`;
+    // post: over the middle of the uncovered stretch, pulled toward the FSP until the relay itself keeps its link
+    let at = centroid(out);
+    const relayRadio = PROFILE_DEFAULTS["uav.multirotor"].radioRangeM * 0.85;
+    for (let k = 0; k < 10 && haversineM(at, this.sim.fsp) > relayRadio * 0.9; k++) at = [at[0] + (this.sim.fsp[0] - at[0]) * 0.15, at[1] + (this.sim.fsp[1] - at[1]) * 0.15];
+    busy.add(opt.vehicle);
+    const best = keepBest(this.relayOptions(at, [opt.vehicle], busy), CANDIDATES).filter((x) => x.feasible).sort((a, b) => a.cost - b.cost)[0];
+    if (!best?.draft) return { text };
+    busy.add(best.vehicle);
+    const to = this.sim.siteName(need.task.to!);
+    drafts.push({
+      ...best.draft,
+      key: `escort:${need.task.id}:${this.seq}`, task: undefined, verifies: [opt.vehicle],
+      title: `${best.vehicle} keeps ${opt.vehicle} in radio contact on the way to ${to}`,
+      summary: `${best.vehicle} holds a relay post where ${opt.vehicle}'s route leaves radio range (${text}), so it does not stop and wait.`,
+      reasons: [
+        { label: "Route out of radio range", value: text, tone: "warn" },
+        ...(best.draft.reasons ?? []).filter((r) => r.label !== "Restores link to"),
+      ],
+      ifRejected: `${opt.vehicle} stops whenever it loses contact on the way to ${to} and waits for a relay; the delivery is late.`,
+      run: () => this.sim.cmdRelay(best.vehicle, at, 300, `Keep ${opt.vehicle} in radio contact on the way to ${to}`),
+      check: () => this.stillAble(best.vehicle),
+      alts: new Map(),
+    });
+    return { idx: drafts.length - 1, text };
+  }
+
   private reconStep(need: Extract<Need, { kind: "deliver" }>, opt: Option, busy: Set<string>, drafts: (Draft & { key: string; run: () => void; check: () => string | null; alts: Map<string, () => void> })[]): number | null {
     if (need.task.priority > 2 || !opt.path || (opt.scoutedFraction ?? 1) >= 0.6) return null;
     busy.add(opt.vehicle);
@@ -1380,7 +1455,8 @@ export class Planner {
     if (!c || !a || c.status !== "pending") return;
     if (action === "approve") {
       const fresh = c.kind === "assign" || c.kind === "relay" ? this.freshOption(c, alternative ?? c.vehicle) : undefined;
-      const run = fresh?.run ?? (alternative ? a.alts.get(alternative) : a.run);
+      // the step was planned for a route out of radio range: the fresh command keeps the pre-approved carry-on
+      const run = (fresh && a.carryOn && !alternative ? fresh.runCarryOn : undefined) ?? fresh?.run ?? (alternative ? a.alts.get(alternative) : a.run);
       if (!run) return;
       const why = this.approvalProblem(c, alternative);
       if (why) {
@@ -1801,6 +1877,11 @@ function pathLength(p: LonLat[]): number {
 function summarize(os: Option[]): string {
   const notes = os.map((o) => `${o.vehicle} ${o.note}`);
   return notes.slice(0, 3).join("; ") + (notes.length > 3 ? ` (+${notes.length - 3} more)` : "");
+}
+
+/** For headlines: at most three names, then "and N more" (the full list stays in the details and the event log). */
+function listShort(ids: string[]) {
+  return ids.length <= 4 ? list(ids) : `${ids.slice(0, 3).join(", ")} and ${ids.length - 3} more`;
 }
 
 function list(ids: string[]) {

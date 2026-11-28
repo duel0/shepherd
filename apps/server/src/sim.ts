@@ -73,6 +73,9 @@ export interface Vehicle {
   depleted: boolean;
   lostLink: boolean;
   lostAt: number;
+  /** pre-approved lost-link behaviour for this trip: the route was planned knowing it leaves radio range, so on
+   *  losing contact it keeps driving its approved route (delivers, heads home) instead of stopping to wait */
+  continueOnLostLink?: boolean;
   announced: Set<string>;
   /** sim time the aircraft landed at the FSP (battery swap clock) */
   landedAt?: number;
@@ -321,7 +324,7 @@ export class Simulation {
   }
 
   /** Delivery: load at the FSP if needed, then drive to the destination. */
-  cmdDeliver(id: string, taskId: string, edgeFactor?: (e: number) => number) {
+  cmdDeliver(id: string, taskId: string, edgeFactor?: (e: number) => number, continueOnLostLink = false) {
     const v = this.vehicle(id)!;
     const task = this.tasks.get(taskId)!;
     // Taking over someone else's task: the previous carrier no longer owns it.
@@ -331,6 +334,7 @@ export class Simulation {
     }
     this.unassign(id);
     this.assign(task, id);
+    v.continueOnLostLink = continueOnLostLink;
     const dest: Leg = { to: this.site(task.to!), toName: task.to!, action: "deliver", edgeFactor };
     const hasCargo = carries(v.state.payload, task.cargo);
     if (hasCargo) { v.legs = []; this.startDrive(v, dest); return; }
@@ -568,6 +572,7 @@ export class Simulation {
   /** Release whatever the vehicle was doing: deliveries go back to pending, continuous tasks pause. */
   private unassign(id: string, reason?: string) {
     const v = this.vehicle(id)!;
+    v.continueOnLostLink = false;
     // a vehicle that drops its current job can't keep the next one either
     if (v.queued) {
       const q = this.tasks.get(v.queued);
@@ -848,12 +853,14 @@ export class Simulation {
     if (!v.lostLink && s.link < LINK_LOST) {
       v.lostLink = true;
       v.lostAt = this.t;
-      this.emit(id, "crit", "link-lost", air ? "Lost link · failsafe return to base" : `Lost link${s.jammed ? " (jamming)" : ""} · holding position`);
+      const carryOn = !air && v.continueOnLostLink;
+      this.emit(id, carryOn ? "warn" : "crit", "link-lost", air ? "Lost link · failsafe return to base"
+        : carryOn ? "Out of radio range as planned · continuing its approved route" : `Lost link${s.jammed ? " (jamming)" : ""} · holding position`);
       if (air && !goingHome) {
         this.unassign(id);
         v.mode = { kind: "goto", target: this.fsp, then: "land", label: "RTB" };
         s.order = "RTB · lost link";
-      } else if (!air) s.status = "lost-link";
+      } else if (!air && !carryOn) s.status = "lost-link";
       v.report = { ...v.report, contact: false };
       this.triggers.push(`${id} lost link`);
     } else if (v.lostLink && s.link >= LINK_RESTORED) {
@@ -867,7 +874,7 @@ export class Simulation {
   private place(v: Vehicle, dt: number): void {
     const s = v.state, m = v.mode;
     if (s.status === "lost" || v.depleted) { s.spd = 0; return; }
-    if (v.lostLink && !isAir(s.type)) { s.spd = 0; s.status = "lost-link"; return; }
+    if (v.lostLink && !isAir(s.type) && !v.continueOnLostLink) { s.spd = 0; s.status = "lost-link"; return; }
     if (s.faults.includes("motor")) { s.spd = 0; if (!isAir(s.type)) s.status = "holding"; return; }
     if (s.status === "landed" && m.kind === "hold") {
       s.spd = 0;

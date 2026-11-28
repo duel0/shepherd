@@ -10,9 +10,9 @@ let awaiting: string[] = [];
 
 const rtb = sim.cmdRtb.bind(sim), deliver = sim.cmdDeliver.bind(sim), relay = sim.cmdRelay.bind(sim), recon = sim.cmdRecon.bind(sim), recovery = sim.cmdRecovery.bind(sim);
 sim.cmdRtb = (vehicle, reason, factor) => { intents.push({ kind: "rtb", vehicle, reason, factors: factor ? sim.roads.g.edges.map((_, i) => factor(i)) : undefined }); rtb(vehicle, reason, factor); };
-sim.cmdDeliver = (vehicle, task, factor) => {
-  intents.push({ kind: "assign", vehicle, task, factors: sim.roads.g.edges.map((_, i) => factor?.(i) ?? 1) });
-  deliver(vehicle, task, factor);
+sim.cmdDeliver = (vehicle, task, factor, continueOnLostLink) => {
+  intents.push({ kind: "assign", vehicle, task, factors: sim.roads.g.edges.map((_, i) => factor?.(i) ?? 1), continueOnLostLink });
+  deliver(vehicle, task, factor, continueOnLostLink);
 };
 sim.cmdRelay = (vehicle, at, radius, label) => { intents.push({ kind: "relay", vehicle, at, radius, label }); relay(vehicle, at, radius, label); };
 sim.cmdRecon = (vehicle, path, label) => { intents.push({ kind: "recon", vehicle, path, label }); recon(vehicle, path, label); };
