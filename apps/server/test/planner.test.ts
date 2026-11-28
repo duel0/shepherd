@@ -354,3 +354,54 @@ test("search and queued-job commands pass the server's command batch", async () 
   assert.ok(res2.ok, res2.detail);
   assert.equal(w.sim.queuedTask("ROVER-1"), req.id);
 });
+
+// ---- dependable at scale: jamming, relays and fast-forward with 50 and 200 vehicles
+/** Every ground unit out of contact for over 2 min has a relay on its way or is reported as unreachable: none silently lost. */
+function unaccounted(w: World): string[] {
+  const relayed = new Set(w.planner.proposals.flatMap((p) => p.changes).filter((c) => c.kind === "relay" && c.status === "approved").flatMap((c) => c.verifies ?? []));
+  const reported = w.sim.events.filter((e) => /No feasible relay/.test(e.text)).map((e) => e.text);
+  return w.sim.vehicles.filter((v) => !v.report.contact && !v.spec.type.startsWith("uav") && !v.depleted && w.sim.t - v.report.lastContact > 120)
+    .map((v) => v.spec.id).filter((id) => !relayed.has(id) && !reported.some((t) => new RegExp(`\\b${id}\\b(?!-)`).test(t)));
+}
+
+const scaled = async (n: 50 | 200) => {
+  const { readFileSync } = await import("node:fs");
+  const { ScenarioSchema } = await import("@shepherd/shared");
+  return ScenarioSchema.parse(JSON.parse(readFileSync(new URL(`../../../data/scenarios/lt-brigade45-0310-x${n}.json`, import.meta.url), "utf8")));
+};
+
+test("scale: copied relays wait landed at base, so jamming still cuts units off", async () => {
+  const w = new World(await scaled(200)); w.checks = [];
+  assert.equal(w.v("RELAY-1-1").state.status, "landed", "a copied relay starts on standby at the FSP");
+  w.until(at("03:13") + 60);
+  const cut = w.sim.vehicles.filter((v) => !v.report.contact && !v.spec.type.startsWith("uav"));
+  assert.ok(cut.length >= 5, `the 03:13 jamming cuts units off (${cut.length})`);
+});
+
+test("scale: with 50 vehicles SHEPHERD restores contact after the 03:13 jamming, using the fastest drone", async () => {
+  const w = new World(await scaled(50)); w.checks = [];
+  w.until(at("03:14"));
+  const relay = w.planner.proposals.flatMap((p) => p.changes).find((c) => c.kind === "relay");
+  assert.ok(relay, "a relay is proposed");
+  // pausing a scouting run is not 'value lost': the HAWK 4 min away beats a relay 28 min away at base
+  assert.match(relay!.vehicle, /^HAWK-2/, `chosen ${relay!.vehicle}`);
+  w.operator = (p, h) => h.planner.approveAll(p.id);
+  w.until(at("03:35"));
+  const cut = w.sim.vehicles.filter((v) => !v.report.contact && !v.spec.type.startsWith("uav") && !v.depleted);
+  assert.ok(cut.length <= 2, `most units back in contact (still out: ${cut.map((v) => v.spec.id).join(", ")})`);
+  assert.deepEqual(unaccounted(w), [], "no unit silently lost");
+});
+
+test("scale: with 200 vehicles units are split between several relays, and a long jump stays fast", async () => {
+  const sc = await scaled(200);
+  const t0 = performance.now();
+  const sim = new World(sc).sim; sim.seek(at("03:14"));
+  assert.ok(performance.now() - t0 < 6000, `fast-forward to 03:14 took ${Math.round(performance.now() - t0)} ms`);
+  const w = new World(sc); w.checks = [];
+  w.operator = (p, h) => h.planner.approveAll(p.id);
+  w.until(at("03:35"));
+  const relays = w.planner.proposals.flatMap((p) => p.changes).filter((c) => c.kind === "relay" && c.status === "approved");
+  assert.ok(relays.length >= 2, `several relays sent (${relays.length})`);
+  assert.deepEqual(unaccounted(w), [], "no unit silently lost");
+  for (const c of w.planner.proposals.flatMap((p) => p.changes)) assert.ok(c.alternatives.length <= 30, `${c.title}: ${c.alternatives.length} alternatives`);
+});

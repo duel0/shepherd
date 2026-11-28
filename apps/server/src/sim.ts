@@ -47,6 +47,7 @@ export const SCOUT_FRESH_S = 30 * 60;
 
 type Leg = { to: LonLat; toName: string; action: "load" | "deliver" | "home" | null; edgeFactor?: (e: number) => number };
 
+type ObservedMode = { mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number; queued?: string };
 export type Mode =
   | { kind: "drive"; leg: Leg; route: Route; cum: number[]; progressM: number }
   | { kind: "patrol"; a: LonLat; b: LonLat; toB: boolean }
@@ -160,7 +161,9 @@ export class Simulation {
   private coverage = new Map<string, number>();
   private fired = new Set<number>();
   private scriptT: number[];
-  private observedModes = new Map<string, { mode: Mode; depleted: boolean; destroyed?: boolean; epoch: number; queued?: string }>();
+  /** What the last report said about each vehicle's activity. A cheap shallow snapshot is kept every report; the
+   *  callback-free deep copy that crosses the worker boundary is made only when a frame is actually built. */
+  private observedModes = new Map<string, { raw: ObservedMode; clean?: ObservedMode }>();
   private knownTasks = new Map<string, Task>();
 
   constructor(readonly scenario: Scenario, readonly roads: Roads, private dem: Dem, private waterways: Map<string, LonLat[]> = new Map()) {
@@ -287,6 +290,8 @@ export class Simulation {
       state.taskId = `T-${id}`;
     }
     this.place(v, 0);
+    // an aircraft that starts on a hold order at the FSP is on the ground, charged and on standby
+    if (o.kind === "hold" && isAir(spec.type) && this.atFsp(v)) { state.status = "landed"; state.order = "on standby at FSP"; }
     v.prev.hdg = state.hdg;
     updateSensors(state, v.prev, 0, 0, this.dem);
     return v;
@@ -756,7 +761,8 @@ export class Simulation {
       imu: { ...v.state.imu }, gnss: { ...v.state.gnss }, power: { ...v.state.power }, faults: [...v.state.faults],
     };
     // Strip callbacks from routes: only received facts cross the worker boundary.
-    this.observedModes.set(v.spec.id, JSON.parse(JSON.stringify({ mode: v.mode, depleted: v.depleted, destroyed: v.destroyed, epoch: v.epoch, queued: v.queued })));
+    // Strip callbacks lazily (observedMode): a deep copy of every route on every report made long jumps at 200 vehicles take ~20 s.
+    this.observedModes.set(v.spec.id, { raw: { mode: { ...v.mode } as Mode, depleted: v.depleted, destroyed: v.destroyed, epoch: v.epoch, queued: v.queued } });
   }
 
   /** Energy an aircraft must keep to fly home from `from` (with reserve): below it, it returns. */
@@ -1155,6 +1161,12 @@ export class Simulation {
     return this.vehicles.map((v) => v.report);
   }
 
+  /** The last reported activity of a vehicle, without callbacks (safe to clone and send to the planner worker). */
+  private observedMode(id: string): ObservedMode {
+    const e = this.observedModes.get(id)!;
+    return (e.clean ??= JSON.parse(JSON.stringify(e.raw)) as ObservedMode);
+  }
+
   /** An immutable operator picture, never a copy of the simulator's hidden state. */
   observedFrame(): ObservedFrame {
     for (const task of this.tasks.values()) {
@@ -1165,7 +1177,7 @@ export class Simulation {
     return structuredClone({
       t: this.t,
       environment: this.known,
-      vehicles: this.vehicles.map((v) => ({ spec: v.spec, report: v.report, ...this.observedModes.get(v.spec.id)!, recoveryAt: v.recoveryAt })),
+      vehicles: this.vehicles.map((v) => ({ spec: v.spec, report: v.report, ...this.observedMode(v.spec.id), recoveryAt: v.recoveryAt })),
       tasks: [...this.knownTasks.values()], zones: this.zones, coverage: [...this.coverage],
     });
   }
@@ -1328,7 +1340,7 @@ export class Simulation {
   routes(): Record<string, RoutePath> {
     const out: Record<string, RoutePath> = {};
     for (const v of this.vehicles) {
-      const mode = this.observedModes.get(v.spec.id)?.mode;
+      const mode = this.observedModes.get(v.spec.id)?.raw.mode;
       if (mode?.kind === "river") out[v.spec.id] = this.elevated(mode.path, mode.path);
       else if (mode?.kind === "drive") out[v.spec.id] = this.elevated(mode.route, mode.route.path);
     }
