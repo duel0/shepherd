@@ -18,7 +18,7 @@
     "@react-three/drei": "^9.114.0",
     "@react-three/fiber": "^8.17.10",
     "@shepherd/shared": "*",
-    "maplibre-gl": "^4.7.1",
+    "maplibre-gl": "^6.4.1",
     "mgrs": "^2.2.0",
     "milsymbol": "^2.2.0",
     "pmtiles": "^4.5.0",
