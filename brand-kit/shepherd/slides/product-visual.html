@@ -1,0 +1,127 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Visual only (transparent PNG): continuation of planning-visual.html (panels 4-6). ROVER-5 is on its way with
+     the medical when the plan fails (battery, jamming); SHEPHERD re-plans; you decide. Same map, fleet, positions
+     and style as the planning visual. Rendered by render-visuals.mjs to pitch/visual-product.png. -->
+<script src="../../../node_modules/milsymbol/dist/milsymbol.js"></script>
+<link rel="stylesheet" href="../../../node_modules/maplibre-gl/dist/maplibre-gl.css">
+<script src="../../../node_modules/maplibre-gl/dist/maplibre-gl.js"></script>
+<style>
+@font-face{font-family:J;src:url("../../fonts/Jockey One/JockeyOne-Regular.ttf")}
+@font-face{font-family:I;src:url("../../fonts/Inter/Inter-Regular.ttf");font-weight:400}
+@font-face{font-family:I;src:url("../../fonts/Inter/Inter-SemiBold.ttf");font-weight:600}
+@font-face{font-family:M;src:url("../../fonts/JetBrains Mono/JetBrainsMono-Bold.ttf");font-weight:700}
+html,body{margin:0;background:transparent;color:#ebf3f7;font-family:I}
+#v{position:relative;width:1700px;height:640px;display:grid;grid-template-columns:1fr 56px 1fr 56px 0.78fr;align-items:stretch}
+.p{position:relative;background:#0b0f11;border:1px solid #ebf3f72e;border-radius:12px;overflow:hidden}
+.p.you{border-color:#dfb84499}
+.hd{position:absolute;left:22px;top:20px;right:22px;display:flex;align-items:center;gap:14px;z-index:4}
+.hd .n{width:46px;height:46px;border-radius:50%;background:#dfb844;color:#0d1215;display:grid;place-items:center;font:400 30px J;flex:none}
+.hd b{font:400 32px/1 J;letter-spacing:.5px}
+.ft{position:absolute;left:22px;right:22px;bottom:20px;font:400 21px/1.35 I;color:#c9d1d5;z-index:4}
+.ft em{font-style:normal;color:#ebf3f7;font-weight:600}
+svg.m{position:absolute;left:0;top:80px;width:100%;height:440px}
+.bm{position:absolute;left:0;right:0;top:80px;height:440px}
+.bm::after{content:"";position:absolute;inset:0;background:linear-gradient(#0b0f1166,#0b0f1100 25%,#0b0f1100 75%,#0b0f11aa)}
+.bm canvas{filter:brightness(1.6) contrast(1.15)}
+.maplibregl-ctrl-attrib{display:none!important}
+.arrow{display:grid;place-items:center}
+.arrow svg{width:42px;height:42px}
+.lbl{position:absolute;z-index:3;font:700 15px M;letter-spacing:1px;padding:3px 8px;border-radius:4px;background:#0d1215f2;white-space:nowrap}
+.card{position:absolute;left:22px;right:22px;top:86px;background:#1a2024;border-radius:10px;border:1px solid #ebf3f726;border-left:5px solid #dfb844;padding:20px}
+.card .k{font:700 14px M;letter-spacing:2px;color:#dfb844;margin-bottom:12px}
+.card .row{font:500 19px I;padding:7px 0;border-top:1px solid #ebf3f714;display:grid;grid-template-columns:22px 1fr;gap:8px}
+.card .row:first-of-type{border-top:0}
+.card .row i{width:12px;height:12px;border-radius:50%;margin-top:6px}
+.card .yes{margin-top:18px;background:#ebf3f7;color:#000;font:700 22px M;letter-spacing:2px;padding:15px;border-radius:6px;text-align:center;box-shadow:0 0 0 6px #ebf3f72a}
+.card .btns{display:flex;gap:10px;margin-top:18px}.card .btns .yes{flex:1;margin-top:0}
+.card .nob{font:700 20px M;letter-spacing:2px;padding:15px 16px;border-radius:6px;border:1.5px solid #ebf3f7aa;color:#ebf3f7}
+.card .menu{margin:8px 0 0 auto;width:330px;background:#0d1215;border:1px solid #ebf3f733;border-radius:6px;box-shadow:0 14px 30px #000b;overflow:hidden}
+.card .menu div{font:500 17px I;padding:10px 14px;border-top:1px solid #ebf3f714;color:#c9d1d5}.card .menu div:first-child{border-top:0}
+.card .no{margin-top:10px;text-align:center;font:700 15px M;letter-spacing:2px;color:#929a9d}
+</style></head><body>
+<div id="v">
+  <div class="p" id="p1"><div class="hd"><span class="n">4</span><b>THE PLAN FAILS</b></div><div class="bm"></div><svg class="m" viewBox="0 0 640 440" preserveAspectRatio="xMinYMin meet"></svg>
+    <div class="ft"><em>ROVER-3's battery fails</em> and jamming cuts ROVER-2 and ROVER-4 off. ROVER-5 is still on its way.</div></div>
+  <div class="arrow"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="p" id="p2"><div class="hd"><span class="n">5</span><b>SHEPHERD RE-PLANS</b></div><div class="bm"></div><svg class="m" viewBox="0 0 640 440" preserveAspectRatio="xMinYMin meet"></svg>
+    <div class="ft"><em>Three drones get new orders, together.</em> The medical keeps going.</div></div>
+  <div class="arrow"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="p you" id="p3"><div class="hd"><span class="n">6</span><b>YOU DECIDE</b></div>
+    <div class="card"><div class="k">2 PROBLEMS · 3 DRONES</div>
+      <div class="row"><i style="background:#c12d30"></i><span><b>ROVER-3</b> home · <b>ROVER-6</b> takes its ammo</span></div>
+      <div class="row"><i style="background:#f09d24"></i><span><b>HAWK-2</b> relays for ROVER-2 and ROVER-4</span></div>
+      <div class="btns"><div class="yes">✓ YES TO ALL</div><div class="nob">✗ NO ▾</div></div>
+      <div class="menu"><div>No, don't do this</div><div>Use another drone</div><div>Avoid this route if possible</div><div>Never use this route</div></div></div>
+    <div class="ft"><em>One click to approve</em>, or say no and steer it.</div></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const all = (c) => ms.ColorMode(c, c, c, c, c);
+const BG = "#0D1215", FRIEND = "#80D4F5", DIM = "#80D4F555", CRIT = "#C12D30", WARN = "#F09D24", SITE = "#242A2D", SITEF = "#C9D2D6";
+const UAV = "SFAPMFQ----", RELAY = "SFAPMFQR---", UGV = "SFGPEVU----", USV = "SFSPCU----";
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// shared world: base, units, roads, river, jamming area, a fleet of ~24 drones
+const BASE = [70, 70], COY2 = [520, 330], COY3 = [120, 380], R3 = [330, 170], R2 = [470, 250], R4 = [440, 290], R6 = [170, 92], R5 = [62, 170], H2 = [250, 140];
+const JAM = [470, 270], POST = [405, 225];
+const ROAD_COY2 = "M70 70 C 200 60, 300 110, 340 180 S 470 300, 520 330", ROAD_COY3 = "M70 70 C 60 180, 160 260, 120 380";
+const r = rng(5), others = [];
+const types = [UAV, UGV, USV, UGV, UAV, RELAY];
+while (others.length < 18) {
+  const x = 40 + r() * 570, y = 30 + r() * 380;
+  const near = [BASE, COY2, COY3, R3, R2, R4, R6, R5, H2].some(([a, b]) => Math.hypot(a - x, b - y) < 55) || others.some(([a, b]) => Math.hypot(a - x, b - y) < 48);
+  if (!near) others.push([x, y, types[others.length % types.length]]);
+}
+let mapsReady = 0;
+function panel(id) {
+  const svg = document.querySelector(`#${id} svg.m`), box = document.getElementById(id);
+  const add = (tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, x] of Object.entries(a)) e.setAttribute(k, x); svg.appendChild(e); return e; };
+  const sym = (sidc, [x, y], fill, size, frame = BG, icon = BG) => {
+    const s = new ms.Symbol(sidc, { size, colorMode: all(fill), frameColor: all(frame), iconColor: all(icon), outlineWidth: 2, outlineColor: BG, strokeWidth: 3.2 });
+    const a = s.getAnchor(), z = s.getSize();
+    add("image", { href: s.toDataURL(), x: x - a.x, y: y - a.y, width: z.width, height: z.height });
+  };
+  const lbl = ([x, y], text, color, border) => { const d = document.createElement("div"); d.className = "lbl"; d.textContent = text; const k = svg.clientWidth / 640; d.style.left = `${x * k}px`; d.style.top = `${80 + y * k}px`; d.style.color = color; d.style.border = `1.5px solid ${border}`; box.appendChild(d); };
+  // real dark basemap of the corridor (southern Lithuania) under the schematic
+  const m = new maplibregl.Map({ container: box.querySelector(".bm"), style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+    bounds: [[25.0, 54.2], [25.5, 54.45]], interactive: false, attributionControl: false, fadeDuration: 0, preserveDrawingBuffer: true });
+  m.on("load", () => { for (const l of m.getStyle().layers) if (l.type === "symbol") m.setLayoutProperty(l.id, "visibility", "none"); m.once("idle", () => { mapsReady++; }); });
+  sym("SFGPUSS----F", BASE, SITE, 36, SITEF, SITEF); lbl([BASE[0] - 50, BASE[1] - 62], "BASE", "#c9d1d5", "#ebf3f744");
+  sym("SFGPUCA----E", COY2, SITE, 36, SITEF, SITEF); lbl([COY2[0] - 120, COY2[1] + 26], "2ND COY", "#c9d1d5", "#ebf3f744");
+  sym("SFGPUCA----E", COY3, SITE, 36, SITEF, SITEF); lbl([COY3[0] + 28, COY3[1] - 12], "3RD COY", "#c9d1d5", "#ebf3f744");
+  return { add, sym, lbl };
+}
+// ROVER-5 halfway along the route it was given in panel 3 (base area -> 3rd Coy)
+const R5_ROUTE = `M${R5[0]} ${R5[1]} C 70 230, 160 280, ${COY3[0]} ${COY3[1]}`, R5NOW = [123, 291];
+const line = (add, d, w, dash = "", glow = true, color = "#ebf3f7") => { if (glow) add("path", { d, fill: "none", stroke: color, "stroke-opacity": 0.18, "stroke-width": w * 3, "stroke-linecap": "round" }); add("path", { d, fill: "none", stroke: color, "stroke-width": w, "stroke-linecap": "round", "stroke-dasharray": dash }); };
+{ // 4: the plan fails
+  const { add, sym, lbl } = panel("p1");
+  add("circle", { cx: JAM[0], cy: JAM[1], r: 80, fill: "#f09d24", "fill-opacity": 0.1, stroke: "#f09d24", "stroke-width": 2, "stroke-dasharray": "6 6" });
+  for (const [x, y, sd] of others) sym(sd, [x, y], FRIEND, 26);
+  line(add, R5_ROUTE, 3, "", false);
+  sym("SFGPUCA----E", COY3, SITE, 36, SITEF, SITEF);
+  sym(UGV, R5NOW, FRIEND, 30); lbl([R5NOW[0] + 22, R5NOW[1] - 10], "ROVER-5 · MEDICAL", "#ebf3f7", "#ebf3f755");
+  sym(UGV, R6, FRIEND, 30); lbl([R6[0] + 22, R6[1] - 36], "ROVER-6", "#ebf3f7", "#ebf3f755");
+  sym(UAV, H2, FRIEND, 30); lbl([H2[0] - 40, H2[1] - 46], "HAWK-2", "#ebf3f7", "#ebf3f755");
+  sym(UGV, R2, WARN, 30); sym(UGV, R4, WARN, 30);
+  sym(UGV, R3, CRIT, 34, BG, "#EBF3F7"); lbl([R3[0] - 22, R3[1] - 48], "ROVER-3 · BATTERY 17 %", "#ff8a7e", "#ff4d3d");
+  lbl([JAM[0] - 110, JAM[1] - 108], "JAMMED · NO CONTACT", "#f5c27a", "#f09d24");
+}
+{ // 5: three drones get new orders; ROVER-5 keeps going
+  const { add, sym, lbl } = panel("p2");
+  add("circle", { cx: JAM[0], cy: JAM[1], r: 80, fill: "#f09d24", "fill-opacity": 0.06, stroke: "#f09d24", "stroke-opacity": 0.5, "stroke-width": 2, "stroke-dasharray": "6 6" });
+  for (const [x, y, sd] of others) sym(sd, [x, y], DIM, 26, "#0D121577", "#0D121577");
+  line(add, R5_ROUTE, 3, "", false, "#929a9d");
+  line(add, `M${R3[0]} ${R3[1]} C 300 110, 200 70, ${BASE[0] + 18} ${BASE[1] + 4}`, 3.5, "10 8");
+  line(add, `M${R6[0]} ${R6[1]} C 250 90, 310 120, 340 180 S 470 300, ${COY2[0]} ${COY2[1]}`, 5);
+  line(add, `M${H2[0]} ${H2[1]} L ${POST[0]} ${POST[1]}`, 3, "4 8");
+  add("circle", { cx: POST[0], cy: POST[1], r: 16, fill: "none", stroke: "#ebf3f7", "stroke-width": 2.5, "stroke-dasharray": "4 4" });
+  sym("SFGPUCA----E", COY3, SITE, 36, SITEF, SITEF);
+  sym(UGV, R5NOW, DIM, 30, "#0D121577", "#0D121577"); lbl([R5NOW[0] + 22, R5NOW[1] - 10], "ROVER-5 · CARRIES ON", "#929a9d", "#ebf3f733");
+  sym(UGV, R2, WARN, 30); sym(UGV, R4, WARN, 30);
+  sym(UGV, R3, CRIT, 34, BG, "#EBF3F7"); lbl([R3[0] - 22, R3[1] - 48], "ROVER-3 → HOME", "#ff8a7e", "#ff4d3d");
+  sym(UGV, R6, FRIEND, 30, "#EBF3F7"); lbl([R6[0] + 22, R6[1] - 36], "ROVER-6 → AMMO", "#ebf3f7", "#ebf3f799");
+  sym(UAV, H2, FRIEND, 30, "#EBF3F7"); lbl([H2[0] - 40, H2[1] - 46], "HAWK-2 → RELAY", "#ebf3f7", "#ebf3f799");
+}
+window.slideReady = () => mapsReady >= 2;
+</script>
+</body></html>

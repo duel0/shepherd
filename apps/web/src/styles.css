@@ -758,6 +758,9 @@ body.resizing .map-wrap { pointer-events: none; } /* the map must not steal the 
 .p-all { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .issue.routine { border-left-color: var(--accent); }
 .issue.tradeoff { border-left-color: var(--crit); }
+
+/* breathing room between the card's content (NEEDS YOU, DECIDE BY, hand-off) and its buttons */
+.issue .ch-actions { margin-top: 12px; }
 .after-action { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--surface-2); }
 .review-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .review-heading h3 { margin: 0; }
