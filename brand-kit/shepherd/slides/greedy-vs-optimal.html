@@ -21,9 +21,11 @@ html,body{margin:0;background:#0d1215}
 h1{position:absolute;left:110px;top:104px;margin:0;font:400 60px/1 J;letter-spacing:.5px}
 h1 em{font-style:normal;color:#dfb844}
 .panels{position:absolute;left:110px;right:110px;top:96px;display:grid;grid-template-columns:1fr 1fr;gap:40px}
-.ph{font:400 54px/1 J;letter-spacing:1px;padding:0 0 16px}
-.greedy .ph{color:#929a9d}.opt .ph{color:#dfb844}
-.mapbox{position:relative;height:670px;border:1px solid #ebf3f71f;border-radius:6px;overflow:hidden}
+.ph{display:flex;align-items:baseline;gap:22px;padding:0 0 16px}
+.ph b{font:400 54px/1 J;letter-spacing:1px;font-weight:400}
+.ph span{font:400 22px/1.2 I;color:#929a9d}.opt .ph span{color:#c9d1d5}.opt .ph span em{font-style:normal;color:#dfb844;font-weight:600}
+.greedy .ph b{color:#929a9d}.opt .ph b{color:#dfb844}
+.mapbox{position:relative;height:600px;border:1px solid #ebf3f71f;border-radius:6px;overflow:hidden}
 .opt .mapbox{border-color:#dfb84499}
 .map{position:absolute;inset:0}
 .ink{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:visible}
@@ -31,9 +33,11 @@ h1 em{font-style:normal;color:#dfb844}
 .note.red{color:#ff8a7e}.note.yel{color:#dfb844}.note.wht{color:#ebf3f7}
 .note small{display:block;font:400 18px I;color:#c9d1d5;margin-top:3px}
 .maplibregl-ctrl-attrib{display:none!important}
-.result{margin-top:26px;display:flex;align-items:center;gap:18px;font:600 50px/1 I;letter-spacing:-.5px}
+.result{margin-top:22px;display:flex;align-items:center;gap:18px;font:600 50px/1 I;letter-spacing:-.5px}
 .result .mk{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font:700 36px I;flex:none}
 .result.bad .mk{background:#ff4d3d;color:#0d1215}.result.ok .mk{background:#50d477;color:#0d1215}
+.res-detail{margin:10px 0 0 80px;font:20px M;letter-spacing:1px;color:#929a9d}
+.res-detail b{color:#ebf3f7;font-weight:700}.res-detail .late{color:#ff8a7e}.res-detail .ok{color:#50d477}
 .result.bad em{font-style:normal;color:#ff6a5c}.result.ok em{font-style:normal;color:#50d477}
 /* map markers */
 .dest{display:flex;align-items:center;gap:10px;font:700 18px M;letter-spacing:2px;white-space:nowrap}
@@ -53,8 +57,8 @@ h1 em{font-style:normal;color:#dfb844}
   <div class="grid"></div>
   <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
   <div class="panels">
-    <section class="panel greedy"><div class="ph">GREEDY</div><div class="mapbox"><div class="map" id="m-greedy"></div></div><div class="result" id="r-greedy"></div></section>
-    <section class="panel opt"><div class="ph">SHEPHERD</div><div class="mapbox"><div class="map" id="m-optimal"></div></div><div class="result" id="r-optimal"></div></section>
+    <section class="panel greedy"><div class="ph"><b>GREEDY</b><span>Most urgent job first, then the best free rover for it</span></div><div class="mapbox"><div class="map" id="m-greedy"></div></div><div class="result" id="r-greedy"></div><div class="res-detail" id="d-greedy"></div></section>
+    <section class="panel opt"><div class="ph"><b>SHEPHERD</b><span id="opt-how"></span></div><div class="mapbox"><div class="map" id="m-optimal"></div></div><div class="result" id="r-optimal"></div><div class="res-detail" id="d-optimal"></div></section>
   </div>
   <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div>
   <div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
@@ -106,7 +110,13 @@ function panel(key) {
   box.innerHTML = late.length
     ? `<span class="mk">✕</span><span>${late.map((x) => `${x.cargo.kind[0].toUpperCase()}${x.cargo.kind.slice(1)} <em>${x.doneMin - x.deadlineMin} min late</em>`).join(", ")}</span>`
     : `<span class="mk">✓</span><span>Both <em>on time</em></span>`;
+  // real arrival vs deadline for each job
+  document.getElementById(`d-${key}`).innerHTML = r.result.map((x) => {
+    const lt = x.doneMin > x.deadlineMin;
+    return `${x.cargo.kind.toUpperCase()} <b>${x.doneMin} min</b> <span class="${lt ? "late" : "ok"}">${lt ? "✕" : "✓"}</span> due ${x.deadlineMin}`;
+  }).join("&nbsp;&nbsp;·&nbsp;&nbsp;");
 }
+document.getElementById("opt-how").innerHTML = `Every job against every rover, together · <em>${Math.round(D.optimal.solveMs)} ms</em>`;
 /** A hand-drawn loop around a box (two slightly different passes, like a marker). */
 function loop(cx, cy, rx, ry, seed) {
   let d = "";
