@@ -21,6 +21,7 @@ export interface ReviewInput {
   plan: PlanState;
   monitor: MonitorState;
 }
+export type AfterActionSnapshot = ReturnType<AfterActionArchive["snapshot"]>;
 
 /** Session-local, read-only audit of received information; no simulation reference.
  * Retains history independently of the live UI's last-50 events / last-30 plans.

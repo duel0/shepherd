@@ -205,10 +205,9 @@ function planLayers(
 }
 import { localHms, simDate, zuluHm } from "./time";
 
-import { DEM_SOURCE, EXAGGERATION } from "./tiles";
+import { BASEMAP_STYLE, DEM_SOURCE, EXAGGERATION } from "./tiles";
 
-// Dev basemap (needs internet). Replaced by local PMTiles for the offline demo build.
-const STYLE = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
+const STYLE = BASEMAP_STYLE;
 type RGB = [number, number, number];
 type P3 = [number, number, number];
 const NEUTRAL: RGB = [174, 184, 189];

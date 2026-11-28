@@ -2,26 +2,28 @@
 // the store. Deliveries done / on time / late, how fast SHEPHERD re-plans, who made the decisions, and how long
 // robots were out of contact (robot-minutes, summed). Values are plain text; a small status mark carries the state, never colour alone.
 import { useStore } from "./store";
+import type { MonitorState, Proposal, Task } from "@shepherd/shared";
 
 const min = (s: number) => Math.round(s / 60);
 
-export function Scoreboard() {
+export function Scoreboard({ review }: { review?: { tasks: Task[]; proposals: Proposal[]; monitor: MonitorState; t: number } } = {}) {
   const plan = useStore((s) => s.plan);
   const monitor = useStore((s) => s.monitor);
-  const t = useStore((s) => s.t);
-  const tasks = (plan?.tasks ?? []).filter((x) => x.type === "deliver");
+  const liveT = useStore((s) => s.t);
+  const t = review?.t ?? liveT;
+  const tasks = (review?.tasks ?? plan?.tasks ?? []).filter((x) => x.type === "deliver");
   const done = tasks.filter((x) => x.status === "done");
   const onTime = done.filter((x) => x.deadline === undefined || (x.doneT ?? Infinity) <= x.deadline);
   const late = done.length - onTime.length;
   const overdue = tasks.filter((x) => x.status !== "done" && x.deadline !== undefined && t > x.deadline).length;
 
-  const proposals = plan?.proposals ?? [];
+  const proposals = review?.proposals ?? plan?.proposals ?? [];
   const avgMs = proposals.length ? proposals.reduce((a, p) => a + p.solveMs, 0) / proposals.length : 0;
   const decided = proposals.flatMap((p) => p.changes).filter((c) => c.decidedBy);
   const byOperator = decided.filter((c) => c.decidedBy === "operator").length;
   const byShepherd = decided.length - byOperator;
 
-  const lost = (monitor?.anomalies ?? []).filter((a) => a.kind === "telemetry");
+  const lost = (review?.monitor.anomalies ?? monitor?.anomalies ?? []).filter((a) => a.kind === "telemetry");
   const lostS = lost.reduce((a, x) => a + Math.max(0, (x.resolvedT ?? t) - x.openedT), 0);
   const stillLost = lost.filter((x) => x.resolvedT === undefined).length;
 

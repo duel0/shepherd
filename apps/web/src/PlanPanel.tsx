@@ -146,11 +146,13 @@ function ProposalCard({ p, focusId }: { p: Proposal; focusId?: string }) {
 /** How SHEPHERD found this plan (inside the card's "Why this plan"). */
 function HowChosen({ p }: { p: Proposal }) {
   const s = p.search;
+  const qualityLabel = s.quality === "feasible" ? "feasible assignment"
+    : s.quality === "best-within-budget" ? "best found within budget" : "proven optimal assignment";
   const gain = s.greedyCost > 0 ? Math.round((1 - s.cost / s.greedyCost) * 100) : 0;
   return (
     <div className="how-body">
       <div className="more-h mono">HOW SHEPHERD CHOSE</div>
-      <div>Best of {s.possiblePlans} possible plan{s.possiblePlans > 1 ? "s" : ""}, worked out in {p.solveMs} ms{gain > 0 ? `, ${gain}% better than a quick first pick` : ""}.</div>
+      <div>{qualityLabel} · worked out in {p.solveMs} ms{gain > 0 ? `, ${gain}% better than a quick first pick` : ""}.</div>
       <div><span className="label">TRIGGERED BY</span> {p.triggers.join(" · ")}</div>
       <div><span className="label">METHOD</span> {s.method}</div>
       <div><span className="label">PLANS CHECKED</span> {s.possiblePlans} possible · {s.nodes} partial plans explored</div>

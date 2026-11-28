@@ -1,10 +1,11 @@
 {
   "schema": "shepherd.evaluation/v1",
   "harness": "apps/server/test/harness.ts",
-  "inputAndEngineSha256": "728d8aa04d1822e52b06ed1cb4c51ab2551f8b0814aa8613db240360edc63269",
+  "inputAndEngineSha256": "e5dbf2af13d4a3452ea8892dedc526fcbb07efcb35782280250556690bcb9d47",
   "set": "evaluation",
   "repetitions": 2,
   "conditions": "Same scenario data, scripted disturbances, ask-all authority and immediate approval policy. Strategies lead to different subsequent observations through their own actions.",
+  "isolationCaveat": "These are in-process harness runs. The harness constructs the planner on the authoritative Simulation, unlike the live worker mirror. Results do not establish observed-only isolation or live-path equivalence.",
   "timingCaveat": "Reported compute time sums proposal solveMs. The current harness planner also runs branch and bound for baseline strategies. These timings do not establish isolated solver speed or live worker latency.",
   "rows": [
     {
@@ -13,26 +14,26 @@
         "set": "evaluation",
         "strategy": "priority-rule",
         "authority": "ask-all",
-        "deliveriesDone": 4,
+        "deliveriesDone": 3,
         "deliveriesTotal": 6,
         "deadlinesMet": 0,
         "deadlinesMissed": 2,
         "primaryMet": 0,
         "primaryMissed": 1,
-        "valueDelivered": 130,
-        "energyUsed": 9.747,
+        "valueDelivered": 120,
+        "energyUsed": 9.762,
         "reassignments": 0,
         "strandedVehicles": 0,
-        "plans": 12,
-        "computeMs": 90.8
+        "plans": 11,
+        "computeMs": 50.7
       },
       "reportedComputeMs": [
-        90.8,
-        76.5
+        50.7,
+        43.1
       ],
       "wallMs": [
-        6126.5159,
-        5694.4661
+        1769.5416,
+        1627.4232000000002
       ]
     },
     {
@@ -43,24 +44,24 @@
         "authority": "ask-all",
         "deliveriesDone": 4,
         "deliveriesTotal": 6,
-        "deadlinesMet": 0,
-        "deadlinesMissed": 2,
+        "deadlinesMet": 1,
+        "deadlinesMissed": 1,
         "primaryMet": 0,
         "primaryMissed": 1,
-        "valueDelivered": 130,
-        "energyUsed": 9.995,
+        "valueDelivered": 160,
+        "energyUsed": 9.879,
         "reassignments": 0,
         "strandedVehicles": 1,
-        "plans": 10,
-        "computeMs": 60.7
+        "plans": 11,
+        "computeMs": 46.7
       },
       "reportedComputeMs": [
-        60.7,
-        57.6
+        46.7,
+        48.5
       ],
       "wallMs": [
-        5401.0157,
-        5423.4725
+        1851.6538,
+        1894.8123999999998
       ]
     },
     {
@@ -71,24 +72,24 @@
         "authority": "ask-all",
         "deliveriesDone": 4,
         "deliveriesTotal": 6,
-        "deadlinesMet": 0,
-        "deadlinesMissed": 2,
+        "deadlinesMet": 1,
+        "deadlinesMissed": 1,
         "primaryMet": 0,
         "primaryMissed": 1,
-        "valueDelivered": 130,
-        "energyUsed": 9.995,
+        "valueDelivered": 160,
+        "energyUsed": 10.015,
         "reassignments": 0,
         "strandedVehicles": 1,
-        "plans": 10,
-        "computeMs": 62.7
+        "plans": 11,
+        "computeMs": 42.1
       },
       "reportedComputeMs": [
-        62.7,
-        57.6
+        42.1,
+        41
       ],
       "wallMs": [
-        5318.486399999998,
-        5249.983500000002
+        1743.5078000000003,
+        1721.8918000000012
       ]
     },
     {
@@ -104,75 +105,75 @@
         "primaryMet": 2,
         "primaryMissed": 2,
         "valueDelivered": 230,
-        "energyUsed": 9.259,
-        "reassignments": 3,
-        "strandedVehicles": 0,
-        "plans": 12,
-        "computeMs": 447.2
-      },
-      "reportedComputeMs": [
-        447.2,
-        428.2
-      ],
-      "wallMs": [
-        9718.376300000004,
-        9541.790399999998
-      ]
-    },
-    {
-      "metrics": {
-        "scenario": "eval-mass-casualty",
-        "set": "evaluation",
-        "strategy": "greedy",
-        "authority": "ask-all",
-        "deliveriesDone": 5,
-        "deliveriesTotal": 8,
-        "deadlinesMet": 2,
-        "deadlinesMissed": 2,
-        "primaryMet": 2,
-        "primaryMissed": 2,
-        "valueDelivered": 230,
-        "energyUsed": 9.259,
-        "reassignments": 3,
-        "strandedVehicles": 0,
-        "plans": 12,
-        "computeMs": 420.4
-      },
-      "reportedComputeMs": [
-        420.4,
-        434.5
-      ],
-      "wallMs": [
-        9495.906000000003,
-        9485.303699999997
-      ]
-    },
-    {
-      "metrics": {
-        "scenario": "eval-mass-casualty",
-        "set": "evaluation",
-        "strategy": "optimal",
-        "authority": "ask-all",
-        "deliveriesDone": 5,
-        "deliveriesTotal": 8,
-        "deadlinesMet": 2,
-        "deadlinesMissed": 2,
-        "primaryMet": 2,
-        "primaryMissed": 2,
-        "valueDelivered": 230,
-        "energyUsed": 9.118,
+        "energyUsed": 8.547,
         "reassignments": 3,
         "strandedVehicles": 0,
         "plans": 11,
-        "computeMs": 439.9
+        "computeMs": 210
       },
       "reportedComputeMs": [
-        439.9,
-        424
+        210,
+        197.9
       ],
       "wallMs": [
-        9530.50420000001,
-        9327.630699999994
+        3795.099399999999,
+        3766.3066000000017
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-mass-casualty",
+        "set": "evaluation",
+        "strategy": "greedy",
+        "authority": "ask-all",
+        "deliveriesDone": 5,
+        "deliveriesTotal": 8,
+        "deadlinesMet": 2,
+        "deadlinesMissed": 2,
+        "primaryMet": 2,
+        "primaryMissed": 2,
+        "valueDelivered": 230,
+        "energyUsed": 8.547,
+        "reassignments": 3,
+        "strandedVehicles": 0,
+        "plans": 11,
+        "computeMs": 205.7
+      },
+      "reportedComputeMs": [
+        205.7,
+        199.6
+      ],
+      "wallMs": [
+        3901.099699999999,
+        3805.705600000001
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-mass-casualty",
+        "set": "evaluation",
+        "strategy": "optimal",
+        "authority": "ask-all",
+        "deliveriesDone": 5,
+        "deliveriesTotal": 8,
+        "deadlinesMet": 2,
+        "deadlinesMissed": 2,
+        "primaryMet": 2,
+        "primaryMissed": 2,
+        "valueDelivered": 230,
+        "energyUsed": 8.363,
+        "reassignments": 3,
+        "strandedVehicles": 0,
+        "plans": 10,
+        "computeMs": 193.3
+      },
+      "reportedComputeMs": [
+        193.3,
+        195
+      ],
+      "wallMs": [
+        3614.9588000000003,
+        3684.3617000000013
       ]
     },
     {
@@ -181,26 +182,26 @@
         "set": "evaluation",
         "strategy": "priority-rule",
         "authority": "ask-all",
-        "deliveriesDone": 3,
+        "deliveriesDone": 2,
         "deliveriesTotal": 7,
         "deadlinesMet": 1,
         "deadlinesMissed": 2,
         "primaryMet": 1,
         "primaryMissed": 1,
-        "valueDelivered": 120,
-        "energyUsed": 11.566,
+        "valueDelivered": 110,
+        "energyUsed": 10.867,
         "reassignments": 6,
         "strandedVehicles": 0,
-        "plans": 14,
-        "computeMs": 218.6
+        "plans": 13,
+        "computeMs": 130.8
       },
       "reportedComputeMs": [
-        218.6,
-        265.6
+        130.8,
+        129.4
       ],
       "wallMs": [
-        6864.435100000002,
-        7948.085800000001
+        2284.6299999999974,
+        2237.276300000005
       ]
     },
     {
@@ -209,26 +210,26 @@
         "set": "evaluation",
         "strategy": "greedy",
         "authority": "ask-all",
-        "deliveriesDone": 3,
+        "deliveriesDone": 2,
         "deliveriesTotal": 7,
         "deadlinesMet": 1,
         "deadlinesMissed": 2,
         "primaryMet": 1,
         "primaryMissed": 1,
-        "valueDelivered": 120,
-        "energyUsed": 11.566,
+        "valueDelivered": 110,
+        "energyUsed": 10.867,
         "reassignments": 6,
         "strandedVehicles": 0,
-        "plans": 14,
-        "computeMs": 259.5
+        "plans": 13,
+        "computeMs": 128.3
       },
       "reportedComputeMs": [
-        259.5,
-        223.2
+        128.3,
+        133.4
       ],
       "wallMs": [
-        7286.210500000001,
-        6779.124299999996
+        2441.1829999999973,
+        2419.6142000000036
       ]
     },
     {
@@ -244,19 +245,19 @@
         "primaryMet": 1,
         "primaryMissed": 1,
         "valueDelivered": 120,
-        "energyUsed": 11.568,
-        "reassignments": 6,
+        "energyUsed": 11.643,
+        "reassignments": 7,
         "strandedVehicles": 0,
-        "plans": 15,
-        "computeMs": 243.3
+        "plans": 14,
+        "computeMs": 137.7
       },
       "reportedComputeMs": [
-        243.3,
-        224.1
+        137.7,
+        137.8
       ],
       "wallMs": [
-        6874.544999999998,
-        6846.350500000015
+        2625.791299999997,
+        2649.638500000001
       ]
     }
   ],
@@ -393,6 +394,5 @@
         }
       ]
     }
-  ],
-  "isolationCaveat": "These are in-process harness runs. The harness constructs the planner on the authoritative Simulation, unlike the live worker mirror. Results do not establish observed-only isolation or live-path equivalence."
+  ]
 }

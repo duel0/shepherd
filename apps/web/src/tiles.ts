@@ -1,18 +1,30 @@
-// Tile sources shared by the main map and the sensor feed.
-// Dev: public endpoints. For the offline demo these get mirrored locally.
+// Bundled maps shared by the operator, injector and simulated sensor feed.
+import maplibregl from "maplibre-gl";
+import { Protocol } from "pmtiles";
 import type { RasterDEMSourceSpecification, RasterSourceSpecification } from "maplibre-gl";
+
+// Register once at module scope, not in individual React effects.
+const protocol = new Protocol();
+const localMap = (file: string) => new URL(`${import.meta.env.BASE_URL}maps/${file}`, location.href).href;
+maplibregl.addProtocol("pmtiles", (params, controller) => protocol.tile({
+  ...params,
+  // A portable style cannot embed the laptop hostname or either frontend port.
+  url: params.url.replace("pmtiles://corridor.pmtiles", `pmtiles://${localMap("corridor.pmtiles")}`),
+}, controller));
+export const BASEMAP_STYLE = `${import.meta.env.BASE_URL}maps/style.json`;
 
 /** Terrain: AWS Terrain Tiles (Mapzen terrarium encoding, open data). */
 export const DEM_SOURCE: RasterDEMSourceSpecification = {
   type: "raster-dem",
-  tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+  tiles: [`pmtiles://${localMap("terrain.pmtiles")}/{z}/{x}/{y}`],
   encoding: "terrarium",
   tileSize: 256,
-  maxzoom: 14,
+  minzoom: 6,
+  maxzoom: 12,
   attribution: "Terrain: Mapzen / AWS Terrain Tiles",
 };
 
-/** Satellite imagery for the camera views. */
+/** Optional online imagery, enabled explicitly; the default camera uses local vectors. */
 export const SATELLITE_SOURCE: RasterSourceSpecification = {
   type: "raster",
   tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],

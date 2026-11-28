@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { World, at } from "./harness";
+import { World, at, baseScenario } from "./harness";
 import { PlannerHost } from "../src/planner-host";
 import { Monitor } from "../src/monitor";
 import { executeBatch } from "../src/commands";
@@ -128,6 +128,34 @@ test("real worker computes proposals, dispatches intents and confirms receipts",
     const recovered = await host.request({ frame: w.sim.observedFrame(), triggers: ["restart"] });
     assert.equal(recovered.intents.length, 0, "restart must not replay previously dispatched commands");
     assert.ok(recovered.plan.proposals.flatMap((p) => p.changes).some((c) => c.id === assigned.id && c.status === "approved"));
+  } finally { host.close(); }
+});
+
+test("out-of-range delivery approval survives the worker and command batch", { timeout: 30_000 }, async () => {
+  const { sim } = new World({ ...baseScenario(), script: [] });
+  sim.seek(595);
+  sim.inject({ kind: "request", to: "COY3", priority: 1, cargo: { kind: "medical", kg: 120 }, label: "medical" });
+  sim.seek(605);
+  const host = new PlannerHost(10_000);
+  try {
+    const reply = await host.request({ frame: sim.observedFrame(), triggers: ["new request"] });
+    const proposal = reply.plan.proposals.find((p) => p.changes.some((c) => c.kind === "assign" && sim.tasks.get(c.task!)?.to === "COY3"));
+    assert.ok(proposal);
+    const step = proposal.changes.find((c) => c.kind === "assign" && sim.tasks.get(c.task!)?.to === "COY3")!;
+    const vehicle = sim.vehicle(step.vehicle)!;
+    const task = sim.tasks.get(step.task!)!;
+    assert.equal(reply.intents.length, 0, "a proposal cannot authorize lost-link continuation");
+    assert.notEqual(vehicle.continueOnLostLink, true);
+    assert.match(proposal.issues.find((i) => i.changeIds.includes(step.id))!.story!.result, /leaves radio range/);
+    const decision = await host.request({ frame: sim.observedFrame(), triggers: [], decision: { type: "approve-all", proposalId: proposal.id } });
+    assert.ok(decision.intents.some((i) => i.kind === "assign" && i.task === task.id && i.continueOnLostLink === true));
+    assert.notEqual(vehicle.continueOnLostLink, true, "the worker cannot mutate the authoritative vehicle");
+    const receipt = executeBatch(sim, decision.intents);
+    assert.equal(receipt.ok, true, receipt.detail);
+    assert.equal(vehicle.continueOnLostLink, true);
+    sim.seek(proposal.createdT + step.etaS! + 10 * 60);
+    assert.equal(task.status, "done", "the approved route completes through the production dispatch path");
+    assert.ok(sim.events.some((e) => e.vehicle === step.vehicle && /continuing its approved route/.test(e.text)));
   } finally { host.close(); }
 });
 

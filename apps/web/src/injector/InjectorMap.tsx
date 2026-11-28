@@ -10,8 +10,9 @@ import type { LonLat, RoadCondition, RoutePath, Site, VehicleState, WeatherCell,
 import { haversineM, weatherAt } from "@shepherd/shared";
 import { useStore } from "../store";
 import { iconPx, siteIcon, symbolFontReady, vehicleIcon } from "../symbols";
+import { BASEMAP_STYLE } from "../tiles";
 
-const STYLE = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
+const STYLE = BASEMAP_STYLE;
 const RED: [number, number, number] = [255, 77, 61];
 
 export type Tool = "select" | "jam" | "request" | "weather" | "road";

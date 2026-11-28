@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import { destination, haversineM, type VehicleState, type VehicleType } from "@shepherd/shared";
 import { useStore } from "./store";
-import { DEM_SOURCE, SATELLITE_SOURCE } from "./tiles";
+import { BASEMAP_STYLE, DEM_SOURCE, SATELLITE_SOURCE } from "./tiles";
 import { hdg3, mgrs } from "./format";
 import { simDate, zuluHms } from "./time";
 
@@ -83,9 +83,11 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
     const first = useStore.getState().vehicles.find((x) => x.id === id);
     if (!first) return;
     const cam = CAMERA[first.type];
+    // Schematic local terrain by default; real imagery is an explicit online option.
+    const onlineImagery = import.meta.env.VITE_ONLINE_IMAGERY === "true";
     const m = new maplibregl.Map({
       container: el.current!,
-      style: {
+      style: onlineImagery ? {
         version: 8,
         sources: { sat: SATELLITE_SOURCE, dem: DEM_SOURCE },
         layers: [
@@ -95,7 +97,7 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
         // Terrain only for aircraft: close to the ground the DEM mesh produces spikes, and
         // the corridor is flat enough that imagery alone reads correctly at eye level.
         ...(first.type.startsWith("uav") ? { terrain: { source: "dem", exaggeration: 1 } } : { sky: SKY }),
-      },
+      } : BASEMAP_STYLE,
       center: destination(first.pos, first.hdg, cam.ahead),
       zoom: cam.zoom,
       pitch: cam.pitch,
@@ -106,6 +108,11 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
       fadeDuration: 0,
     });
     m.on("load", () => {
+      if (!onlineImagery) {
+        m.addSource("dem", DEM_SOURCE);
+        if (first.type.startsWith("uav")) m.setTerrain({ source: "dem", exaggeration: 1 });
+        else m.setSky(SKY);
+      }
       // River channel: imagery barely shows a 25 m river, so draw it (width in metres, ≈0.7 m/px at z17).
       const rivers = useStore.getState().waterways;
       m.addSource("rivers", {

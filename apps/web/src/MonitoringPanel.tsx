@@ -4,14 +4,16 @@ import { useStore } from "./store";
 import { send } from "./ws";
 import { TaskBoard } from "./PlanPanel";
 import { ago } from "./time";
+import { AfterActionPanel } from "./AfterActionPanel";
 
 const PLANNER_STATE: Record<string, string> = { idle: "READY", busy: "WORKING", error: "ERROR", waiting: "WAITING" };
 
 export function MissionsPanel() {
+  const [review, setReview] = useState(false);
   const plan = useStore((s) => s.plan);
   const tasks = plan?.tasks ?? [];
   const t = useStore((s) => s.t);
-  return <aside className="panel plan"><h2>Tasks</h2><Scoreboard /><TaskBoard tasks={tasks} t={t} /></aside>;
+  return <aside className="panel plan"><h2>Tasks</h2><Scoreboard /><TaskBoard tasks={tasks} t={t} /><button className="btn" aria-expanded={review} onClick={() => setReview(!review)}>{review ? "Close review" : "Review the night"}</button>{review && <AfterActionPanel />}</aside>;
 }
 
 export function MonitoringPanel() {

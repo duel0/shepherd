@@ -141,11 +141,26 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
   - Vincenzo progress: event replay after seek fixed; live WebSocket/worker/batch storyline, separate route-override,
     and relay receipt regressions pass. Offline PMTiles basemap/terrain and local camera fallback are implemented;
     both frontend builds pass. **Not done:** fresh-cache visual/offline rehearsal is blocked because browser access
-    is unavailable (native Chrome access approval timed out); Cemre's external-font task is also still pending.
-    Frontend changes remain uncommitted until the required browser check is possible.
+    is unavailable; Cemre's self-hosted fonts are now integrated from main.
+    Frontend changes were saved in the user-requested local checkpoint `74615cf`; browser acceptance remains open.
   - Additional reliability fix: a reproduced structured-clone failure no longer leaves the planner host busy.
     Startup failures, malformed worker replies, worker exits, wrong IDs and concurrent requests now have
     recovery regressions; failed replies preserve the last good checkpoint. This does not replace offline/UI acceptance.
+  - 2026-11-28 review: pulled main through `24cc7dd` on `vincenzo-demo-review-2026-11-28`, preserved the
+    local offline work in backup stashes, and resolved the proof-label conflict inside the new decision-card layout.
+    Typecheck, all 77 server tests, all 5 frontend tests and both production builds pass. This includes offline
+    archive decoding, the live storyline, event uniqueness, route override and the 200-vehicle scenario.
+    Fresh-cache visual/offline acceptance is still open: browser discovery reports "The browser access host is unavailable".
+    Native-browser fallback was also attempted; the tool stopped because URL-policy enforcement is unsupported
+    for that Windows browser. No visual or Wi-Fi-off acceptance is claimed. Both live frontend style endpoints
+    return HTTP 200 and the review endpoint responds with the current session.
+  - 2026-11-28 integration: preserved all local work in `74615cf`, then merged `origin/main` through `e16fe98`
+    without conflicts. Typecheck, 94 server tests, 6 frontend tests and both builds pass. An additional targeted
+    production-worker/command-batch regression passes: out-of-range delivery continuation requires approval,
+    crosses the worker boundary, and completes the simulated route. Both evaluation reports were regenerated.
+    Visual/offline acceptance remains open: the browser host is unavailable, and automatic review rejected
+    selecting the existing Chrome window because it contained an unrelated private LinkedIn session.
+    This merge is local; no remote push or physical-radio connection was performed.
 - [ ] **2. Integration** (P1, challenge deliverable, currently missing).
   - CoT export for ATAK / TAK: vehicles (APP-6 type), last known positions and approved routes as Cursor-on-Target over UDP/TCP.
   - Documented JSON / WebSocket API (read fleet, plans, tasks; send decisions) with a short example client.
@@ -154,7 +169,10 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
   - Vincenzo progress: opt-in CoT UDP/TCP exporter, observed-state read APIs, decision example client and
     `docs/INTEGRATION.md` implemented with loopback/live-server tests. **Not done:** a real ATAK/WinTAK receiver
     endpoint is needed for rendering acceptance; do not claim a demonstrated vehicle adapter.
-- [ ] **3. Evaluation** (P1, needs Francesco's task 2).
+    No TAK receiver was identified during this session. The user's SpeedyBee F405 V4 runs ArduPilot; drone
+    telemetry is a separate MAVLink integration, not TAK rendering acceptance. Windows currently exposes no serial
+    device; physical connection and adapter implementation remain pending. No flight commands were sent.
+- [x] **3. Evaluation** (P1, needs Francesco's task 2).
   - Strategy comparison on identical information: simple priority rule · current planner · new planner · exhaustive
     reference on tiny cases. Metrics: objectives done, deadlines met, energy, reassignments, compute time.
   - Greedy vs optimal on a stress scenario where they differ.
@@ -162,12 +180,23 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
   - Vincenzo progress: Francesco's harness is now published at `088ae43` and has been exercised in an isolated
     checkout. `scripts/evaluate.ts` prints the three available rollout strategies plus cost-only/ranked/exhaustive
     tiny references. Two repetitions agree; numbers and caveats are in `docs/evaluation-results.md` and
-    `docs/EVALUATION.md`. **Not done:** the harness is not integrated on main and is in-process on authoritative
-    simulation state; an identical-observation old/new production comparison still needs a common observed-frame runner.
+    `docs/EVALUATION.md`. The harness is now integrated from main. `npm run evaluate` has been rerun on the
+    current engine with two matching repetitions per scenario/strategy; reports are refreshed.
+    `npm run evaluate:observed` now compares priority-rule, greedy, older cost-only objective, ranked exact and
+    ranked budgeted planning in fresh production workers receiving one identical serialized observed frame.
+    Frame hashes, no-command assertions, hidden-state/source-immutability and scarce-vehicle regressions are included.
+    Results for slides are in `docs/observed-evaluation-results.md`: greedy proposes one task, ranked two; both
+    predict one primary deadline missed. This is a prediction comparison, not mission completion. The older
+    objective uses today's vehicle model, not a historical engine. Rollout metrics retain their information-isolation caveat.
 - [ ] **4. After-action view** (P2): timeline of the night (events, plans, decisions), ending on Cemre's scoreboard.
   - Vincenzo progress: `/api/after-action` now archives visible events, proposals, decisions, execution transitions
     and observed task results, with reset isolation and explicit retention limits. Unit and live-path tests cover it.
-    **Not done:** timeline renderer and Cemre scoreboard integration; browser verification remains unavailable.
+    TASKS → **Review the night** now renders chronological history with type filters, pagination, retention warnings,
+    a five-second refresh, stale-session rejection and Cemre's scoreboard computed from archived data.
+    Regression coverage includes reset-session isolation and retained-history pagination.
+    Validation after these additions: typecheck, all 79 server tests, all 6 frontend tests and both production
+    builds pass; both evaluation commands complete. The live review API returns the active session.
+    **Not done:** browser visual verification, blocked by the browser runtime as described under task 1.
 - [ ] **5. Later** (P2): anytime planning (feasible plan fast, improved within the time limit, labelled "feasible /
       best within time / proven optimal"); explicit re-plan conditions (deadline threatened, resource freed, big improvement).
   - Pending coordination with Francesco: streaming improved solutions and claiming optimality require changes to
@@ -177,9 +206,10 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
     Periodic/event planning and the approval gate remain in place. A budgeted assignment search is now implemented
     and checked against an independent exhaustive reference on 120 scalar/ranked cases; the real worker exposes
     explicit feasible / best-within-budget / proven-optimal metadata through an opt-in internal request.
-    The default live path remains exact until the local proof-label UI update can be visually checked and committed.
-    Intermediate proposal streaming, material-improvement thresholds and integration with Francesco's newer planner
-    are still pending; this task is not complete.
+    The default live path remains exact; the proof-label UI is committed locally but still awaits visual acceptance.
+    Francesco's newer planner is now integrated. Intermediate proposal streaming, material-improvement thresholds
+    remain pending; this task is not complete. The opt-in budgeted path is now exercised against the updated
+    exact planner on the identical-observation battery and scarcity frames; a claimed optimum must match exact objectives.
 
 ---
 
