@@ -141,14 +141,13 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 <!-- v7: integration -->
 <div class="v" id="v7"><div class="integ">
   <svg class="wires" viewBox="0 0 1700 560"></svg>
-  <div class="box" style="left:0;top:20px"><span class="tag now">TODAY</span><div class="k">IN · DRONES & SENSORS</div><b>Fleet & sensor telemetry</b><span>Position, battery, link, faults; SAPIENT sensor networks <i class="soon">next</i></span></div>
-  <div class="box next" style="left:0;top:210px"><span class="tag nx">NEXT</span><div class="k">IN & OUT · DRONES</div><b>MAVLink · ROS 2</b><span>Real drones, any maker, in and out</span></div>
-  <div class="box" style="left:0;top:400px"><span class="tag now">TODAY</span><div class="k">OPERATORS</div><b>Multi-operator</b><span>Several operators share one fleet; a supervisor approves loans</span></div>
+  <div class="box" style="left:0;top:20px"><div class="k">IN · DRONES & SENSORS</div><b>Fleet & sensor telemetry</b><span>Position, battery, link, faults; SAPIENT sensor networks</span></div>
+  <div class="box" style="left:0;top:210px"><div class="k">IN & OUT · DRONES</div><b>MAVLink · ROS 2</b><span>Real drones, any maker, in and out</span></div>
+  <div class="box" style="left:0;top:400px"><div class="k">OPERATORS</div><b>Multi-operator</b><span>Several operators share one fleet; a supervisor approves loans</span></div>
   <div class="core"><b>SHEPHERD</b><span>Plans, explains, and waits for the operator's OK</span></div>
-  <div class="legend7"><span><i></i>WORKS TODAY</span><span><i class="d"></i>NEXT</span></div>
-  <div class="box" style="right:0;top:20px"><span class="tag now">TODAY</span><div class="k">OUT · C2</div><b>CoT → ATAK</b><span>Fleet picture and approved routes, on the map troops already use</span></div>
-  <div class="box" style="right:0;top:210px"><span class="tag now">TODAY</span><div class="k">OUT · SYSTEMS</div><b>Read-only API</b><span>JSON state, fleet, plan and tasks, plus a live WebSocket feed</span></div>
-  <div class="box" style="right:0;top:400px"><span class="tag now">TODAY</span><div class="k">OUT · DRONES</div><b>Approved orders</b><span>Sent to the fleet only after the operator's OK, each one confirmed</span></div>
+    <div class="box" style="right:0;top:20px"><div class="k">OUT · C2</div><b>ATAK-compatible</b><span>Fleet picture and approved routes as Cursor-on-Target, for TAK maps</span></div>
+  <div class="box" style="right:0;top:210px"><div class="k">OUT · SYSTEMS</div><b>Read-only API</b><span>JSON state, fleet, plan and tasks, plus a live WebSocket feed</span></div>
+  <div class="box" style="right:0;top:400px"><div class="k">OUT · DRONES</div><b>Approved orders</b><span>Sent to the fleet only after the operator's OK, each one confirmed</span></div>
 </div></div>
 
 <!-- v8: solution loop (watch, plan, explain, you decide) -->
@@ -195,7 +194,7 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   const wire = (x1, y1, x2, y2, now) => { const p = document.createElementNS(NS, "path"); const mx = (x1 + x2) / 2;
     p.setAttribute("d", `M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`); p.setAttribute("fill", "none");
     p.setAttribute("stroke", now ? "#ebf3f7" : "#ebf3f777"); p.setAttribute("stroke-width", "3"); if (!now) p.setAttribute("stroke-dasharray", "10 8"); svg.appendChild(p); };
-  wire(388, 85, 650, 240, true); wire(388, 275, 650, 280, false); wire(388, 465, 650, 320, true);
+  wire(388, 85, 650, 240, true); wire(388, 275, 650, 280, true); wire(388, 465, 650, 320, true);
   wire(1050, 240, 1312, 85, true); wire(1050, 280, 1312, 275, true); wire(1050, 320, 1312, 465, true);
 }
 
