@@ -3,6 +3,8 @@
      1 a new task arrives, 2 SHEPHERD weighs every drone (who can carry it, battery, distance), 3 you approve the
      best one. Same map, fleet and positions as product-visual.html. Rendered by render-visuals.mjs. -->
 <script src="../../../node_modules/milsymbol/dist/milsymbol.js"></script>
+<link rel="stylesheet" href="../../../node_modules/maplibre-gl/dist/maplibre-gl.css">
+<script src="../../../node_modules/maplibre-gl/dist/maplibre-gl.js"></script>
 <style>
 @font-face{font-family:J;src:url("../../fonts/Jockey One/JockeyOne-Regular.ttf")}
 @font-face{font-family:I;src:url("../../fonts/Inter/Inter-Regular.ttf");font-weight:400}
@@ -18,6 +20,10 @@ html,body{margin:0;background:transparent;color:#ebf3f7;font-family:I}
 .ft{position:absolute;left:22px;right:22px;bottom:20px;font:400 21px/1.35 I;color:#c9d1d5;z-index:4}
 .ft em{font-style:normal;color:#ebf3f7;font-weight:600}
 svg.m{position:absolute;left:0;top:80px;width:100%;height:440px}
+.bm{position:absolute;left:0;right:0;top:80px;height:440px}
+.bm::after{content:"";position:absolute;inset:0;background:linear-gradient(#0b0f1166,#0b0f1100 25%,#0b0f1100 75%,#0b0f11aa)}
+.bm canvas{filter:brightness(1.6) contrast(1.15)}
+.maplibregl-ctrl-attrib{display:none!important}
 .arrow{display:grid;place-items:center}
 .arrow svg{width:42px;height:42px}
 .lbl{position:absolute;z-index:3;font:700 15px M;letter-spacing:1px;padding:3px 8px;border-radius:4px;background:#0d1215f2;white-space:nowrap}
@@ -34,10 +40,10 @@ svg.m{position:absolute;left:0;top:80px;width:100%;height:440px}
 .card .no{margin-top:10px;text-align:center;font:700 15px M;letter-spacing:2px;color:#929a9d}
 </style></head><body>
 <div id="v">
-  <div class="p" id="p1"><div class="hd"><span class="n">1</span><b>A NEW TASK</b></div><svg class="m" viewBox="0 0 640 440" preserveAspectRatio="xMinYMin meet"></svg>
+  <div class="p" id="p1"><div class="hd"><span class="n">1</span><b>A NEW TASK</b></div><div class="bm"></div><svg class="m" viewBox="0 0 640 440" preserveAspectRatio="xMinYMin meet"></svg>
     <div class="ft"><em>3rd Company needs 120 kg of medical supplies</em>, within the hour.</div></div>
   <div class="arrow"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-  <div class="p" id="p2"><div class="hd"><span class="n">2</span><b>SHEPHERD PICKS THE BEST OPTION</b></div><svg class="m" viewBox="0 0 640 440" preserveAspectRatio="xMinYMin meet"></svg>
+  <div class="p" id="p2"><div class="hd"><span class="n">2</span><b>SHEPHERD PICKS THE BEST OPTION</b></div><div class="bm"></div><svg class="m" viewBox="0 0 640 440" preserveAspectRatio="xMinYMin meet"></svg>
     <div class="ft"><em>In real time:</em> every drone checked for load, battery, roads and time.</div></div>
   <div class="arrow"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
   <div class="p you" id="p3"><div class="hd"><span class="n">3</span><b>YOU DECIDE</b></div>
@@ -65,6 +71,7 @@ while (others.length < 18) {
   const near = [BASE, COY2, COY3, R3, R2, R4, R6, R5, H2].some(([a, b]) => Math.hypot(a - x, b - y) < 55) || others.some(([a, b]) => Math.hypot(a - x, b - y) < 48);
   if (!near) others.push([x, y, types[others.length % types.length]]);
 }
+let mapsReady = 0;
 function panel(id) {
   const svg = document.querySelector(`#${id} svg.m`), box = document.getElementById(id);
   const add = (tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, x] of Object.entries(a)) e.setAttribute(k, x); svg.appendChild(e); return e; };
@@ -74,8 +81,10 @@ function panel(id) {
     add("image", { href: s.toDataURL(), x: x - a.x, y: y - a.y, width: z.width, height: z.height });
   };
   const lbl = ([x, y], text, color, border) => { const d = document.createElement("div"); d.className = "lbl"; d.textContent = text; const k = svg.clientWidth / 640; d.style.left = `${x * k}px`; d.style.top = `${80 + y * k}px`; d.style.color = color; d.style.border = `1.5px solid ${border}`; box.appendChild(d); };
-  for (const d of [ROAD_COY2, ROAD_COY3, "M0 210 C 200 230, 420 180, 640 210"]) add("path", { d, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.08, "stroke-width": 12, "stroke-linecap": "round" });
-  add("path", { d: "M0 250 C 160 230, 300 280, 460 240 S 600 230, 640 250", fill: "none", stroke: "#3987e5", "stroke-opacity": 0.5, "stroke-width": 4 });
+  // real dark basemap of the corridor (southern Lithuania) under the schematic
+  const m = new maplibregl.Map({ container: box.querySelector(".bm"), style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+    bounds: [[25.0, 54.2], [25.5, 54.45]], interactive: false, attributionControl: false, fadeDuration: 0, preserveDrawingBuffer: true });
+  m.on("load", () => { for (const l of m.getStyle().layers) if (l.type === "symbol") m.setLayoutProperty(l.id, "visibility", "none"); m.once("idle", () => { mapsReady++; }); });
   sym("SFGPUSS----F", BASE, SITE, 36, SITEF, SITEF); lbl([BASE[0] - 50, BASE[1] - 62], "BASE", "#c9d1d5", "#ebf3f744");
   sym("SFGPUCA----E", COY2, SITE, 36, SITEF, SITEF); lbl([COY2[0] - 120, COY2[1] + 26], "2ND COY", "#c9d1d5", "#ebf3f744");
   sym("SFGPUCA----E", COY3, SITE, 36, SITEF, SITEF); lbl([COY3[0] + 28, COY3[1] - 12], "3RD COY", "#c9d1d5", "#ebf3f744");
@@ -106,6 +115,6 @@ const MED = { R5, R6, R3, H2 };
   lbl([R3[0] - 70, R3[1] - 46], "✕ ROVER-3 · LOW BATTERY", "#929a9d", "#ebf3f733");
   lbl([H2[0] - 40, H2[1] - 46], "✕ HAWK-2 · CAN'T CARRY 120 KG", "#929a9d", "#ebf3f733");
 }
-window.slideReady = () => true;
+window.slideReady = () => mapsReady >= 2;
 </script>
 </body></html>

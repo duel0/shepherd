@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 const dir = new URL("./pitch/", import.meta.url).pathname; mkdirSync(dir, { recursive: true });
 const VISUALS = [["problem-visual.html", "visual-problem.png"], ["product-visual.html", "visual-product.png"], ["planning-visual.html", "visual-planning.png"]];
-const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=9346", "--hide-scrollbars", "--allow-file-access-from-files", `--user-data-dir=${mkdtempSync("/tmp/cdp-")}`, "about:blank"], { stdio: "ignore" });
+const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--remote-debugging-port=9346", "--hide-scrollbars", "--allow-file-access-from-files", `--user-data-dir=${mkdtempSync("/tmp/cdp-")}`, "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let t; for (let i = 0; i < 40; i++) { try { t = await (await fetch("http://127.0.0.1:9346/json")).json(); break; } catch { await sleep(250); } }
 const ws = new WebSocket(t.find((x) => x.type === "page").webSocketDebuggerUrl);
@@ -16,7 +16,9 @@ await call("Page.enable"); await call("Runtime.enable");
 await call("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
 await call("Emulation.setDeviceMetricsOverride", { width: 1800, height: 800, deviceScaleFactor: 2, mobile: false });
 for (const [page, out] of VISUALS) {
-  await call("Page.navigate", { url: new URL(`./${page}`, import.meta.url).href }); await sleep(2500);
+  await call("Page.navigate", { url: new URL(`./${page}`, import.meta.url).href }); await sleep(1500);
+  for (let i = 0; i < 60; i++) { if ((await call("Runtime.evaluate", { expression: "!window.slideReady || window.slideReady()", returnByValue: true })).result.value) break; await sleep(500); }
+  await sleep(800);
   const b = (await call("Runtime.evaluate", { expression: "(() => { const r = document.getElementById('v').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()", returnByValue: true })).result.value;
   const s = await call("Page.captureScreenshot", { format: "png", clip: { x: b[0], y: b[1], width: b[2], height: b[3], scale: 1 } });
   writeFileSync(`${dir}/${out}`, Buffer.from(s.data, "base64")); console.log(out);
