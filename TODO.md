@@ -200,7 +200,7 @@ Tasks are self-contained frontend and writing work; no planner changes needed.
 - [x] **2. Self-host the fonts** (P0, part of the offline demo). Today `index.html` and `injector.html` load IBM Plex Sans,
       IBM Plex Mono and Jockey One from Google Fonts. Put the font files in `apps/web/public/fonts/`, add `@font-face`
       rules, remove the Google links. *Done when:* both apps look identical with Wi-Fi off.
-- [ ] **3. Mission scoreboard** (P1, evaluation: mission completion, speed, efficiency). New `Scoreboard.tsx`, shown at the
+- [x] **3. Mission scoreboard** (P1, evaluation: mission completion, speed, efficiency). New `Scoreboard.tsx`, shown at the
       top of the TASKS tab (`MissionsPanel` in `MonitoringPanel.tsx`). Compute it in the browser from data already in
       `store.ts`: deliveries done / on time / late (tasks: `status`, `doneT`, `deadline`), average re-plan time (proposals:
       `solveMs`), decisions by the operator vs by SHEPHERD (changes: `decidedBy`), minutes without contact

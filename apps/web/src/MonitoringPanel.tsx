@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Scoreboard } from "./Scoreboard";
 import { useStore } from "./store";
 import { send } from "./ws";
 import { TaskBoard } from "./PlanPanel";
@@ -8,7 +9,7 @@ export function MissionsPanel() {
   const plan = useStore((s) => s.plan);
   const tasks = plan?.tasks ?? [];
   const t = useStore((s) => s.t);
-  return <aside className="panel plan"><h2>Missions</h2><TaskBoard tasks={tasks} t={t} /></aside>;
+  return <aside className="panel plan"><h2>Missions</h2><Scoreboard /><TaskBoard tasks={tasks} t={t} /></aside>;
 }
 
 export function MonitoringPanel() {
