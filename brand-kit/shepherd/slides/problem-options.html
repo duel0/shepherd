@@ -1,0 +1,113 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Problem slide options (transparent PNGs, almost no text): p1 tangle, p2 map chaos, p3 alert storm, p4 scale.
+     NATO APP-6 symbols as in the app. Rendered by render-visuals.mjs. -->
+<script src="../../../node_modules/milsymbol/dist/milsymbol.js"></script>
+<link rel="stylesheet" href="../../../node_modules/maplibre-gl/dist/maplibre-gl.css">
+<script src="../../../node_modules/maplibre-gl/dist/maplibre-gl.js"></script>
+<style>
+@font-face{font-family:J;src:url("../../fonts/Jockey One/JockeyOne-Regular.ttf")}
+@font-face{font-family:M;src:url("../../fonts/JetBrains Mono/JetBrainsMono-Bold.ttf");font-weight:700}
+html,body{margin:0;background:transparent;color:#ebf3f7}
+.v{position:relative;width:1700px;height:680px;margin-bottom:60px}
+svg.full{position:absolute;inset:0;width:100%;height:100%}
+.bm{position:absolute;inset:0;border-radius:14px;overflow:hidden}
+.bm::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 50%,#0b0f11cc 100%)}
+.bm canvas{filter:brightness(1.5) contrast(1.15)}
+.maplibregl-ctrl-attrib{display:none!important}
+.big{position:absolute;font:400 64px/1 J;text-align:center}
+</style></head><body>
+<div class="v" id="p1"><svg class="full" viewBox="0 0 1700 680"></svg></div>
+<div class="v" id="p2"><div class="bm"></div><svg class="full" viewBox="0 0 1700 680"></svg></div>
+<div class="v" id="p3"><svg class="full" viewBox="0 0 1700 680"></svg></div>
+<div class="v" id="p4"><svg class="full" viewBox="0 0 1700 680"></svg></div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const all = (c) => ms.ColorMode(c, c, c, c, c);
+const BG = "#0D1215", FRIEND = "#80D4F5", CRIT = "#C12D30", WARN = "#F09D24";
+const SIDCS = ["SFAPMFQ----", "SFGPEVU----", "SFSPCU----", "SFAPMFQR---"];
+const cache = {};
+const url = (sidc, fill, size) => (cache[sidc + fill + size] ??= new ms.Symbol(sidc, { size, colorMode: all(fill), frameColor: all(BG), iconColor: all(BG), outlineWidth: 2, outlineColor: BG, strokeWidth: 3.2 }));
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const svgOf = (id) => document.querySelector(`#${id} svg`);
+const add = (svg, tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); svg.appendChild(e); return e; };
+const sym = (svg, sidc, x, y, fill, size) => { const s = url(sidc, fill, size), a = s.getAnchor(), z = s.getSize(); add(svg, "image", { href: s.toDataURL(), x: x - a.x, y: y - a.y, width: z.width, height: z.height }); };
+const operator = (svg, x, y, k = 1) => {
+  add(svg, "circle", { cx: x, cy: y - 30 * k, r: 26 * k, fill: "none", stroke: "#ebf3f7", "stroke-width": 5 * k });
+  add(svg, "path", { d: `M${x - 48 * k} ${y + 52 * k} C ${x - 48 * k} ${y + 10 * k}, ${x + 48 * k} ${y + 10 * k}, ${x + 48 * k} ${y + 52 * k}`, fill: "none", stroke: "#ebf3f7", "stroke-width": 5 * k, "stroke-linecap": "round" });
+};
+const job = (svg, x, y, color, s = 13) => add(svg, "path", { d: `M${x} ${y - s} L${x + s} ${y} L${x} ${y + s} L${x - s} ${y} Z`, fill: "#0b0f11", stroke: color, "stroke-width": 3 });
+
+// p1: the tangle. Drones left, jobs right, every feasible "who goes where" drawn.
+{
+  const svg = svgOf("p1"), r = rng(3), D = 26, T = 14;
+  const dy = (i, n) => 40 + (i * 600) / (n - 1);
+  const drones = [...Array(D)].map((_, i) => [300 + (r() - 0.5) * 40, dy(i, D)]);
+  const jobs = [...Array(T)].map((_, j) => [1400 + (r() - 0.5) * 40, dy(j, T)]);
+  for (const [x1, y1] of drones) for (const [x2, y2] of jobs) if (r() < 0.75)
+    add(svg, "path", { d: `M${x1} ${y1} C ${x1 + 450} ${y1}, ${x2 - 450} ${y2}, ${x2} ${y2}`, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.09, "stroke-width": 1.4 });
+  drones.forEach(([x, y], i) => sym(svg, SIDCS[i % 4], x, y, FRIEND, 22));
+  jobs.forEach(([x, y], j) => job(svg, x, y, j % 4 === 0 ? "#ff4d3d" : j % 3 === 0 ? "#f09d24" : "#ebf3f7"));
+  operator(svg, 110, 340, 1.1);
+  add(svg, "path", { d: "M175 340 L250 340", stroke: "#ebf3f7", "stroke-opacity": 0.4, "stroke-width": 2, "stroke-dasharray": "4 6" });
+  add(svg, "text", { x: 1560, y: 352, fill: "#ebf3f7", style: "font:400 92px J" }).textContent = "?";
+}
+
+// p2: map chaos on the real basemap
+let mapsReady = 0;
+{
+  const box = document.querySelector("#p2 .bm"), svg = svgOf("p2"), r = rng(9);
+  const m = new maplibregl.Map({ container: box, style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json", bounds: [[24.95, 54.15], [25.55, 54.47]], interactive: false, attributionControl: false, fadeDuration: 0, preserveDrawingBuffer: true });
+  m.on("load", () => { for (const l of m.getStyle().layers) if (l.type === "symbol") m.setLayoutProperty(l.id, "visibility", "none"); m.once("idle", () => { mapsReady++; }); });
+  const pts = [];
+  while (pts.length < 70) { const x = 60 + r() * 1580, y = 50 + r() * 580; if (!pts.some(([a, b]) => Math.hypot(a - x, b - y) < 60)) pts.push([x, y]); }
+  const hot = new Set([4, 13, 22, 31, 40, 49, 58, 66]);
+  pts.forEach(([x, y], i) => {
+    if (hot.has(i)) { const c = i % 3 ? "#ff4d3d" : "#f09d24"; for (const [rr, o] of [[34, 0.9], [58, 0.45], [86, 0.18]]) add(svg, "circle", { cx: x, cy: y, r: rr, fill: "none", stroke: c, "stroke-opacity": o, "stroke-width": 3 }); }
+    sym(svg, SIDCS[i % 4], x, y, hot.has(i) ? (i % 3 ? CRIT : WARN) : FRIEND, hot.has(i) ? 30 : 24);
+  });
+}
+
+// p3: alert storm, radar around the operator
+{
+  const svg = svgOf("p3"), r = rng(17), C = [850, 340];
+  for (const rr of [90, 170, 250, 330]) add(svg, "circle", { cx: C[0], cy: C[1], r: rr, fill: "none", stroke: "#80d4f5", "stroke-opacity": 0.22, "stroke-width": 2 });
+  for (let a = 0; a < 360; a += 30) { const t = (a * Math.PI) / 180; add(svg, "line", { x1: C[0] + Math.cos(t) * 90, y1: C[1] + Math.sin(t) * 90, x2: C[0] + Math.cos(t) * 330, y2: C[1] + Math.sin(t) * 330, stroke: "#80d4f5", "stroke-opacity": 0.1, "stroke-width": 1.5 }); }
+  add(svg, "path", { d: `M${C[0]} ${C[1]} L ${C[0] + 330} ${C[1]} A 330 330 0 0 0 ${C[0] + 330 * Math.cos(-0.6)} ${C[1] + 330 * Math.sin(-0.6)} Z`, fill: "#80d4f5", "fill-opacity": 0.08 });
+  for (let k = 0; k < 46; k++) {
+    const t = r() * Math.PI * 2, d = 120 + r() * 200, x = C[0] + Math.cos(t) * d * 1.6, y = C[1] + Math.sin(t) * d;
+    if (y < 20 || y > 660) continue;
+    const crit = r() < 0.45, c = crit ? "#ff4d3d" : "#f09d24";
+    add(svg, "circle", { cx: x, cy: y, r: 30, fill: c, "fill-opacity": 0.12 });
+    sym(svg, SIDCS[k % 4], x, y, crit ? CRIT : WARN, 24);
+    add(svg, "line", { x1: x, y1: y, x2: C[0], y2: C[1], stroke: c, "stroke-opacity": 0.14, "stroke-width": 1.5 });
+  }
+  add(svg, "circle", { cx: C[0], cy: C[1], r: 78, fill: "#0d1215", stroke: "#ebf3f7", "stroke-width": 3 });
+  operator(svg, C[0], C[1] + 6, 0.8);
+}
+
+// p4: scale, 1 -> 10 -> 200
+{
+  const svg = svgOf("p4"), r = rng(23);
+  const panel = (x0, n, cols, size, label) => {
+    const ox = x0 + 70, oy = 340, gx = x0 + 170, w = 330;
+    operator(svg, ox, oy, 0.7);
+    const rows = Math.ceil(n / cols), stepX = w / Math.max(1, cols - 1 || 1), stepY = Math.min(70, 520 / Math.max(1, rows - 1 || 1));
+    const y0 = oy - ((rows - 1) * stepY) / 2;
+    for (let i = 0; i < n; i++) {
+      const x = gx + (cols === 1 ? w / 2 : (i % cols) * stepX), y = y0 + Math.floor(i / cols) * stepY;
+      add(svg, "line", { x1: ox + 40, y1: oy, x2: x, y2: y, stroke: "#ebf3f7", "stroke-opacity": Math.max(0.03, 0.6 / Math.sqrt(n)), "stroke-width": Math.max(0.5, 3 / Math.sqrt(n)) });
+    }
+    for (let i = 0; i < n; i++) {
+      const x = gx + (cols === 1 ? w / 2 : (i % cols) * stepX), y = y0 + Math.floor(i / cols) * stepY;
+      const bad = n > 20 && r() < 0.08;
+      sym(svg, SIDCS[i % 4], x, y, bad ? CRIT : FRIEND, size);
+    }
+    add(svg, "text", { x: gx + w / 2, y: 660, "text-anchor": "middle", fill: n > 20 ? "#ff8a7e" : "#ebf3f7", style: "font:400 64px J" }).textContent = label;
+  };
+  panel(0, 1, 1, 46, "1");
+  panel(560, 10, 2, 34, "10");
+  panel(1120, 200, 20, 13, "200");
+}
+window.slideReady = () => mapsReady >= 1;
+</script>
+</body></html>
