@@ -320,7 +320,6 @@ h1 em{font-style:normal;color:var(--y)}
 <!-- 14 TIME: human vs SHEPHERD (minimal) -->
 <div class="s" id="p14-time"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
   <svg id="tchart" style="position:absolute;left:110px;top:250px;width:1700px;height:560px" viewBox="0 0 1700 560"></svg>
-  <div class="src" style="bottom:128px">Human time grows with the fleet (estimate). SHEPHERD: measured worst case, 14 to 200 drones.</div>
   <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
 </div>
 
@@ -438,7 +437,8 @@ function glyph(svg, type, x, y, s, fill, stroke = "none") {
   const w = Math.max(6, (W * 0.062) / 300);
   add(svg, "rect", { x: X0, y: 330, width: w, height: H, rx: 3, fill: "#dfb844" });
   add(svg, "rect", { x: X0, y: 330, width: W, height: H, rx: 10, fill: "none", stroke: "#dfb844", "stroke-opacity": 0.25, "stroke-width": 2, "stroke-dasharray": "8 10" });
-  add(svg, "text", { x: X0 + W + 40, y: 425, fill: "#dfb844", style: "font:400 96px J" }, "< 0.2 s");
+  add(svg, "text", { x: X0 + W + 40, y: 385, fill: "#dfb844", style: "font:400 70px/1 J" }, "fractions");
+  add(svg, "text", { x: X0 + W + 40, y: 455, fill: "#dfb844", style: "font:400 70px/1 J" }, "of a second");
 }
 // every slide gets the brand footer unless it has its own
 for (const s of document.querySelectorAll(".s")) if (!s.querySelector(".foot")) s.insertAdjacentHTML("beforeend", `<div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>`);
