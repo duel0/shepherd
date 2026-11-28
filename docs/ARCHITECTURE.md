@@ -1,7 +1,9 @@
-# Game runtime architecture
+# SHEPHERD runtime architecture
 
 SHEPHERD is a local simulation game. Virtual vehicles, sensor readings, events and
-commands are synthetic; there is no physical vehicle adapter.
+commands are synthetic; there is no physical vehicle adapter. A read-only CoT
+exporter and JSON/WebSocket API provide external situation feeds; see
+[INTEGRATION.md](INTEGRATION.md) for setup, contracts and acceptance status.
 
 ## State ownership
 
@@ -42,6 +44,10 @@ is shown as unknown, never silently treated as success.
 Fast-forward yields to the event loop between chunks. Its final observed state
 is evaluated by the planner; intermediate proposals are not generated during the
 jump. Reset starts a new session and discards results from the previous worker.
+The final fast-forward snapshot includes recent visible events and advances the
+server's event-delivery cursor, so those events are not appended again as deltas.
+Per-client cursors also prevent a newly connected client from appending events
+already present in its initialization while other clients still await the delta.
 
 ## Authorization and execution
 
@@ -61,6 +67,33 @@ failed or unknown. Confirmed means the simulator accepted the batch; completed
 requires an observed effect. Telemetry loss makes progress unverified. Completed
 one-off actions retain their verified result; continuous relay effects continue
 to be checked against the supported vehicles' received contact states.
+The completed relay step records that contact restoration was verified earlier.
+If a supported contact is subsequently lost, its history says so explicitly;
+the independent monitor tracks the new loss. A completed receipt must never be
+paired with wording that says restoration has not yet been verified.
+
+## Offline geographic assets
+
+Both frontends use `apps/web/public/maps/style.json` and the bundled
+`corridor.pmtiles`. This simplified vector basemap contains the repository's OSM
+road graph, waterways and border, without external sprites or glyphs. Mission
+sites and labels remain in the existing application overlays. It does not include
+the online CARTO basemap's land cover, buildings or settlement labels.
+
+`terrain.pmtiles` contains existing Terrarium DEM pixels at z12 and generated
+overview levels z6–11. Maps overzoom the stored detail; they do not fetch missing
+detail from the Internet. Rebuild both archives with `npm run build:maps` after
+changing geographic data. The builder makes no network requests and the archives
+are included in both frontend builds. Attribution is embedded in the style and
+archive metadata. Outside the corridor the basemap has no guaranteed coverage;
+uncovered pixels in partially covered terrain overview tiles use a neutral 180 m.
+
+The simulated camera uses local vector terrain by default, rather than pretending
+to show offline satellite imagery. Set `VITE_ONLINE_IMAGERY=true` explicitly to
+enable Esri imagery; that option requires Internet access. Both HTML entry points
+now use Cemre's bundled fonts, without Google Fonts requests. A fresh-cache browser rehearsal with external
+network requests blocked remains required; automated archive decoding does not
+replace it.
 
 Delivery deadlines refer to completion, including the two-minute unload phase.
 The task view distinguishes loading, unloading and estimated completion. Route

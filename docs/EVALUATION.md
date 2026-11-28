@@ -7,25 +7,15 @@ reference. It does not tune weights or modify scenarios.
 
 ## Run
 
-After Francesco's evaluation harness is integrated into the current checkout:
+Francesco's evaluation harness is integrated into the current checkout:
 
 ```powershell
 node --import tsx scripts/evaluate.ts --set evaluation --repetitions 2 --output docs/evaluation-results.json
 ```
 
-Until then, use an isolated checkout of his branch. The recorded results use
-commit `088ae43a70e7f14d00e74162c6955c633063a883`:
-
-```powershell
-git worktree add --detach ../.validation/francesco-eval 088ae43a70e7f14d00e74162c6955c633063a883
-cd ../.validation/francesco-eval
-npm.cmd ci
-cd ../../edth-berlin
-node --import tsx scripts/evaluate.ts --harness ../.validation/francesco-eval/apps/server/test/harness.ts --set evaluation --repetitions 2 --output docs/evaluation-results.json
-```
-
-The validation checkout already exists on Vincenzo's machine; do not recreate it
-there. `--set tuning` runs only tuning scenarios; `--set all` explicitly selects
+The results were refreshed on 2026-11-28 using this checkout's integrated engine.
+`npm run evaluate` is a shortcut for the command above. No extra worktree is
+needed. `--set tuning` runs only tuning scenarios; `--set all` explicitly selects
 both. Repetitions must be 1–10. Outcome metrics must match between repetitions;
 compute and wall-clock durations may vary. Every run uses the same approval
 policy: ask-all authority with immediate approval of each proposed plan.
@@ -37,6 +27,33 @@ for slides. A missing local harness produces an explicit dependency error rather
 than silently inventing a substitute.
 
 ## What is compared
+
+### Identical-observation production workers
+
+```powershell
+npm.cmd run evaluate:observed
+```
+
+This writes `docs/observed-evaluation-results.json` and `.md`. Each capture is
+serialized once and supplied to fresh production workers for priority-rule,
+greedy, cost-only, ranked exact and ranked budgeted strategies. Frame SHA-256
+hashes identify the common input. Comparison workers have ASK ALL authority;
+the runner rejects any emitted execution intent. A scarce two-request frame
+uses the real road graph and received vehicle reports.
+
+At t=605, greedy proposes one delivery and leaves 40 points of task value
+unserved; ranked exact proposes both, leaving zero. Both predict one missed
+primary deadline. This shows an assignment difference, not completed missions
+or proof of an on-time medical delivery. See the generated report for all frames.
+
+Cost-only means the older scalar objective on the current engine and vehicle
+model. It is not the historical planner binary. Frozen frames measure proposed
+assignments, predicted objectives and proof status; rollout metrics below measure
+completed objectives, deadlines, energy and reassignment. Worker timing includes
+startup and routing. Budgeted search is validated against the updated planner,
+but remains opt-in and does not stream intermediate proposals.
+
+### Scenario rollouts and independent tiny references
 
 End-to-end harness runs compare the three strategies Francesco exposes:
 
@@ -51,8 +68,9 @@ their decisions differ. These are not frozen-observation replay comparisons.
 The harness currently constructs `Planner` on the authoritative `Simulation`,
 rather than the live worker's observed mirror. It therefore does **not** establish
 production information isolation or equivalence to the worker/command-batch path.
-Live-path regressions are separate tests. A production comparison still needs a
-common observed-frame runner for the legacy/current and new planners.
+Live-path regressions are separate tests. `evaluate:observed` supplies the
+common observed-frame comparison
+for current ranked/baseline strategies and the older cost-only objective.
 
 Tiny cases compare priority rule, greedy, a cost-only optimum representing the
 older objective, the ranked planner, and an independent exhaustive reference.

@@ -2,9 +2,11 @@ import { parentPort } from "node:worker_threads";
 import { createWorld } from "./world";
 import { Planner } from "./planner";
 import type { PlannerRequest, PlannerReply, Intent } from "./planner-protocol";
+import { DEFAULT_OBJECTIVE } from "@shepherd/shared";
 
 const { sim } = createWorld();
 const planner = new Planner(sim);
+const scenarioObjective = structuredClone(sim.scenario.objective ?? DEFAULT_OBJECTIVE);
 let intents: Intent[] = [];
 let awaiting: string[] = [];
 
@@ -26,6 +28,9 @@ sim.cmdQueueDeliver = (vehicle, task, factor) => {
 
 parentPort!.on("message", (request: PlannerRequest) => {
   sim.loadObservedFrame(request.frame);
+  planner.strategy = request.evaluation?.strategy ?? "optimal";
+  sim.scenario.objective = request.evaluation?.objective === "cost-only"
+    ? { ...scenarioObjective, order: ["cost"] } : structuredClone(scenarioObjective);
   // Opt-in internal capability. Default stays exact until UI proof labels are verified.
   planner.setSearchBudget(request.searchBudget);
   sim.events.length = 0;

@@ -746,3 +746,12 @@ body.resizing .map-wrap { pointer-events: none; } /* the map must not steal the 
 .p-all { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .issue.routine { border-left-color: var(--accent); }
 .issue.tradeoff { border-left-color: var(--crit); }
+.after-action { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--surface-2); }
+.review-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.review-heading h3 { margin: 0; }
+.review-filters { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0; }
+.review-filters .on { border-color: var(--accent); color: var(--accent); }
+.review-timeline { list-style: none; padding: 0 0 0 12px; border-left: 2px solid var(--surface-2); }
+.review-timeline li { padding: 8px 0 12px 8px; overflow-wrap: anywhere; border-bottom: 1px solid var(--surface-2); }
+.review-timeline p { margin: 5px 0; }
+.review-timeline summary { cursor: pointer; color: var(--muted); }

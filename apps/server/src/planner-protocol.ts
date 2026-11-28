@@ -11,5 +11,8 @@ export type Intent =
   | { kind: "recovery"; vehicle: string }
   | { kind: "search"; vehicle: string; task: string }
   | { kind: "queue"; vehicle: string; task: string; factors: number[] };
-export interface PlannerRequest { id: number; frame: ObservedFrame; triggers: string[]; decision?: DecisionMessage; receipt?: { ok: boolean; detail?: string }; checkpoint?: unknown; searchBudget?: SearchBudget }
+export interface PlannerRequest { id: number; frame: ObservedFrame; triggers: string[]; decision?: DecisionMessage; receipt?: { ok: boolean; detail?: string }; checkpoint?: unknown; searchBudget?: SearchBudget;
+  /** Internal comparison only; never accepted from WebSocket clients. */
+  evaluation?: { strategy: "optimal" | "greedy" | "priority-rule"; objective: "ranked" | "cost-only" };
+}
 export interface PlannerReply { id: number; plan: PlanState; events: SimEvent[]; intents: Intent[]; checkpoint: unknown }

@@ -110,8 +110,11 @@ Retention defaults to 10,000 entries and 1,000 full proposals; dropped-record
 counts are explicit. Summary proposal/approval counts cover retained proposals.
 Task history remains session-local. Reset clears the archive. Restarting the
 server loses it; this is not durable audit storage. The endpoint is read-only and
-does not change simulation time. A timeline renderer and Cemre's final scoreboard
-integration still require UI work and browser verification.
+does not change simulation time. In TASKS, open **Review the night** for the
+chronological timeline, report/plan/decision/order/task filters and a scoreboard
+computed from the retained archive. The panel polls every five seconds while
+open, paginates records and discards replies from an earlier reset session.
+Retention losses are shown explicitly. Browser verification remains pending.
 
 ## WebSocket protocol and decisions
 
@@ -190,9 +193,17 @@ precede this search, and the outer worker timeout still covers the whole job.
 The default server does not supply a budget, so its live path remains exact.
 No public WebSocket command enables the internal option. This prevents the old
 frontend's unconditional optimum wording from mislabelling a budget-limited
-result. The small frontend proof-label update is prepared locally but requires
+result. The frontend now displays the returned quality in **Why this plan**; it requires
 browser verification before commit/activation. Incumbents are improved inside the
 worker; intermediate full proposals are not streamed to the operator.
+
+`npm run evaluate:observed` compares priority-rule, greedy, cost-only, ranked
+exact and ranked budgeted planning in fresh real workers, all receiving the same
+serialized observed frame. Internal evaluation options are never accepted by the
+WebSocket client schema. Reports include frame hashes and predicted objective
+values. No comparison commands are dispatched. This is a decision comparison;
+separate rollout reports measure mission outcomes. Cost-only represents the older
+objective on the current vehicle model, not a replay of an historical engine.
 
 Run the example client with Node 22+:
 

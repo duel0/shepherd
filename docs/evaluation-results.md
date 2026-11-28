@@ -1,14 +1,14 @@
 | Scenario | Strategy | Primary met/missed | Deliveries | Deadlines met/missed | Energy (batteries) | Reassignments | Reported compute ms |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| eval-blackout-wind | priority-rule | 0/1 | 4/6 | 0/2 | 9.747 | 0 | 83.7 |
-| eval-blackout-wind | greedy | 0/1 | 4/6 | 0/2 | 9.995 | 0 | 59.2 |
-| eval-blackout-wind | optimal | 0/1 | 4/6 | 0/2 | 9.995 | 0 | 60.2 |
-| eval-mass-casualty | priority-rule | 2/2 | 5/8 | 2/2 | 9.259 | 3 | 437.7 |
-| eval-mass-casualty | greedy | 2/2 | 5/8 | 2/2 | 9.259 | 3 | 427.4 |
-| eval-mass-casualty | optimal | 2/2 | 5/8 | 2/2 | 9.118 | 3 | 431.9 |
-| eval-swarm-failure | priority-rule | 1/1 | 3/7 | 1/2 | 11.566 | 6 | 242.1 |
-| eval-swarm-failure | greedy | 1/1 | 3/7 | 1/2 | 11.566 | 6 | 241.3 |
-| eval-swarm-failure | optimal | 1/1 | 3/7 | 1/2 | 11.568 | 6 | 233.7 |
+| eval-blackout-wind | priority-rule | 0/1 | 4/6 | 0/2 | 9.747 | 0 | 65.2 |
+| eval-blackout-wind | greedy | 0/1 | 4/6 | 0/2 | 9.995 | 0 | 39.0 |
+| eval-blackout-wind | optimal | 0/1 | 4/6 | 0/2 | 9.995 | 0 | 37.8 |
+| eval-mass-casualty | priority-rule | 2/2 | 5/8 | 2/2 | 9.26 | 3 | 224.6 |
+| eval-mass-casualty | greedy | 2/2 | 5/8 | 2/2 | 9.26 | 3 | 212.6 |
+| eval-mass-casualty | optimal | 2/2 | 5/8 | 2/2 | 9.118 | 3 | 215.6 |
+| eval-swarm-failure | priority-rule | 1/1 | 2/7 | 1/2 | 11.606 | 7 | 238.4 |
+| eval-swarm-failure | greedy | 1/1 | 2/7 | 1/2 | 11.606 | 7 | 236.9 |
+| eval-swarm-failure | optimal | 1/1 | 2/7 | 1/2 | 11.609 | 7 | 196.4 |
 
 Tiny assignment: scarce vehicle (5 exhaustive feasible leaves)
 

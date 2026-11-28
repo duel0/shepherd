@@ -1,0 +1,498 @@
+{
+  "schema": "shepherd.observed-evaluation/v1",
+  "caveat": "Frozen observed frames; proposed assignments and objective values are predictions, not completed missions. Cost-only uses the current vehicle model with the older objective, not a historical engine. Worker time includes startup/routing and is not isolated solver time. No comparison commands are executed.",
+  "captures": [
+    {
+      "t": 1200,
+      "frameSha256": "65813bda5411573ebd03bfb9cbdc183197a32590b0671e3a1c4b08e362952963",
+      "rows": [
+        {
+          "strategy": "priority-rule",
+          "frameSha256": "65813bda5411573ebd03bfb9cbdc183197a32590b0671e3a1c4b08e362952963",
+          "workerMs": 504.39480000000003,
+          "solveMs": 27.3,
+          "quality": "feasible",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 0,
+            "cost": 103.35901600335605
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6201.540960201362
+            }
+          ]
+        },
+        {
+          "strategy": "greedy",
+          "frameSha256": "65813bda5411573ebd03bfb9cbdc183197a32590b0671e3a1c4b08e362952963",
+          "workerMs": 502.8792000000001,
+          "solveMs": 26.8,
+          "quality": "feasible",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 0,
+            "cost": 103.35901600335605
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6201.540960201362
+            }
+          ]
+        },
+        {
+          "strategy": "cost-only objective",
+          "frameSha256": "65813bda5411573ebd03bfb9cbdc183197a32590b0671e3a1c4b08e362952963",
+          "workerMs": 529.7014999999997,
+          "solveMs": 27.9,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 0,
+            "cost": 103.35901600335605
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6201.540960201362
+            }
+          ]
+        },
+        {
+          "strategy": "ranked exact",
+          "frameSha256": "65813bda5411573ebd03bfb9cbdc183197a32590b0671e3a1c4b08e362952963",
+          "workerMs": 503.3131999999996,
+          "solveMs": 27.2,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 0,
+            "cost": 103.35901600335605
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6201.540960201362
+            }
+          ]
+        },
+        {
+          "strategy": "ranked budgeted",
+          "frameSha256": "65813bda5411573ebd03bfb9cbdc183197a32590b0671e3a1c4b08e362952963",
+          "workerMs": 518.0371999999998,
+          "solveMs": 30,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 0,
+            "cost": 103.35901600335605
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6201.540960201362
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": 1380,
+      "frameSha256": "b2f6028b2fe479330ac82b640b4449f5a30a53da07b6097004fcbefb8f4c01c1",
+      "rows": [
+        {
+          "strategy": "priority-rule",
+          "frameSha256": "b2f6028b2fe479330ac82b640b4449f5a30a53da07b6097004fcbefb8f4c01c1",
+          "workerMs": 493.1932999999999,
+          "solveMs": 20,
+          "quality": "feasible",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 0,
+            "cost": 103.35901600335605
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6201.540960201362
+            }
+          ]
+        },
+        {
+          "strategy": "greedy",
+          "frameSha256": "b2f6028b2fe479330ac82b640b4449f5a30a53da07b6097004fcbefb8f4c01c1",
+          "workerMs": 476.33900000000085,
+          "solveMs": 19.1,
+          "quality": "feasible",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 0,
+            "cost": 103.35901600335605
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6201.540960201362
+            }
+          ]
+        },
+        {
+          "strategy": "cost-only objective",
+          "frameSha256": "b2f6028b2fe479330ac82b640b4449f5a30a53da07b6097004fcbefb8f4c01c1",
+          "workerMs": 438.03479999999945,
+          "solveMs": 18.1,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 0,
+            "cost": 103.35901600335605
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6201.540960201362
+            }
+          ]
+        },
+        {
+          "strategy": "ranked exact",
+          "frameSha256": "b2f6028b2fe479330ac82b640b4449f5a30a53da07b6097004fcbefb8f4c01c1",
+          "workerMs": 414.2985000000008,
+          "solveMs": 17.1,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 0,
+            "cost": 103.35901600335605
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6201.540960201362
+            }
+          ]
+        },
+        {
+          "strategy": "ranked budgeted",
+          "frameSha256": "b2f6028b2fe479330ac82b640b4449f5a30a53da07b6097004fcbefb8f4c01c1",
+          "workerMs": 424.6078000000007,
+          "solveMs": 18.4,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 0,
+            "cost": 103.35901600335605
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6201.540960201362
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": 1620,
+      "frameSha256": "d1b023d2ce77e52be1dd6306bd039d31946b65941b26213e524cec04c0ba97c5",
+      "rows": [
+        {
+          "strategy": "priority-rule",
+          "frameSha256": "d1b023d2ce77e52be1dd6306bd039d31946b65941b26213e524cec04c0ba97c5",
+          "workerMs": 444.45750000000044,
+          "solveMs": 28,
+          "quality": "feasible",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 10,
+            "cost": 445.8559318274539
+          },
+          "proposedTasks": 2,
+          "assignments": [
+            {
+              "vehicle": "ROVER-5",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6207.718357156984
+            },
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-MED",
+              "kind": "assign",
+              "etaS": 3704.0749049007713
+            }
+          ]
+        },
+        {
+          "strategy": "greedy",
+          "frameSha256": "d1b023d2ce77e52be1dd6306bd039d31946b65941b26213e524cec04c0ba97c5",
+          "workerMs": 449.476200000001,
+          "solveMs": 28.8,
+          "quality": "feasible",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 10,
+            "cost": 445.8559318274539
+          },
+          "proposedTasks": 2,
+          "assignments": [
+            {
+              "vehicle": "ROVER-5",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6207.718357156984
+            },
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-MED",
+              "kind": "assign",
+              "etaS": 3704.0749049007713
+            }
+          ]
+        },
+        {
+          "strategy": "cost-only objective",
+          "frameSha256": "d1b023d2ce77e52be1dd6306bd039d31946b65941b26213e524cec04c0ba97c5",
+          "workerMs": 431.617400000001,
+          "solveMs": 27.8,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 10,
+            "cost": 445.8559318274539
+          },
+          "proposedTasks": 2,
+          "assignments": [
+            {
+              "vehicle": "ROVER-5",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6207.718357156984
+            },
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-MED",
+              "kind": "assign",
+              "etaS": 3704.0749049007713
+            }
+          ]
+        },
+        {
+          "strategy": "ranked exact",
+          "frameSha256": "d1b023d2ce77e52be1dd6306bd039d31946b65941b26213e524cec04c0ba97c5",
+          "workerMs": 413.6132999999991,
+          "solveMs": 28.6,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 10,
+            "cost": 445.8559318274539
+          },
+          "proposedTasks": 2,
+          "assignments": [
+            {
+              "vehicle": "ROVER-5",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6207.718357156984
+            },
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-MED",
+              "kind": "assign",
+              "etaS": 3704.0749049007713
+            }
+          ]
+        },
+        {
+          "strategy": "ranked budgeted",
+          "frameSha256": "d1b023d2ce77e52be1dd6306bd039d31946b65941b26213e524cec04c0ba97c5",
+          "workerMs": 438.3730999999989,
+          "solveMs": 31.2,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 0,
+            "valueLost": 10,
+            "cost": 445.8559318274539
+          },
+          "proposedTasks": 2,
+          "assignments": [
+            {
+              "vehicle": "ROVER-5",
+              "task": "T-ROVER-3",
+              "kind": "assign",
+              "etaS": 6207.718357156984
+            },
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-MED",
+              "kind": "assign",
+              "etaS": 3704.0749049007713
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": 605,
+      "frameSha256": "198ba62d0e5d532fb3027ba57d4e1d06213becf92dd2d3aabe57531eac8fc034",
+      "rows": [
+        {
+          "strategy": "priority-rule",
+          "frameSha256": "198ba62d0e5d532fb3027ba57d4e1d06213becf92dd2d3aabe57531eac8fc034",
+          "workerMs": 453.6423999999988,
+          "solveMs": 51,
+          "quality": "feasible",
+          "objective": {
+            "deadlinesMissed": 1,
+            "valueLost": 40,
+            "cost": 5261.253681845553
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-REQ-1",
+              "kind": "assign",
+              "etaS": 3704.0749049007713
+            }
+          ]
+        },
+        {
+          "strategy": "greedy",
+          "frameSha256": "198ba62d0e5d532fb3027ba57d4e1d06213becf92dd2d3aabe57531eac8fc034",
+          "workerMs": 450.3634000000002,
+          "solveMs": 50.2,
+          "quality": "feasible",
+          "objective": {
+            "deadlinesMissed": 1,
+            "valueLost": 40,
+            "cost": 5261.253681845553
+          },
+          "proposedTasks": 1,
+          "assignments": [
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-REQ-1",
+              "kind": "assign",
+              "etaS": 3704.0749049007713
+            }
+          ]
+        },
+        {
+          "strategy": "cost-only objective",
+          "frameSha256": "198ba62d0e5d532fb3027ba57d4e1d06213becf92dd2d3aabe57531eac8fc034",
+          "workerMs": 435.46889999999985,
+          "solveMs": 48.3,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 1,
+            "valueLost": 0,
+            "cost": 493.8540174180858
+          },
+          "proposedTasks": 2,
+          "assignments": [
+            {
+              "vehicle": "ROVER-5",
+              "task": "T-REQ-1",
+              "kind": "assign",
+              "etaS": 3709.6835389653384
+            },
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-REQ-2",
+              "kind": "assign",
+              "etaS": 5957.424434787789
+            }
+          ]
+        },
+        {
+          "strategy": "ranked exact",
+          "frameSha256": "198ba62d0e5d532fb3027ba57d4e1d06213becf92dd2d3aabe57531eac8fc034",
+          "workerMs": 447.4276000000009,
+          "solveMs": 48.4,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 1,
+            "valueLost": 0,
+            "cost": 493.8540174180858
+          },
+          "proposedTasks": 2,
+          "assignments": [
+            {
+              "vehicle": "ROVER-5",
+              "task": "T-REQ-1",
+              "kind": "assign",
+              "etaS": 3709.6835389653384
+            },
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-REQ-2",
+              "kind": "assign",
+              "etaS": 5957.424434787789
+            }
+          ]
+        },
+        {
+          "strategy": "ranked budgeted",
+          "frameSha256": "198ba62d0e5d532fb3027ba57d4e1d06213becf92dd2d3aabe57531eac8fc034",
+          "workerMs": 454.7644999999993,
+          "solveMs": 48.5,
+          "quality": "proven-optimal",
+          "objective": {
+            "deadlinesMissed": 1,
+            "valueLost": 0,
+            "cost": 493.8540174180858
+          },
+          "proposedTasks": 2,
+          "assignments": [
+            {
+              "vehicle": "ROVER-5",
+              "task": "T-REQ-1",
+              "kind": "assign",
+              "etaS": 3709.6835389653384
+            },
+            {
+              "vehicle": "ROVER-6",
+              "task": "T-REQ-2",
+              "kind": "assign",
+              "etaS": 5957.424434787789
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
