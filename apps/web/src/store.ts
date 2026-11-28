@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { LonLat, MonitorState, PlanState, RoutePath, ServerMessage, SimEvent, Site, TacticalGraphics, VehicleState, ScriptItem, TruthVehicle } from "@shepherd/shared";
+import type { Environment, LonLat, MonitorState, PlanState, RoutePath, ServerMessage, SimEvent, Site, TacticalGraphics, VehicleState, ScriptItem, TruthVehicle } from "@shepherd/shared";
 
 export interface Sample { t: number; energy: number; spd: number; link: number; alt: number; altMsl: number; ground: number; pos: LonLat }
 
@@ -27,6 +27,8 @@ interface State {
   /** exercise control only: ground truth and the scenario's scripted injects */
   truth: TruthVehicle[];
   script: ScriptItem[];
+  /** exercise control only: the TRUE weather, road conditions and river currents (the operator sees forecasts/reports) */
+  truthEnv: Environment | null;
   connected: boolean;
   lastTickAt: number | null;
   session: string | null;
@@ -84,6 +86,7 @@ export const useStore = create<State>((set, get) => ({
   monitor: null,
   serverError: null,
   truth: [],
+  truthEnv: null,
   script: [],
   scenario: null,
   sites: [],
@@ -130,7 +133,7 @@ export const useStore = create<State>((set, get) => ({
         monitor: m.monitor ?? null, serverError: null, hover: null, hoverChange: null, hoverAlt: null, focusMap: null });
     } else if (m.type === "routes") set({ routes: m.routes });
     else if (m.type === "monitor") set({ monitor: m.monitor });
-    else if (m.type === "truth") set({ truth: m.vehicles, script: m.script });
+    else if (m.type === "truth") set({ truth: m.vehicles, script: m.script, truthEnv: m.environment ?? null });
     else if (m.type === "error") set({ serverError: m.message });
     else if (m.type === "plan") {
       // The existing PLAN badge announces updates without replacing the current view.

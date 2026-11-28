@@ -9,11 +9,12 @@ import { localHms, simDate, zuluHms } from "../time";
 import { InjectorMap, trueState, type Tool } from "./InjectorMap";
 import { connectionState } from "../connection";
 import { ScenarioSelect } from "./ScenarioSelect";
+import { EnvironmentPane, compass, type RoadDraft, type WeatherDraft } from "./EnvironmentPane";
 
 const SPEEDS = [0, 1, 10, 30, 60];
 const CARGO = ["medical", "ammo", "water", "batteries", "fuel"];
 const TYPE: Record<string, string> = { "ugv.tracked": "UGV", "uav.vtol": "UAV", "uav.multirotor": "UAV", "usv.surface": "USV" };
-const FAULTS: { kind: Exclude<Injection["kind"], "battery" | "jamming" | "stop-jamming" | "request">; label: string; hint: string }[] = [
+const FAULTS: { kind: "motor" | "sensor" | "radio" | "gnss" | "destroyed" | "repair"; label: string; hint: string }[] = [
   { kind: "motor", label: "DRIVE FAIL", hint: "Stops; aircraft lands" },
   { kind: "sensor", label: "SENSOR FAIL", hint: "Camera / EO-IR offline" },
   { kind: "radio", label: "RADIO FAIL", hint: "Goes silent" },
@@ -50,7 +51,10 @@ export function Injector() {
   const [radiusKm, setRadiusKm] = useState(6);
   const [effects, setEffects] = useState<("gnss" | "radio")[]>(["gnss", "radio"]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [tab, setTab] = useState<"script" | "task" | "presets">("script");
+  const [tab, setTab] = useState<"script" | "task" | "env" | "presets">("script");
+  const [wx, setWx] = useState<WeatherDraft>({ windKmh: 45, windFromDeg: 270, rain: 2, fog: false, temperatureC: 2 });
+  const [road, setRoad] = useState<RoadDraft>({ condition: "blocked", radiusM: 200 });
+  const [areaKm, setAreaKm] = useState(8);
   const [req, setReq] = useState({ to: "", priority: 1, kind: "medical", kg: 120 });
   const [log, setLog] = useState<LogEntry[]>([]);
   const [battery, setBattery] = useState(15);
@@ -74,6 +78,19 @@ export function Injector() {
     inject({ kind: "jamming", center: at, radiusM: radiusKm * 1000, effects, name: `EW cell ${String.fromCharCode(65 + (log.length % 26))}` }, `Jamming ${radiusKm} km (${effects.join(" + ").toUpperCase()})`);
     setTool("select");
   };
+  const place = (at: LonLat) => {
+    if (tool === "jam") return placeJam(at);
+    if (tool === "weather") {
+      const name = `Weather cell ${String.fromCharCode(65 + (log.length % 26))}`;
+      inject({ kind: "weather", name, center: at, radiusM: areaKm * 1000, ...wx }, `${name} (${areaKm} km): ${wx.windKmh} km/h from ${compass(wx.windFromDeg)}${wx.rain ? wx.rain === 2 ? ", heavy rain" : ", light rain" : ""}${wx.fog ? ", fog" : ""}`);
+    }
+    if (tool === "road") {
+      const name = road.condition === "blocked" ? "crater" : "damaged road";
+      inject({ kind: "road-condition", center: at, radiusM: road.radiusM, condition: road.condition, name }, `Road ${road.condition === "blocked" ? "blocked (crater)" : "damaged"}, ${road.radiusM} m`);
+    }
+    setTool("select");
+  };
+  const previewKm = tool === "weather" ? areaKm : tool === "road" ? road.radiusM / 1000 : radiusKm;
   const pickSite = (s: Site) => { setReq((r) => ({ ...r, to: s.id })); setTab("task"); setTool("select"); };
 
   const presets: { name: string; desc: string; run: () => void }[] = [
@@ -144,7 +161,7 @@ export function Injector() {
         </aside>
 
         <section className="ij-center">
-          <InjectorMap tool={tool} radiusKm={radiusKm} selected={selected} onSelect={setSelected} onPlace={placeJam} onSite={pickSite} />
+          <InjectorMap tool={tool} radiusKm={previewKm} selected={selected} onSelect={setSelected} onPlace={place} onSite={pickSite} />
           <div className="ij-tools mono">
             <button className={tool === "select" ? "on" : ""} onClick={() => setTool("select")} title="Select a robot">◎ SELECT</button>
             <button className={tool === "jam" ? "on" : ""} onClick={() => setTool("jam")} title="Click the map to place jamming">≋ JAM</button>
@@ -158,7 +175,10 @@ export function Injector() {
                 <span className="muted">click the map</span>
               </div>
             )}
+            <button className={tool === "weather" || tool === "road" ? "on" : ""} onClick={() => { setTab("env"); if (tool !== "weather" && tool !== "road") setTool("road"); }} title="Weather areas and road damage">◐ ENVIRONMENT</button>
             {tool === "request" && <div className="ij-jam"><span className="muted">click a unit on the map</span></div>}
+            {tool === "weather" && <div className="ij-jam"><span className="muted">click the map to place a {areaKm} km weather area</span></div>}
+            {tool === "road" && <div className="ij-jam"><span className="muted">click a road to mark it {road.condition === "blocked" ? "blocked" : "damaged"} ({road.radiusM} m)</span></div>}
           </div>
           {activeZones.length > 0 && (
             <div className="ij-zones mono">
@@ -192,6 +212,7 @@ export function Injector() {
           <nav className="ij-tabs mono">
             <button className={tab === "script" ? "on" : ""} onClick={() => setTab("script")}>SCENARIO</button>
             <button className={tab === "task" ? "on" : ""} onClick={() => setTab("task")}>NEW TASK</button>
+            <button className={tab === "env" ? "on" : ""} onClick={() => setTab("env")}>ENVIRONMENT</button>
             <button className={tab === "presets" ? "on" : ""} onClick={() => setTab("presets")}>PRESETS</button>
           </nav>
 
@@ -231,6 +252,11 @@ export function Injector() {
                 ✚ INJECT REQUEST
               </button>
             </section>
+          )}
+
+          {tab === "env" && (
+            <EnvironmentPane wx={wx} setWx={setWx} road={road} setRoad={setRoad} areaKm={areaKm} setAreaKm={setAreaKm}
+              tool={tool} setTool={setTool} inject={inject} note={note} />
           )}
 
           {tab === "presets" && (

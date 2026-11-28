@@ -197,7 +197,7 @@ Tasks are self-contained frontend and writing work; no planner changes needed.
     breaks. Press ⏭ once per scripted event (a jump plans once, at its end).
   - `docs/QA.md`: short answers to: why optimal and not greedy, what if comms are lost, what if the planner hangs,
     how it reaches real vehicles, how it scales to 200.
-- [ ] **2. Self-host the fonts** (P0, part of the offline demo). Today `index.html` and `injector.html` load IBM Plex Sans,
+- [x] **2. Self-host the fonts** (P0, part of the offline demo). Today `index.html` and `injector.html` load IBM Plex Sans,
       IBM Plex Mono and Jockey One from Google Fonts. Put the font files in `apps/web/public/fonts/`, add `@font-face`
       rules, remove the Google links. *Done when:* both apps look identical with Wi-Fi off.
 - [ ] **3. Mission scoreboard** (P1, evaluation: mission completion, speed, efficiency). New `Scoreboard.tsx`, shown at the
@@ -216,7 +216,7 @@ Tasks are self-contained frontend and writing work; no planner changes needed.
 - [ ] **6. Outside the repo:** slides from `brand-kit/` (title, problem, demo, how it decides, integration, scale, team),
       using `brand-kit/shepherd/screenshots/`; integration diagram from Vincenzo's `docs/INTEGRATION.md`;
       greedy vs optimal slide with Vincenzo's numbers; backup video of a clean run after the merge freeze.
-- [ ] **7. Environment injects in the Injector Engine** (P1, after Francesco's task 0b is on `main`). In
+- [x] **7. Environment injects in the Injector Engine** (P1, after Francesco's task 0b is on `main`). In
       `apps/web/src/injector/` (you own it for this task): a **WEATHER** panel (wind speed and direction, rain, fog; whole map
       or an area placed on the map like jamming), a **RIVER** control (current speed, "flood" preset), and a **ROADS** tool
       (click or drag to mark a stretch rough or blocked, e.g. a crater). Add presets: "storm front", "fog bank at dawn",
