@@ -61,12 +61,14 @@ export const GLOSSARY: [string, string][] = [
   ["Base (FSP)", "Forward Support Point: where vehicles load supplies, recharge and get repaired."],
   ["ROVER", "Ground robot (UGV) that carries supplies by road."],
   ["HAWK", "Scout drone (UAV): watches roads, can also pass radio messages."],
-  ["RELAY", "Drone that circles high up to pass radio messages to vehicles that are out of reach."],
+  ["RELAY", "Drone that circles high up to pass radio messages to vehicles out of radio range."],
   ["SKIFF", "Robot boat (USV) patrolling the river."],
   ["Jamming", "The enemy blasts radio noise so our vehicles can't talk to base or use GPS."],
   ["Company / Platoon", "Army units (about 100 / 30 soldiers) waiting for supplies."],
   ["P1 … P4", "Priority: P1 is life-or-death urgent, P4 can wait."],
-  ["Approve", "You decide. SHEPHERD only suggests; nothing moves until you say yes."],
+  ["Approve", "You decide. Under ASK ALL nothing moves until you say yes."],
+  ["No contact", "No report from the vehicle. The map shows its last known position (LKP)."],
+  ["FMC / PMC / NMC", "Fully / Partially / Not Mission Capable."],
 ];
 
 // ---------------------------------------------------------------- after the decision

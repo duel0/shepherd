@@ -34,7 +34,7 @@ export function Scoreboard() {
     { label: "RE-PLAN TIME", value: proposals.length ? `${avgMs < 10 ? avgMs.toFixed(1) : Math.round(avgMs)} ms` : "–", sub: `average over ${proposals.length} plan${proposals.length === 1 ? "" : "s"}` },
     { label: "DECISIONS", value: `${decided.length}`, sub: `${byOperator} by you · ${byShepherd} by SHEPHERD` },
     {
-      label: "OUT OF CONTACT", value: `${min(lostS)} min`, sub: stillLost ? `robot-minutes · ${stillLost} still lost` : `robot-minutes · ${lost.length} episode${lost.length === 1 ? "" : "s"}, all restored`,
+      label: "NO CONTACT", value: `${min(lostS)} min`, sub: stillLost ? `vehicle-minutes · ${stillLost} still without contact` : `vehicle-minutes · ${lost.length} time${lost.length === 1 ? "" : "s"}, all back in contact`,
       state: stillLost ? "warn" : undefined,
     },
   ];

@@ -20,7 +20,7 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
           <span className="callsign">{v.id} <span className="rdy UNKNOWN">UNKNOWN</span></span>
           <span className="mono tag crit">NO CONTACT</span>
         </div>
-        <div className="row-order muted">{v.status === "stranded" ? "battery depleted" : v.status === "down" ? "forced landing" : "signal lost"} · LKP {ago(t - v.lastContact)} ago</div>
+        <div className="row-order muted">{v.status === "stranded" ? "battery depleted" : v.status === "down" ? "forced landing" : "link lost"} · LKP {ago(t - v.lastContact)} ago</div>
       </button>
     );
   }

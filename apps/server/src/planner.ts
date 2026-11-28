@@ -573,7 +573,7 @@ export class Planner {
           const bits: string[] = [];
           const dd = out2.deadlines - chosenOutcome.deadlines, dv = out2.value - chosenOutcome.value, dc = out2.cost - chosenOutcome.cost;
           if (dd) bits.push(dd > 0 ? `${dd} more urgent deadline${dd > 1 ? "s" : ""} missed` : `${-dd} fewer urgent deadlines missed`);
-          if (Math.abs(dv) > 1e-6) bits.push(dv > 0 ? `drops work worth ${Math.round(dv)}` : `saves work worth ${Math.round(-dv)}`);
+          if (Math.abs(dv) > 1e-6) bits.push(dv > 0 ? `more work left undone (${Math.round(dv)} pts)` : `more work done (${Math.round(-dv)} pts)`);
           needs.forEach((m, k) => {
             const a = result.choice[k] >= 0 ? options[k][result.choice[k]] : null, b = rr.choice[k] >= 0 ? options[k][rr.choice[k]] : null;
             if (a && !b) bits.push(`${short(m)} left without a vehicle`);
@@ -814,7 +814,7 @@ export class Planner {
             : `Nobody is delivering the ${t.cargo?.kg} kg of ${t.cargo?.kind} to ${this.sim.siteName(t.to!)} any more.`,
           cause: n.blockedAhead ? `It was reported on ${n.blockedAhead.vehicle}'s route; carrying on would leave the ${t.cargo?.kind} stuck there.`
             : n.overridden
-            ? "You flagged the proposed route as under observation, so it must be avoided."
+            ? "You flagged the suggested route as under enemy observation, so it must be avoided."
             : t.note ? `${t.note}.` : t.requester ? `Requested by ${t.requester}.` : "Its vehicle had to drop it.",
           solution: o
             ? `${o.phrase}.` + (steps.length > 1 ? ` ${drafts[steps[1]].summary}` : "")
@@ -1020,9 +1020,9 @@ export class Planner {
             { label: "Task", value: `P${p} · ${task.label}`, tone: p === 1 ? "crit" : undefined },
             { label: "Why this vehicle", value: why, tone: "ok" },
             { label: "Arrival", value: `${this.clock(arrive)} (${mins(etaS)}) · ${timing}`, tone: lateS > 0 ? "crit" : "ok" },
-            { label: "Route (A*)", value: `${km(plan.lengthM)} · ${pct(sc.fraction)} scouted${Number.isFinite(sc.ageS) ? `, last pass ${mins(sc.ageS)} ago` : ""}`, tone: sc.fraction >= 0.6 ? "ok" : "warn" },
+            { label: "Route", value: `${km(plan.lengthM)} · ${pct(sc.fraction)} scouted${Number.isFinite(sc.ageS) ? `, last pass ${mins(sc.ageS)} ago` : ""}`, tone: sc.fraction >= 0.6 ? "ok" : "warn" },
             ...(conditions.length ? [{ label: "Conditions", value: `slower on this route: ${conditions.join(", ")}`, tone: "warn" as const }] : []),
-            ...(plan.avoided && plan.unconstrainedS !== undefined ? [{ label: "Cost of your override", value: `+${mins(plan.etaS - plan.unconstrainedS)} vs. the flagged route`, tone: "warn" as const }] : []),
+            ...(plan.avoided && plan.unconstrainedS !== undefined ? [{ label: "Extra time from your route choice", value: `+${mins(plan.etaS - plan.unconstrainedS)} vs. the flagged route`, tone: "warn" as const }] : []),
             { label: "Battery after round trip", value: pct(after), tone: after > 0.15 ? "ok" : "warn" },
           ],
           alternatives: [],
@@ -1390,7 +1390,7 @@ export class Planner {
         if (override === "block-route") for (const e of edges) this.blockedEdges.add(e);
         const id = `C${++this.constraintSeq}`;
         this.constraintEdges.set(id, edges);
-        this.constraints.push({ id, kind: override, label: `${override === "block-route" ? "Forbid" : "Prefer avoiding"} ${c.vehicle}'s proposed route`, createdT: this.sim.t, path: c.path });
+        this.constraints.push({ id, kind: override, label: `${override === "block-route" ? "Never use" : "Avoid if possible"} ${c.vehicle}'s suggested route`, createdT: this.sim.t, path: c.path });
         if (c.task) this.overriddenTasks.add(c.task);
       } else if (override === "exclude-vehicle") {
         this.constraints.push({ id: `C${++this.constraintSeq}`, kind: "exclude-vehicle", label: `Do not use ${c.vehicle}`, createdT: this.sim.t, vehicle: c.vehicle });
@@ -1755,13 +1755,13 @@ function whyNot(o: Option, y: Option, yBusy?: string): string {
   const labels = [...new Set([...(o.breakdown ?? []), ...(y.breakdown ?? [])].map((b) => b.label))];
   const biggest = labels.map((l) => ({ l, d: get(y, l) - get(o, l) })).sort((a, b) => b.d - a.d)[0];
   const dt = y.etaS !== undefined && o.etaS !== undefined ? y.etaS - o.etaS : 0;
-  const reason = !biggest || biggest.d <= 0 ? "lower total cost"
+  const reason = !biggest || biggest.d <= 0 ? "better for the plan as a whole"
     : biggest.l === "Drops another task" ? `${y.vehicle} would have to drop its own task`
     : biggest.l === "Lateness" ? `${y.vehicle} would arrive after the deadline`
     : biggest.l === "Low battery margin" ? `${y.vehicle} would come back with almost no battery`
     : biggest.l === "Short time on station" ? `${y.vehicle} could not stay on station long enough`
     : dt > 0 ? `${o.vehicle} gets there ${mins(dt)} sooner`
-    : "lower total cost";
+    : "better for the plan as a whole";
   return `${o.vehicle} rather than ${y.vehicle}: ${reason} (plan cost ${Math.round(o.cost)} vs ${Math.round(y.cost)}).`;
 }
 

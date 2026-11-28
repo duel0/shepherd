@@ -102,8 +102,8 @@ export function TwinCanvas({ v, mode, height = 210 }: { v: VehicleState; mode: M
     <div className={`twin ${mode} ${v.contact ? "" : "offline"}`} style={{ height }}>
       {!v.contact && (
         <div className="twin-offline">
-          <span>OFFLINE</span>
-          <small>{v.status === "stranded" ? "BATTERY DEPLETED" : v.status === "down" ? "FORCED LANDING" : "NO SIGNAL"}</small>
+          <span>NO CONTACT</span>
+          <small>{v.status === "stranded" ? "BATTERY DEPLETED" : v.status === "down" ? "FORCED LANDING" : "LINK LOST"}</small>
         </div>
       )}
       <Canvas shadows dpr={[1, 2]} camera={{ position: [3.3, 2.1, 3.6], fov: 34 }} gl={{ antialias: true, preserveDrawingBuffer: true }}>

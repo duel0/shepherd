@@ -15,8 +15,8 @@ export function ConnectionStatus() {
   if (state === "live") return serverError ? <div className="connection-banner" role="alert"><strong>{serverError}</strong><button className="link-btn" onClick={() => useStore.setState({ serverError: null })}>Dismiss</button></div> : null;
   return (
     <div className="connection-banner" role="status" aria-live="polite">
-      <strong>{state === "disconnected" ? "Server disconnected" : state === "waiting" ? "Waiting for server data" : "Server updates interrupted"}</strong>
-      <span>Displayed data is not live. Controls are unavailable until updates resume.</span>
+      <strong>{state === "disconnected" ? "No connection to server" : state === "waiting" ? "Waiting for data" : "Updates interrupted"}</strong>
+      <span>Data on screen is not live. Controls are locked until updates return.</span>
     </div>
   );
 }

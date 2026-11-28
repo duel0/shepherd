@@ -79,7 +79,7 @@ export function Timeline({ changes, createdT }: { changes: Change[]; createdT: n
       ))}
       <div className="tl-overlay">
         {deadline !== undefined && deadline <= span && (
-          <div className="tl-deadline" style={{ left: x(deadline) }} title="Deadline"><span className="mono">DUE</span></div>
+          <div className="tl-deadline" style={{ left: x(deadline) }} title="Due time"><span className="mono">DUE</span></div>
         )}
         {now > 0 && now < span && <div className="tl-now" style={{ left: x(now) }} />}
       </div>
@@ -103,7 +103,7 @@ export function Compare({ c, onUse }: { c: Change; onUse?: (vehicle: string) => 
   const labels = [...new Set(feasible.flatMap((r) => r.breakdown.map((b) => b.label)))];
   return (
     <div className="compare">
-      <div className="cmp-head mono"><span>CANDIDATES · PLAN COST (lower is better)</span></div>
+      <div className="cmp-head mono" title="Plan cost is a score for the whole plan: travel time, lateness, tasks dropped and battery risk added up. Lower is better."><span>WHO COULD DO IT · PLAN COST (lower is better)</span></div>
       {labels.length > 1 && (
         <div className="cmp-legend mono">
           {labels.map((l) => <span key={l}><i style={{ background: partColor(l) }} />{l}</span>)}

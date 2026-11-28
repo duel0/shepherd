@@ -17,9 +17,14 @@ const KIND: Record<Change["kind"], { label: string; cls: string }> = {
   search: { label: "SEARCH", cls: "k-search" },
 };
 
+/** Badge on a decided step; "superseded" means a newer plan replaced it. */
+const STATUS_WORD: Record<Change["status"], string> = {
+  pending: "WAITING", approved: "APPROVED", rejected: "REJECTED", overridden: "CHANGED BY YOU", superseded: "REPLACED",
+};
+
 const AUTHORITY: { level: Authority; label: string; help: string }[] = [
   { level: "ask-all", label: "ASK ALL", help: "Every action needs your approval." },
-  { level: "routine", label: "ROUTINE AUTO", help: "SHEPHERD acts on its own when nothing is given up, and asks you about trade-offs." },
+  { level: "routine", label: "ROUTINE AUTO", help: "SHEPHERD acts alone on routine fixes and asks you when something must be given up." },
   { level: "auto", label: "AUTO + REPORT", help: "SHEPHERD acts on its own and reports what it did." },
 ];
 
@@ -86,13 +91,13 @@ export function PlanPanel() {
       </div>
       {help && (
         <dl className="glossary">
-          <p>SHEPHERD watches all the robots. When something goes wrong it suggests what to do, in plain words. You say yes or no.</p>
+          <p>SHEPHERD watches every vehicle. When something goes wrong it suggests what to do. You say yes or no.</p>
           {GLOSSARY.map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
         </dl>
       )}
       <AuthoritySwitch level={plan.authority ?? "ask-all"} />
       {open.map((p) => <ProposalCard key={p.id} p={p} focusId={focusId} />)}
-      {!open.length && <div className="plan-empty muted">Nothing to decide. SHEPHERD is watching the fleet and will suggest what to do when something goes wrong.</div>}
+      {!open.length && <div className="plan-empty muted">Nothing to decide. SHEPHERD is watching the fleet and will ask you when something goes wrong.</div>}
 
       {underway.length > 0 && (
         <section className="decided-list">
@@ -110,12 +115,12 @@ export function PlanPanel() {
 
       {plan.constraints.length > 0 && (
         <section className="constraints">
-          <div className="label">YOUR CONSTRAINTS</div>
+          <div className="label">YOUR RESTRICTIONS</div>
           {plan.constraints.map((c) => (
             <div key={c.id} className="constraint">
-              <span className="c-kind mono">{c.kind === "avoid-route" ? "PREFER AVOID" : c.kind === "block-route" ? "FORBID" : "EXCLUDE"}</span>
+              <span className="c-kind mono">{c.kind === "avoid-route" ? "AVOID" : c.kind === "block-route" ? "NEVER" : "NOT USED"}</span>
               <span>{c.label}</span>
-              <button title="Lift this constraint" onClick={() => send({ type: "remove-constraint", id: c.id })}>✕</button>
+              <button title="Remove this restriction" onClick={() => send({ type: "remove-constraint", id: c.id })}>✕</button>
             </div>
           ))}
         </section>
@@ -138,7 +143,7 @@ function ProposalCard({ p, focusId }: { p: Proposal; focusId?: string }) {
         <div>
           <div className="p-label">{p.label}</div>
           <div className="mono muted p-meta">
-            {p.issues.length} problem{p.issues.length > 1 ? "s" : ""} · best of {s.possiblePlans} possible plans · {p.solveMs} ms</div>
+            {p.issues.length} problem{p.issues.length > 1 ? "s" : ""} · best of {s.possiblePlans} possible plans · worked out in {p.solveMs} ms</div>
           <div className="mono muted p-meta">{start ? zuluHm(simDate(start, p.createdT)) : ""}
           </div>
         </div>
@@ -146,16 +151,16 @@ function ProposalCard({ p, focusId }: { p: Proposal; focusId?: string }) {
       </header>
       {p.issues.filter((i) => pendingIn(p, i)).sort(byUrgency).map((i) => <IssueCard key={i.id} p={p} issue={i} compact={i.id !== focusId} />)}
       <button className="how mono" onClick={() => setHow(!how)}>
-        {how ? "▾" : "▸"} HOW THIS PLAN WAS CHOSEN · optimal of {s.possiblePlans} plan{s.possiblePlans > 1 ? "s" : ""}{gain > 0 ? ` · ${gain}% better than greedy` : ""}
+        {how ? "▾" : "▸"} HOW SHEPHERD CHOSE · best of {s.possiblePlans} plan{s.possiblePlans > 1 ? "s" : ""}{gain > 0 ? ` · ${gain}% better than a quick first pick` : ""}
       </button>
       {how && (
         <div className="how-body">
           <div><span className="label">TRIGGERED BY</span> {p.triggers.join(" · ")}</div>
           <div><span className="label">METHOD</span> {s.method}</div>
-          <div><span className="label">DECISIONS</span> {s.needs} (who takes each delivery / relay, or leave it waiting)</div>
-          <div><span className="label">SEARCH SPACE</span> {s.possiblePlans} complete plans · {s.nodes} nodes visited · {s.plansEvaluated} improved the best so far</div>
-          <div><span className="label">PLAN COST</span> {s.cost} (greedy: {s.greedyCost}{s.cost === s.greedyCost ? ", same plan here" : ""})</div>
-          <div className="muted">Cost = priority-weighted travel time + lateness × urgency + cost of dropping other tasks + energy risk; unserved work is penalised by priority.</div>
+          <div><span className="label">JOBS TO FILL</span> {s.needs} (who takes each delivery, relay or search, or leave it waiting)</div>
+          <div><span className="label">PLANS CHECKED</span> {s.possiblePlans} possible · {s.nodes} partial plans explored · a better plan found {s.plansEvaluated} times</div>
+          <div><span className="label">PLAN COST</span> {s.cost} (quick first pick: {s.greedyCost}{s.cost === s.greedyCost ? ", same plan here" : ""})</div>
+          <div className="muted">Plan cost is a score; lower is better. It adds travel time (weighted by priority), lateness (weighted by urgency), tasks dropped and battery risk. Work left undone adds a penalty by priority. The quick first pick takes the most valuable job first and gives it the best free vehicle.</div>
         </div>
       )}
     </section>
@@ -187,7 +192,7 @@ function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; c
   };
   return (
     <div className={`issue ${status} k-${issue.kind}`} onMouseEnter={() => setHover(issue.changeIds.join("|"))} onMouseLeave={() => setHover(null)}>
-      {status !== "pending" && <span className={`ch-status mono ${status}`}>{status.toUpperCase()}</span>}
+      {status !== "pending" && <span className={`ch-status mono ${status}`}>{STATUS_WORD[status]}</span>}
       {compact && !expanded && issue.story ? (
         <button className="issue-line" onClick={() => setExpanded(true)} title="Open">
           <span className="il-head">{issue.story.headline}</span>
@@ -209,7 +214,7 @@ function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; c
         <div className={issue.story ? "expert" : ""}>
           <div className="i-row problem"><span className="i-tag mono">PROBLEM</span><p>{issue.problem}</p></div>
           <div className="i-row why"><span className="i-tag mono">WHY</span><p>{issue.cause}</p></div>
-          <div className="i-row solution"><span className="i-tag mono">SOLUTION</span><p>{issue.solution}</p></div>
+          <div className="i-row solution"><span className="i-tag mono">ACTION</span><p>{issue.solution}</p></div>
           {status === "pending" && (
             <>
               {!issue.story && <Handoff changes={changes} />}
@@ -230,11 +235,11 @@ function IssueCard({ p, issue, compact = false }: { p: Proposal; issue: Issue; c
                   <button onClick={() => decide("reject")}>No, don't do this</button>
                   {main?.kind === "assign" && main.path && (
                     <>
-                    <button onClick={() => decide("reject", "avoid-route")}>Prefer another route (soft preference)</button>
-                    <button onClick={() => decide("reject", "block-route")}>Forbid this route (hard constraint)</button>
+                    <button onClick={() => decide("reject", "avoid-route")}>Avoid this route if possible</button>
+                    <button onClick={() => decide("reject", "block-route")}>Never use this route</button>
                     </>
                   )}
-                  {main && <button onClick={() => decide("reject", "exclude-vehicle")}>Don't use {main.vehicle} → pick another vehicle</button>}
+                  {main && <button onClick={() => decide("reject", "exclude-vehicle")}>Use another vehicle, not {main.vehicle}</button>}
                 </div>
               )}
             </div>
@@ -271,7 +276,7 @@ function ChangeCard({ p, c }: { p: Proposal; c: Change }) {
       <div className="ch-top">
         <span className={`ch-kind mono ${KIND[c.kind].cls}`}>{KIND[c.kind].label}</span>
         <button className="ch-title" onClick={() => select(c.vehicle)} title="Show vehicle">{c.title}</button>
-        {decided && <span className={`ch-status mono ${c.status}`}>{c.status.toUpperCase()}</span>}
+        {decided && <span className={`ch-status mono ${c.status}`}>{STATUS_WORD[c.status]}</span>}
       </div>
       <div className="ch-summary">{c.summary}</div>
       {!decided && (
@@ -286,7 +291,7 @@ function ChangeCard({ p, c }: { p: Proposal; c: Change }) {
           ) : c.alternatives.length > 0 && (
             <>
               <button className="alts-toggle mono" onClick={() => setAlts(!alts)}>
-                {alts ? "▾" : "▸"} ALTERNATIVES CONSIDERED ({c.alternatives.length})
+                {alts ? "▾" : "▸"} OTHER OPTIONS ({c.alternatives.length})
               </button>
               {alts && (
                 <ul className="alts">
@@ -307,14 +312,14 @@ function ChangeCard({ p, c }: { p: Proposal; c: Change }) {
               <button className="btn reject" onClick={() => setMenu(!menu)}>✗ REJECT ▾</button>
               {menu && (
                 <div className="reject-menu">
-                  <button onClick={() => decide("reject")}>Reject this change</button>
+                  <button onClick={() => decide("reject")}>No, don't do this</button>
                   {c.kind === "assign" && c.path && (
                     <>
-                    <button onClick={() => decide("reject", { override: "avoid-route" })}>Prefer avoiding this route</button>
-                    <button onClick={() => decide("reject", { override: "block-route" })}>Forbid this route</button>
+                    <button onClick={() => decide("reject", { override: "avoid-route" })}>Avoid this route if possible</button>
+                    <button onClick={() => decide("reject", { override: "block-route" })}>Never use this route</button>
                     </>
                   )}
-                  <button onClick={() => decide("reject", { override: "exclude-vehicle" })}>Override: don't use {c.vehicle} → re-plan</button>
+                  <button onClick={() => decide("reject", { override: "exclude-vehicle" })}>Use another vehicle, not {c.vehicle}</button>
                 </div>
               )}
             </div>
@@ -342,16 +347,16 @@ export function TaskBoard({ tasks, t }: { tasks: Task[]; t: number }) {
           : undefined;
         const late = eta !== undefined && task.deadline !== undefined && eta > task.deadline;
         return (
-          <div key={task.id} className={`task ${task.status}`} title={`Completion: ${task.completion}`}>
+          <div key={task.id} className={`task ${task.status}`} title={`Done when: ${task.completion}`}>
             <span className={`prio p${task.priority}`}>P{task.priority}</span>
             <div className="task-body">
               <div className="task-label">{task.label}</div>
-              <div className="muted">Completion: {task.completion}</div>
+              <div className="muted">Done when: {task.completion}</div>
               <div className="mono muted task-meta">
                 <span className={`t-status ${task.status}`}>{task.status.toUpperCase()}</span>
                 {task.assignee && <button className="t-veh" onClick={() => select(task.assignee!)}>{task.assignee}</button>}
                 {v?.contact && v.activity && <span> · {v.activity === "load" ? "loading" : "unloading"}</span>}
-                {eta !== undefined && start && <span className={late ? "crit" : ""}> · completion estimate {zuluHm(simDate(start, eta))}</span>}
+                {eta !== undefined && start && <span className={late ? "crit" : ""}> · ETA {zuluHm(simDate(start, eta))}</span>}
                 {task.deadline !== undefined && start && <span> · due {zuluHm(simDate(start, task.deadline))}</span>}
                 {task.status === "done" && task.doneT !== undefined && <span> · done {ago(t - task.doneT)} ago</span>}
                 {v && !v.contact && <span className="crit"> · NO CONTACT</span>}

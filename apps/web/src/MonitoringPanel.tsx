@@ -5,11 +5,13 @@ import { send } from "./ws";
 import { TaskBoard } from "./PlanPanel";
 import { ago } from "./time";
 
+const PLANNER_STATE: Record<string, string> = { idle: "READY", busy: "WORKING", error: "ERROR", waiting: "WAITING" };
+
 export function MissionsPanel() {
   const plan = useStore((s) => s.plan);
   const tasks = plan?.tasks ?? [];
   const t = useStore((s) => s.t);
-  return <aside className="panel plan"><h2>Missions</h2><Scoreboard /><TaskBoard tasks={tasks} t={t} /></aside>;
+  return <aside className="panel plan"><h2>Tasks</h2><Scoreboard /><TaskBoard tasks={tasks} t={t} /></aside>;
 }
 
 export function MonitoringPanel() {
@@ -24,13 +26,13 @@ export function MonitoringPanel() {
   return (
     <aside className="panel plan monitoring">
       <h2>Monitoring</h2>
-      <div className="monitor-summary"><b>{active.length ? `${active.length} active ${active.length === 1 ? "anomaly" : "anomalies"}` : "All clear"}</b></div>
+      <div className="monitor-summary"><b>{active.length ? `${active.length} open alert${active.length === 1 ? "" : "s"}` : "All clear"}</b></div>
       <section className="monitor-card">
-        <b>Decision engine: {(monitor?.planner.state ?? "waiting").toUpperCase()}</b>
+        <b>Planner: {PLANNER_STATE[monitor?.planner.state ?? "waiting"] ?? "WAITING"}</b>
         {monitor?.planner.detail && <p className="muted">{monitor.planner.detail}</p>}
-        {monitor?.planner.state === "error" && <button className="btn" onClick={() => send({ type: "retry-planner" })}>Restart decision engine</button>}
+        {monitor?.planner.state === "error" && <button className="btn" onClick={() => send({ type: "retry-planner" })}>Restart planner</button>}
       </section>
-      {!active.length && <p className="muted">No active anomalies.</p>}
+      {!active.length && <p className="muted">No open alerts.</p>}
       {(resolved ? anomalies : active).map((a) => (
         <section className={`monitor-card ${a.severity}`} key={a.id}>
           <button className="link-btn" onClick={() => select(a.vehicle)}>{a.vehicle}</button>
@@ -39,9 +41,9 @@ export function MonitoringPanel() {
           <div className="muted">Opened {ago(t - a.openedT)} ago · updated {ago(t - a.updatedT)} ago</div>
         </section>
       ))}
-      <button className="link-btn" onClick={() => setResolved(!resolved)}>{resolved ? "Hide resolved anomalies" : "Show resolved anomalies"}</button>
-      <h3>Command receipts</h3>
-      {executions.length === 0 && <p className="muted">No approved commands yet.</p>}
+      <button className="link-btn" onClick={() => setResolved(!resolved)}>{resolved ? "Hide resolved alerts" : "Show resolved alerts"}</button>
+      <h3>Orders sent</h3>
+      {executions.length === 0 && <p className="muted">No orders sent yet.</p>}
       {executions.slice(-20).reverse().map((c) => <section className="monitor-card" key={c.id}><b>{c.vehicle} · {c.execution!.state.toUpperCase()}</b><p>{c.title}</p><div className="muted">{c.execution!.detail ?? c.progress?.text}</div></section>)}
     </aside>
   );

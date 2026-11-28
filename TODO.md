@@ -210,9 +210,25 @@ Tasks are self-contained frontend and writing work; no planner changes needed.
       vehicles that need attention first (no contact, faults, low battery), then the rest grouped by type, with
       collapsible groups and counts. *Done when:* it stays readable with 200 vehicles (use Francesco's scale scenario
       when ready; until then, test with the current 14).
-- [ ] **5. On-screen wording review** (P1). Read every sentence in SHEPHERD as a military operator with no planning
+- [x] **5. On-screen wording review** (P1). Read every sentence in SHEPHERD as a military operator with no planning
       background. Fix unclear text directly in the components you own; for other files, list the suggested change
       under this task for the owner.
+  - **Wording changes made** (terms now: *vehicle*, not robot; *NO CONTACT* = no reports, *lost link* = the vehicle's own failsafe status; *alert*, not anomaly):
+    - `PlanPanel.tsx`: reject menu "Prefer another route (soft preference)" / "Forbid this route (hard constraint)" / "Don't use X → pick another vehicle" → "Avoid this route if possible" / "Never use this route" / "Use another vehicle, not X" (same in the per-step menu; "Reject this change" → "No, don't do this"); "YOUR CONSTRAINTS" (PREFER AVOID / FORBID / EXCLUDE) → "YOUR RESTRICTIONS" (AVOID / NEVER / NOT USED); "SOLUTION" → "ACTION"; "ALTERNATIVES CONSIDERED" → "OTHER OPTIONS"; step badges SUPERSEDED / OVERRIDDEN → REPLACED / CHANGED BY YOU; "HOW THIS PLAN WAS CHOSEN · optimal of N · X% better than greedy" → "HOW SHEPHERD CHOSE · best of N · X% better than a quick first pick"; expert box "DECISIONS / SEARCH SPACE … nodes visited" → "JOBS TO FILL / PLANS CHECKED … partial plans explored", cost formula rewritten as a plain sentence; task board "Completion:" → "Done when:", "completion estimate" → "ETA"; ROUTINE AUTO help → "SHEPHERD acts alone on routine fixes and asks you when something must be given up."
+    - `PlanViz.tsx`: "CANDIDATES · PLAN COST" → "WHO COULD DO IT · PLAN COST (lower is better)" with a tooltip explaining plan cost.
+    - `Story.tsx` glossary: "Approve … SHEPHERD only suggests; nothing moves until you say yes" (wrong under AUTO) → "Under ASK ALL nothing moves until you say yes"; added "No contact" and "FMC / PMC / NMC".
+    - `MonitoringPanel.tsx`: "Missions" → "Tasks" (matches the tab); "N active anomalies" → "N open alerts"; "Decision engine: IDLE/BUSY" → "Planner: READY/WORKING"; "Command receipts" → "Orders sent".
+    - `TelemetryPanel.tsx`, `twin/Twin.tsx`, `FleetPanel.tsx`: "OFFLINE" / "OFFLINE · NO CONTACT" / "signal lost" / "NO SIGNAL" → "NO CONTACT" / "link lost" / "LINK LOST".
+    - `Scoreboard.tsx`: "OUT OF CONTACT … robot-minutes · N still lost · N episodes" → "NO CONTACT … vehicle-minutes · N still without contact · N times".
+    - `TopBar.tsx`, `ConnectionStatus.tsx`: "Jump to 20 s before the next scripted event" → "Skip to just before the next event"; "Server disconnected … Controls are unavailable until updates resume" → "No connection to server … Controls are locked until updates return".
+    - `planner.ts` (Francesco, wording only): whyNot "lower total cost" → "better for the plan as a whole"; what-if "drops work worth N" → "more work left undone (N pts)"; restriction labels "Forbid / Prefer avoiding X's proposed route" → "Never use / Avoid if possible X's suggested route"; reason labels "Route (A*)" → "Route", "Cost of your override" → "Extra time from your route choice".
+  - **Suggested, not changed:**
+    - Times: story cards, DECIDE BY and the map labels use local time (like the big clock); task due times, the timeline, the event log and planner detail rows use Zulu. Pick one for decision surfaces (suggest Zulu, with the local clock kept in the top bar). Needs `planner.ts` `local()` vs `clock()` and `PlanPanel` `DecideBy`.
+    - Event log "PLAN B: … (Proven optimal assignment under the cost model; N possible plans, N ms)": too technical for the log, but `architecture.test.ts` matches "Feasible assignment" in that text; shorten together with the test (Francesco).
+    - `index.ts` (Vincenzo): "World changed during decision review; request a fresh proposal" → "The situation changed while you were deciding; wait for the updated plan."
+    - `monitor.ts` (Vincenzo): "No contact: current state is unverified" → "No contact: position and status not confirmed".
+    - The METHOD line in "HOW SHEPHERD CHOSE" (branch and bound, Hungarian, A*) stays technical on purpose: it sits in the collapsed expert box.
+    - "plan cost (X vs Y)" in the CHOICE line kept, since the candidates chart uses the same term; tooltip explains it there.
 - [ ] **6. Outside the repo:** slides from `brand-kit/` (title, problem, demo, how it decides, integration, scale, team),
       using `brand-kit/shepherd/screenshots/`; integration diagram from Vincenzo's `docs/INTEGRATION.md`;
       greedy vs optimal slide with Vincenzo's numbers; backup video of a clean run after the merge freeze.

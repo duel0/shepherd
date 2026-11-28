@@ -97,14 +97,14 @@ export function TopBar() {
             {s === 0 ? "❚❚" : `${s}×`}
           </button>
         ))}
-        <button className="chip" onClick={() => send({ type: "reset" })} title="Restart scenario">↺</button>
+        <button className="chip" onClick={() => send({ type: "reset" })} title="Restart from the beginning">↺</button>
         {nextT !== null && nextT !== undefined && (
-          <button className="chip next" onClick={() => send({ type: "seek", t: Math.max(t, nextT - 20) })} title="Jump to 20 s before the next scripted event">
+          <button className="chip next" onClick={() => send({ type: "seek", t: Math.max(t, nextT - 20) })} title="Skip to just before the next event">
             ⏭ {scenario ? zuluHms(simDate(scenario.start, nextT)).slice(0, 5) : ""}
           </button>
         )}
         <button className="chip" onClick={() => document.documentElement.classList.toggle("redlight")} title="Red-light night mode (N)">☾</button>
-        <span className={`status-dot ${connected ? "ok" : "crit"}`} title={connected ? "Server connected" : "Disconnected"} />
+        <span className={`status-dot ${connected ? "ok" : "crit"}`} title={connected ? "Connected to server" : "No connection to server"} />
       </div>
     </header>
   );

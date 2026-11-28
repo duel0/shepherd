@@ -30,7 +30,7 @@ export function TelemetryPanel() {
           <div className="tele-callsign">{v.id}</div>
           <div className="muted">{TYPE_LABEL[v.type]} · <span className={`rdy ${readiness(v)}`}>{readiness(v)}</span></div>
         </div>
-        <span className={`pill ${v.contact ? v.status : "lost"}`}>{v.contact ? v.status.toUpperCase() : "OFFLINE"}</span>
+        <span className={`pill ${v.contact ? v.status : "lost"}`}>{v.contact ? v.status.toUpperCase() : "NO CONTACT"}</span>
         <button className="close" onClick={() => select(null)} title="Close">✕</button>
       </header>
 
@@ -96,7 +96,7 @@ function OfflineBanner({ v }: { v: VehicleState }) {
   const start = useStore((s) => s.scenario?.start);
   return (
     <div className="offline-banner">
-      <div className="ob-title">OFFLINE · NO CONTACT</div>
+      <div className="ob-title">NO CONTACT</div>
       <div className="mono">Last reported: {OFFLINE_REASON[v.status] ?? v.status}</div>
       <div className="mono muted">
         last data {start ? zuluHms(simDate(start, v.lastContact)) : ""} · {ago(t - v.lastContact)} ago · values below are frozen
