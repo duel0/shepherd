@@ -21,28 +21,32 @@ svg.m{position:absolute;left:0;top:80px;width:100%;height:440px}
 .arrow{display:grid;place-items:center}
 .arrow svg{width:42px;height:42px}
 .lbl{position:absolute;z-index:3;font:700 15px M;letter-spacing:1px;padding:3px 8px;border-radius:4px;background:#0d1215f2;white-space:nowrap}
-.card{position:absolute;left:22px;right:22px;top:96px;background:#1a2024;border-radius:10px;border:1px solid #ebf3f726;border-left:5px solid #dfb844;padding:20px}
+.card{position:absolute;left:22px;right:22px;top:86px;background:#1a2024;border-radius:10px;border:1px solid #ebf3f726;border-left:5px solid #dfb844;padding:20px}
 .card .k{font:700 14px M;letter-spacing:2px;color:#dfb844;margin-bottom:12px}
 .card .row{font:500 19px I;padding:7px 0;border-top:1px solid #ebf3f714;display:grid;grid-template-columns:22px 1fr;gap:8px}
 .card .row:first-of-type{border-top:0}
 .card .row i{width:12px;height:12px;border-radius:50%;margin-top:6px}
 .card .yes{margin-top:18px;background:#ebf3f7;color:#000;font:700 22px M;letter-spacing:2px;padding:15px;border-radius:6px;text-align:center;box-shadow:0 0 0 6px #ebf3f72a}
+.card .btns{display:flex;gap:10px;margin-top:18px}.card .btns .yes{flex:1;margin-top:0}
+.card .nob{font:700 20px M;letter-spacing:2px;padding:15px 16px;border-radius:6px;border:1.5px solid #ebf3f7aa;color:#ebf3f7}
+.card .menu{margin:8px 0 0 auto;width:330px;background:#0d1215;border:1px solid #ebf3f733;border-radius:6px;box-shadow:0 14px 30px #000b;overflow:hidden}
+.card .menu div{font:500 17px I;padding:10px 14px;border-top:1px solid #ebf3f714;color:#c9d1d5}.card .menu div:first-child{border-top:0}
 .card .no{margin-top:10px;text-align:center;font:700 15px M;letter-spacing:2px;color:#929a9d}
 </style></head><body>
 <div id="v">
   <div class="p" id="p1"><div class="hd"><span class="n">1</span><b>A NEW TASK</b></div><svg class="m" viewBox="0 0 640 440" preserveAspectRatio="xMinYMin meet"></svg>
     <div class="ft"><em>3rd Company needs 120 kg of medical supplies</em>, within the hour.</div></div>
   <div class="arrow"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-  <div class="p" id="p2"><div class="hd"><span class="n">2</span><b>SHEPHERD WEIGHS EVERY DRONE</b></div><svg class="m" viewBox="0 0 640 440" preserveAspectRatio="xMinYMin meet"></svg>
-    <div class="ft"><em>Who can carry it, battery, roads, time.</em> Every drone checked in milliseconds.</div></div>
+  <div class="p" id="p2"><div class="hd"><span class="n">2</span><b>SHEPHERD PICKS THE BEST OPTION</b></div><svg class="m" viewBox="0 0 640 440" preserveAspectRatio="xMinYMin meet"></svg>
+    <div class="ft"><em>In real time:</em> every drone checked for load, battery, roads and time.</div></div>
   <div class="arrow"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-  <div class="p you" id="p3"><div class="hd"><span class="n">3</span><b>YOU APPROVE</b></div>
+  <div class="p you" id="p3"><div class="hd"><span class="n">3</span><b>YOU DECIDE</b></div>
     <div class="card"><div class="k">URGENT · P1</div>
       <div style="font:600 24px I;margin-bottom:14px">Medical supplies for 3rd Coy</div>
       <div class="row"><i style="background:#ebf3f7"></i><span><b>ROVER-5</b> takes 120 kg medical · arrives in 42 min</span></div>
-      <div class="row"><i style="background:#3d4448"></i><span style="color:#929a9d">best of 9 drones that could go</span></div>
-      <div class="yes">✓ YES, DO IT</div></div>
-    <div class="ft"><em>One click.</em> Nothing moves without your OK.</div></div>
+      <div class="btns"><div class="yes">✓ YES, DO IT</div><div class="nob">✗ NO ▾</div></div>
+      <div class="menu"><div>No, don't do this</div><div>Use another drone, not ROVER-5</div><div>Avoid this route if possible</div><div>Never use this route</div></div></div>
+    <div class="ft"><em>One click to approve</em>, or say no and steer it.</div></div>
 </div>
 <script>
 const NS = "http://www.w3.org/2000/svg";
