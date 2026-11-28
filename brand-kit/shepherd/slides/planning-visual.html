@@ -1,0 +1,107 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Visual only (transparent PNG): the task planner at work on ONE problem, before anything goes wrong.
+     1 a new task arrives, 2 SHEPHERD weighs every drone (who can carry it, battery, distance), 3 you approve the
+     best one. Same map, fleet and positions as product-visual.html. Rendered by render-visuals.mjs. -->
+<script src="../../../node_modules/milsymbol/dist/milsymbol.js"></script>
+<style>
+@font-face{font-family:J;src:url("../../fonts/Jockey One/JockeyOne-Regular.ttf")}
+@font-face{font-family:I;src:url("../../fonts/Inter/Inter-Regular.ttf");font-weight:400}
+@font-face{font-family:I;src:url("../../fonts/Inter/Inter-SemiBold.ttf");font-weight:600}
+@font-face{font-family:M;src:url("../../fonts/JetBrains Mono/JetBrainsMono-Bold.ttf");font-weight:700}
+html,body{margin:0;background:transparent;color:#ebf3f7;font-family:I}
+#v{position:relative;width:1700px;height:640px;display:grid;grid-template-columns:1fr 56px 1fr 56px 0.78fr;align-items:stretch}
+.p{position:relative;background:#0b0f11;border:1px solid #ebf3f72e;border-radius:12px;overflow:hidden}
+.p.you{border-color:#dfb84499}
+.hd{position:absolute;left:22px;top:20px;right:22px;display:flex;align-items:center;gap:14px;z-index:4}
+.hd .n{width:46px;height:46px;border-radius:50%;background:#dfb844;color:#0d1215;display:grid;place-items:center;font:400 30px J;flex:none}
+.hd b{font:400 32px/1 J;letter-spacing:.5px}
+.ft{position:absolute;left:22px;right:22px;bottom:20px;font:400 21px/1.35 I;color:#c9d1d5;z-index:4}
+.ft em{font-style:normal;color:#ebf3f7;font-weight:600}
+svg.m{position:absolute;left:0;top:80px;width:100%;height:440px}
+.arrow{display:grid;place-items:center}
+.arrow svg{width:42px;height:42px}
+.lbl{position:absolute;z-index:3;font:700 15px M;letter-spacing:1px;padding:3px 8px;border-radius:4px;background:#0d1215f2;white-space:nowrap}
+.card{position:absolute;left:22px;right:22px;top:96px;background:#1a2024;border-radius:10px;border:1px solid #ebf3f726;border-left:5px solid #dfb844;padding:20px}
+.card .k{font:700 14px M;letter-spacing:2px;color:#dfb844;margin-bottom:12px}
+.card .row{font:500 19px I;padding:7px 0;border-top:1px solid #ebf3f714;display:grid;grid-template-columns:22px 1fr;gap:8px}
+.card .row:first-of-type{border-top:0}
+.card .row i{width:12px;height:12px;border-radius:50%;margin-top:6px}
+.card .yes{margin-top:18px;background:#ebf3f7;color:#000;font:700 22px M;letter-spacing:2px;padding:15px;border-radius:6px;text-align:center;box-shadow:0 0 0 6px #ebf3f72a}
+.card .no{margin-top:10px;text-align:center;font:700 15px M;letter-spacing:2px;color:#929a9d}
+</style></head><body>
+<div id="v">
+  <div class="p" id="p1"><div class="hd"><span class="n">1</span><b>A NEW TASK</b></div><svg class="m" viewBox="0 0 640 440" preserveAspectRatio="xMinYMin meet"></svg>
+    <div class="ft"><em>3rd Company needs 120 kg of medical supplies</em>, within the hour.</div></div>
+  <div class="arrow"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="p" id="p2"><div class="hd"><span class="n">2</span><b>SHEPHERD WEIGHS EVERY DRONE</b></div><svg class="m" viewBox="0 0 640 440" preserveAspectRatio="xMinYMin meet"></svg>
+    <div class="ft"><em>Who can carry it, battery, roads, time.</em> Every drone checked in milliseconds.</div></div>
+  <div class="arrow"><svg viewBox="0 0 46 46"><path d="M8 23 H36 M26 12 L37 23 L26 34" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="p you" id="p3"><div class="hd"><span class="n">3</span><b>YOU APPROVE</b></div>
+    <div class="card"><div class="k">URGENT · P1</div>
+      <div style="font:600 24px I;margin-bottom:14px">Medical supplies for 3rd Coy</div>
+      <div class="row"><i style="background:#ebf3f7"></i><span><b>ROVER-5</b> takes 120 kg medical · arrives in 42 min</span></div>
+      <div class="row"><i style="background:#3d4448"></i><span style="color:#929a9d">best of 9 drones that could go</span></div>
+      <div class="yes">✓ YES, DO IT</div></div>
+    <div class="ft"><em>One click.</em> Nothing moves without your OK.</div></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const all = (c) => ms.ColorMode(c, c, c, c, c);
+const BG = "#0D1215", FRIEND = "#80D4F5", DIM = "#80D4F555", CRIT = "#C12D30", WARN = "#F09D24", SITE = "#242A2D", SITEF = "#C9D2D6";
+const UAV = "SFAPMFQ----", RELAY = "SFAPMFQR---", UGV = "SFGPEVU----", USV = "SFSPCU----";
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// shared world: base, units, roads, river, jamming area, a fleet of ~24 drones
+const BASE = [70, 70], COY2 = [520, 330], COY3 = [120, 380], R3 = [330, 170], R2 = [470, 250], R4 = [440, 290], R6 = [170, 92], R5 = [62, 170], H2 = [250, 140];
+const JAM = [470, 270], POST = [405, 225];
+const ROAD_COY2 = "M70 70 C 200 60, 300 110, 340 180 S 470 300, 520 330", ROAD_COY3 = "M70 70 C 60 180, 160 260, 120 380";
+const r = rng(5), others = [];
+const types = [UAV, UGV, USV, UGV, UAV, RELAY];
+while (others.length < 18) {
+  const x = 40 + r() * 570, y = 30 + r() * 380;
+  const near = [BASE, COY2, COY3, R3, R2, R4, R6, R5, H2].some(([a, b]) => Math.hypot(a - x, b - y) < 55) || others.some(([a, b]) => Math.hypot(a - x, b - y) < 48);
+  if (!near) others.push([x, y, types[others.length % types.length]]);
+}
+function panel(id) {
+  const svg = document.querySelector(`#${id} svg.m`), box = document.getElementById(id);
+  const add = (tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, x] of Object.entries(a)) e.setAttribute(k, x); svg.appendChild(e); return e; };
+  const sym = (sidc, [x, y], fill, size, frame = BG, icon = BG) => {
+    const s = new ms.Symbol(sidc, { size, colorMode: all(fill), frameColor: all(frame), iconColor: all(icon), outlineWidth: 2, outlineColor: BG, strokeWidth: 3.2 });
+    const a = s.getAnchor(), z = s.getSize();
+    add("image", { href: s.toDataURL(), x: x - a.x, y: y - a.y, width: z.width, height: z.height });
+  };
+  const lbl = ([x, y], text, color, border) => { const d = document.createElement("div"); d.className = "lbl"; d.textContent = text; const k = svg.clientWidth / 640; d.style.left = `${x * k}px`; d.style.top = `${80 + y * k}px`; d.style.color = color; d.style.border = `1.5px solid ${border}`; box.appendChild(d); };
+  for (const d of [ROAD_COY2, ROAD_COY3, "M0 210 C 200 230, 420 180, 640 210"]) add("path", { d, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.08, "stroke-width": 12, "stroke-linecap": "round" });
+  add("path", { d: "M0 250 C 160 230, 300 280, 460 240 S 600 230, 640 250", fill: "none", stroke: "#3987e5", "stroke-opacity": 0.5, "stroke-width": 4 });
+  sym("SFGPUSS----F", BASE, SITE, 36, SITEF, SITEF); lbl([BASE[0] - 50, BASE[1] - 62], "BASE", "#c9d1d5", "#ebf3f744");
+  sym("SFGPUCA----E", COY2, SITE, 36, SITEF, SITEF); lbl([COY2[0] - 120, COY2[1] + 26], "2ND COY", "#c9d1d5", "#ebf3f744");
+  sym("SFGPUCA----E", COY3, SITE, 36, SITEF, SITEF); lbl([COY3[0] + 28, COY3[1] - 12], "3RD COY", "#c9d1d5", "#ebf3f744");
+  return { add, sym, lbl };
+}
+const MED = { R5, R6, R3, H2 };
+{ // 1: calm fleet, one new task
+  const { sym, lbl } = panel("p1");
+  for (const [x, y, sd] of others) sym(sd, [x, y], FRIEND, 26);
+  sym(UGV, R2, FRIEND, 30); sym(UGV, R4, FRIEND, 30);
+  for (const [id, p, sd] of [["ROVER-5", R5, UGV], ["ROVER-6", R6, UGV], ["ROVER-3", R3, UGV], ["HAWK-2", H2, UAV]]) sym(sd, p, FRIEND, 30);
+  sym("SFGPUCA----E", COY3, "#EBF3F7", 40, "#F09D24", "#F09D24");
+  lbl([COY3[0] + 28, COY3[1] - 44], "P1 · 120 KG MEDICAL", "#f5c27a", "#f09d24");
+}
+{ // 2: every candidate weighed; one chosen
+  const { add, sym, lbl } = panel("p2");
+  for (const [x, y, sd] of others) sym(sd, [x, y], DIM, 26, "#0D121577", "#0D121577");
+  sym(UGV, R2, DIM, 30, "#0D121577", "#0D121577"); sym(UGV, R4, DIM, 30, "#0D121577", "#0D121577");
+  const try_ = (from, ok) => add("path", { d: `M${from[0]} ${from[1]} L ${COY3[0]} ${COY3[1]}`, fill: "none", stroke: ok ? "#ebf3f7" : "#929a9d", "stroke-opacity": ok ? 1 : 0.55, "stroke-width": ok ? 0 : 2, "stroke-dasharray": "5 7" });
+  for (const p of [R6, R3, H2]) try_(p, false);
+  add("path", { d: `M${R5[0]} ${R5[1]} C 70 230, 160 280, ${COY3[0]} ${COY3[1]}`, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.18, "stroke-width": 15, "stroke-linecap": "round" });
+  add("path", { d: `M${R5[0]} ${R5[1]} C 70 230, 160 280, ${COY3[0]} ${COY3[1]}`, fill: "none", stroke: "#ebf3f7", "stroke-width": 5, "stroke-linecap": "round" });
+  sym("SFGPUCA----E", COY3, "#EBF3F7", 40, "#F09D24", "#F09D24");
+  sym(UGV, R5, FRIEND, 32, "#EBF3F7");
+  sym(UGV, R6, FRIEND, 28); sym(UGV, R3, FRIEND, 28); sym(UAV, H2, FRIEND, 28);
+  lbl([R5[0] + 14, R5[1] + 18], "✓ ROVER-5 · 42 MIN", "#ebf3f7", "#ebf3f7");
+  lbl([R6[0] + 22, R6[1] - 36], "✕ ROVER-6 · 56 MIN", "#929a9d", "#ebf3f733");
+  lbl([R3[0] - 70, R3[1] - 46], "✕ ROVER-3 · LOW BATTERY", "#929a9d", "#ebf3f733");
+  lbl([H2[0] - 40, H2[1] - 46], "✕ HAWK-2 · CAN'T CARRY 120 KG", "#929a9d", "#ebf3f733");
+}
+window.slideReady = () => true;
+</script>
+</body></html>
