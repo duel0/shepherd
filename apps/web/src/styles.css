@@ -550,7 +550,7 @@ html.redlight body { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6
 .decided.done { border-left-color: var(--good); }
 .decided.declined { border-left-color: var(--line); opacity: 0.8; }
 .decided.has-failed { border-left-color: var(--warn); }
-.dc-head { display: grid; grid-template-columns: 20px 1fr auto; gap: 6px; align-items: start; width: 100%; background: none; border: none; padding: 0; text-align: left; cursor: pointer; }
+.dc-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; width: 100%; background: none; border: none; padding: 0; text-align: left; cursor: pointer; }
 .dc-icon { font-size: 13px; line-height: 18px; }
 .dc-title { font-weight: 600; font-size: 13px; line-height: 1.35; }
 .dc-badge { font-size: 9px; letter-spacing: 1px; padding: 2px 5px; border-radius: 3px; white-space: nowrap; margin-top: 1px; }

@@ -142,7 +142,7 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
     and relay receipt regressions pass. Offline PMTiles basemap/terrain and local camera fallback are implemented;
     both frontend builds pass. **Not done:** fresh-cache visual/offline rehearsal is blocked because browser access
     is unavailable; Cemre's self-hosted fonts are now integrated from main.
-    Frontend changes remain uncommitted until the required browser check is possible.
+    Frontend changes were saved in the user-requested local checkpoint `74615cf`; browser acceptance remains open.
   - Additional reliability fix: a reproduced structured-clone failure no longer leaves the planner host busy.
     Startup failures, malformed worker replies, worker exits, wrong IDs and concurrent requests now have
     recovery regressions; failed replies preserve the last good checkpoint. This does not replace offline/UI acceptance.
@@ -154,6 +154,13 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
     Native-browser fallback was also attempted; the tool stopped because URL-policy enforcement is unsupported
     for that Windows browser. No visual or Wi-Fi-off acceptance is claimed. Both live frontend style endpoints
     return HTTP 200 and the review endpoint responds with the current session.
+  - 2026-11-28 integration: preserved all local work in `74615cf`, then merged `origin/main` through `e16fe98`
+    without conflicts. Typecheck, 94 server tests, 6 frontend tests and both builds pass. An additional targeted
+    production-worker/command-batch regression passes: out-of-range delivery continuation requires approval,
+    crosses the worker boundary, and completes the simulated route. Both evaluation reports were regenerated.
+    Visual/offline acceptance remains open: the browser host is unavailable, and automatic review rejected
+    selecting the existing Chrome window because it contained an unrelated private LinkedIn session.
+    This merge is local; no remote push or physical-radio connection was performed.
 - [ ] **2. Integration** (P1, challenge deliverable, currently missing).
   - CoT export for ATAK / TAK: vehicles (APP-6 type), last known positions and approved routes as Cursor-on-Target over UDP/TCP.
   - Documented JSON / WebSocket API (read fleet, plans, tasks; send decisions) with a short example client.
@@ -199,7 +206,7 @@ Owns: `apps/server/src/index.ts`, `planner-host.ts`, `planner-worker.ts`, `plann
     Periodic/event planning and the approval gate remain in place. A budgeted assignment search is now implemented
     and checked against an independent exhaustive reference on 120 scalar/ranked cases; the real worker exposes
     explicit feasible / best-within-budget / proven-optimal metadata through an opt-in internal request.
-    The default live path remains exact until the local proof-label UI update can be visually checked and committed.
+    The default live path remains exact; the proof-label UI is committed locally but still awaits visual acceptance.
     Francesco's newer planner is now integrated. Intermediate proposal streaming, material-improvement thresholds
     remain pending; this task is not complete. The opt-in budgeted path is now exercised against the updated
     exact planner on the identical-observation battery and scarcity frames; a claimed optimum must match exact objectives.

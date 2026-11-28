@@ -762,8 +762,8 @@
     "relay"
    ],
    "pos": [
-    25.02088,
-    54.28088
+    25.15,
+    54.433
    ],
    "energy": 1,
    "cruiseKmh": 40,
@@ -773,12 +773,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.02088,
-     54.28088
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -788,10 +783,10 @@
     "relay"
    ],
    "pos": [
-    25.27088,
-    54.33088
+    25.15,
+    54.433
    ],
-   "energy": 0.98,
+   "energy": 1,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -799,12 +794,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.27088,
-     54.33088
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -1160,10 +1150,10 @@
     "relay"
    ],
    "pos": [
-    25.09764,
-    54.34764
+    25.15,
+    54.433
    ],
-   "energy": 0.97,
+   "energy": 1,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -1171,12 +1161,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.09764,
-     54.34764
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -1186,10 +1171,10 @@
     "relay"
    ],
    "pos": [
-    25.34764,
-    54.39764
+    25.15,
+    54.433
    ],
-   "energy": 0.94,
+   "energy": 1,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -1197,12 +1182,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.34764,
-     54.39764
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -1558,10 +1538,10 @@
     "relay"
    ],
    "pos": [
-    25.1344,
-    54.2844
+    25.15,
+    54.433
    ],
-   "energy": 0.93,
+   "energy": 0.98,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -1569,12 +1549,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.1344,
-     54.2844
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -1584,10 +1559,10 @@
     "relay"
    ],
    "pos": [
-    25.3844,
-    54.3344
+    25.15,
+    54.433
    ],
-   "energy": 0.9,
+   "energy": 0.98,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -1595,12 +1570,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.3844,
-     54.3344
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -1956,8 +1926,8 @@
     "relay"
    ],
    "pos": [
-    25.17116,
-    54.31116
+    25.15,
+    54.433
    ],
    "energy": 1,
    "cruiseKmh": 40,
@@ -1967,12 +1937,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.17116,
-     54.31116
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -1982,8 +1947,8 @@
     "relay"
    ],
    "pos": [
-    25.42116,
-    54.36116
+    25.15,
+    54.433
    ],
    "energy": 1,
    "cruiseKmh": 40,
@@ -1993,12 +1958,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.42116,
-     54.36116
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -2354,8 +2314,8 @@
     "relay"
    ],
    "pos": [
-    25.00792,
-    54.33792
+    25.15,
+    54.433
    ],
    "energy": 1,
    "cruiseKmh": 40,
@@ -2365,12 +2325,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.00792,
-     54.33792
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -2380,10 +2335,10 @@
     "relay"
    ],
    "pos": [
-    25.25792,
-    54.38792
+    25.15,
+    54.433
    ],
-   "energy": 0.98,
+   "energy": 1,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -2391,12 +2346,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.25792,
-     54.38792
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -2752,10 +2702,10 @@
     "relay"
    ],
    "pos": [
-    25.04468,
-    54.27468
+    25.15,
+    54.433
    ],
-   "energy": 0.97,
+   "energy": 1,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -2763,12 +2713,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.04468,
-     54.27468
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -2778,10 +2723,10 @@
     "relay"
    ],
    "pos": [
-    25.29468,
-    54.32468
+    25.15,
+    54.433
    ],
-   "energy": 0.94,
+   "energy": 1,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -2789,12 +2734,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.29468,
-     54.32468
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -3150,10 +3090,10 @@
     "relay"
    ],
    "pos": [
-    25.08144,
-    54.30144
+    25.15,
+    54.433
    ],
-   "energy": 0.93,
+   "energy": 0.98,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -3161,12 +3101,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.08144,
-     54.30144
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -3176,10 +3111,10 @@
     "relay"
    ],
    "pos": [
-    25.33144,
-    54.35144
+    25.15,
+    54.433
    ],
-   "energy": 0.9,
+   "energy": 0.98,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -3187,12 +3122,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.33144,
-     54.35144
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -3548,8 +3478,8 @@
     "relay"
    ],
    "pos": [
-    25.1182,
-    54.3282
+    25.15,
+    54.433
    ],
    "energy": 1,
    "cruiseKmh": 40,
@@ -3559,12 +3489,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.1182,
-     54.3282
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -3574,8 +3499,8 @@
     "relay"
    ],
    "pos": [
-    25.3682,
-    54.3782
+    25.15,
+    54.433
    ],
    "energy": 1,
    "cruiseKmh": 40,
@@ -3585,12 +3510,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.3682,
-     54.3782
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -3946,8 +3866,8 @@
     "relay"
    ],
    "pos": [
-    25.15496,
-    54.26496
+    25.15,
+    54.433
    ],
    "energy": 1,
    "cruiseKmh": 40,
@@ -3957,12 +3877,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.15496,
-     54.26496
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -3972,10 +3887,10 @@
     "relay"
    ],
    "pos": [
-    25.40496,
-    54.31496
+    25.15,
+    54.433
    ],
-   "energy": 0.98,
+   "energy": 1,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -3983,12 +3898,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.40496,
-     54.31496
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -4344,10 +4254,10 @@
     "relay"
    ],
    "pos": [
-    24.99172,
-    54.29172
+    25.15,
+    54.433
    ],
-   "energy": 0.97,
+   "energy": 1,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -4355,12 +4265,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     24.99172,
-     54.29172
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -4370,10 +4275,10 @@
     "relay"
    ],
    "pos": [
-    25.24172,
-    54.34172
+    25.15,
+    54.433
    ],
-   "energy": 0.94,
+   "energy": 1,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -4381,12 +4286,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.24172,
-     54.34172
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -4742,10 +4642,10 @@
     "relay"
    ],
    "pos": [
-    25.02848,
-    54.31848
+    25.15,
+    54.433
    ],
-   "energy": 0.93,
+   "energy": 0.98,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -4753,12 +4653,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.02848,
-     54.31848
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -4768,10 +4663,10 @@
     "relay"
    ],
    "pos": [
-    25.27848,
-    54.36848
+    25.15,
+    54.433
    ],
-   "energy": 0.9,
+   "energy": 0.98,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -4779,12 +4674,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.27848,
-     54.36848
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -5140,8 +5030,8 @@
     "relay"
    ],
    "pos": [
-    25.06524,
-    54.25524
+    25.15,
+    54.433
    ],
    "energy": 1,
    "cruiseKmh": 40,
@@ -5151,12 +5041,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.06524,
-     54.25524
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -5166,8 +5051,8 @@
     "relay"
    ],
    "pos": [
-    25.31524,
-    54.30524
+    25.15,
+    54.433
    ],
    "energy": 1,
    "cruiseKmh": 40,
@@ -5177,12 +5062,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.31524,
-     54.30524
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -5538,8 +5418,8 @@
     "relay"
    ],
    "pos": [
-    25.102,
-    54.282
+    25.15,
+    54.433
    ],
    "energy": 1,
    "cruiseKmh": 40,
@@ -5549,12 +5429,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.102,
-     54.282
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {
@@ -5564,10 +5439,10 @@
     "relay"
    ],
    "pos": [
-    25.352,
-    54.332
+    25.15,
+    54.433
    ],
-   "energy": 0.98,
+   "energy": 1,
    "cruiseKmh": 40,
    "energyPerMin": 0.011111,
    "radioRangeM": 30000,
@@ -5575,12 +5450,7 @@
    "sensorSwathM": 800,
    "homeBase": "FSP",
    "order": {
-    "kind": "orbit",
-    "at": [
-     25.352,
-     54.332
-    ],
-    "radiusM": 600
+    "kind": "hold"
    }
   },
   {

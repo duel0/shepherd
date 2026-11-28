@@ -1,7 +1,7 @@
 {
   "schema": "shepherd.evaluation/v1",
   "harness": "apps/server/test/harness.ts",
-  "inputAndEngineSha256": "be107d0d16146f80ed5e8e7c021e6a9222e1b5264153c716798d2bd300311af9",
+  "inputAndEngineSha256": "e5dbf2af13d4a3452ea8892dedc526fcbb07efcb35782280250556690bcb9d47",
   "set": "evaluation",
   "repetitions": 2,
   "conditions": "Same scenario data, scripted disturbances, ask-all authority and immediate approval policy. Strategies lead to different subsequent observations through their own actions.",
@@ -14,26 +14,26 @@
         "set": "evaluation",
         "strategy": "priority-rule",
         "authority": "ask-all",
-        "deliveriesDone": 4,
+        "deliveriesDone": 3,
         "deliveriesTotal": 6,
         "deadlinesMet": 0,
         "deadlinesMissed": 2,
         "primaryMet": 0,
         "primaryMissed": 1,
-        "valueDelivered": 130,
-        "energyUsed": 9.747,
+        "valueDelivered": 120,
+        "energyUsed": 9.762,
         "reassignments": 0,
         "strandedVehicles": 0,
-        "plans": 12,
-        "computeMs": 76.1
+        "plans": 11,
+        "computeMs": 50.7
       },
       "reportedComputeMs": [
-        76.1,
-        54.2
+        50.7,
+        43.1
       ],
       "wallMs": [
-        5854.6529,
-        4881.5365
+        1769.5416,
+        1627.4232000000002
       ]
     },
     {
@@ -44,24 +44,24 @@
         "authority": "ask-all",
         "deliveriesDone": 4,
         "deliveriesTotal": 6,
-        "deadlinesMet": 0,
-        "deadlinesMissed": 2,
+        "deadlinesMet": 1,
+        "deadlinesMissed": 1,
         "primaryMet": 0,
         "primaryMissed": 1,
-        "valueDelivered": 130,
-        "energyUsed": 9.995,
+        "valueDelivered": 160,
+        "energyUsed": 9.879,
         "reassignments": 0,
         "strandedVehicles": 1,
-        "plans": 10,
-        "computeMs": 39.6
+        "plans": 11,
+        "computeMs": 46.7
       },
       "reportedComputeMs": [
-        39.6,
-        38.5
+        46.7,
+        48.5
       ],
       "wallMs": [
-        4750.9017,
-        4456.367400000001
+        1851.6538,
+        1894.8123999999998
       ]
     },
     {
@@ -72,24 +72,24 @@
         "authority": "ask-all",
         "deliveriesDone": 4,
         "deliveriesTotal": 6,
-        "deadlinesMet": 0,
-        "deadlinesMissed": 2,
+        "deadlinesMet": 1,
+        "deadlinesMissed": 1,
         "primaryMet": 0,
         "primaryMissed": 1,
-        "valueDelivered": 130,
-        "energyUsed": 9.995,
+        "valueDelivered": 160,
+        "energyUsed": 10.015,
         "reassignments": 0,
         "strandedVehicles": 1,
-        "plans": 10,
-        "computeMs": 38.6
+        "plans": 11,
+        "computeMs": 42.1
       },
       "reportedComputeMs": [
-        38.6,
-        37
+        42.1,
+        41
       ],
       "wallMs": [
-        4431.6221000000005,
-        4543.208900000001
+        1743.5078000000003,
+        1721.8918000000012
       ]
     },
     {
@@ -105,75 +105,75 @@
         "primaryMet": 2,
         "primaryMissed": 2,
         "valueDelivered": 230,
-        "energyUsed": 9.26,
-        "reassignments": 3,
-        "strandedVehicles": 0,
-        "plans": 12,
-        "computeMs": 233
-      },
-      "reportedComputeMs": [
-        233,
-        216.1
-      ],
-      "wallMs": [
-        6616.174499999997,
-        6480.8937000000005
-      ]
-    },
-    {
-      "metrics": {
-        "scenario": "eval-mass-casualty",
-        "set": "evaluation",
-        "strategy": "greedy",
-        "authority": "ask-all",
-        "deliveriesDone": 5,
-        "deliveriesTotal": 8,
-        "deadlinesMet": 2,
-        "deadlinesMissed": 2,
-        "primaryMet": 2,
-        "primaryMissed": 2,
-        "valueDelivered": 230,
-        "energyUsed": 9.26,
-        "reassignments": 3,
-        "strandedVehicles": 0,
-        "plans": 12,
-        "computeMs": 213.5
-      },
-      "reportedComputeMs": [
-        213.5,
-        211.7
-      ],
-      "wallMs": [
-        6428.817600000002,
-        6385.965199999999
-      ]
-    },
-    {
-      "metrics": {
-        "scenario": "eval-mass-casualty",
-        "set": "evaluation",
-        "strategy": "optimal",
-        "authority": "ask-all",
-        "deliveriesDone": 5,
-        "deliveriesTotal": 8,
-        "deadlinesMet": 2,
-        "deadlinesMissed": 2,
-        "primaryMet": 2,
-        "primaryMissed": 2,
-        "valueDelivered": 230,
-        "energyUsed": 9.118,
+        "energyUsed": 8.547,
         "reassignments": 3,
         "strandedVehicles": 0,
         "plans": 11,
-        "computeMs": 211.3
+        "computeMs": 210
       },
       "reportedComputeMs": [
-        211.3,
-        219.9
+        210,
+        197.9
       ],
       "wallMs": [
-        6330.181400000001,
-        6379.993000000002
+        3795.099399999999,
+        3766.3066000000017
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-mass-casualty",
+        "set": "evaluation",
+        "strategy": "greedy",
+        "authority": "ask-all",
+        "deliveriesDone": 5,
+        "deliveriesTotal": 8,
+        "deadlinesMet": 2,
+        "deadlinesMissed": 2,
+        "primaryMet": 2,
+        "primaryMissed": 2,
+        "valueDelivered": 230,
+        "energyUsed": 8.547,
+        "reassignments": 3,
+        "strandedVehicles": 0,
+        "plans": 11,
+        "computeMs": 205.7
+      },
+      "reportedComputeMs": [
+        205.7,
+        199.6
+      ],
+      "wallMs": [
+        3901.099699999999,
+        3805.705600000001
+      ]
+    },
+    {
+      "metrics": {
+        "scenario": "eval-mass-casualty",
+        "set": "evaluation",
+        "strategy": "optimal",
+        "authority": "ask-all",
+        "deliveriesDone": 5,
+        "deliveriesTotal": 8,
+        "deadlinesMet": 2,
+        "deadlinesMissed": 2,
+        "primaryMet": 2,
+        "primaryMissed": 2,
+        "valueDelivered": 230,
+        "energyUsed": 8.363,
+        "reassignments": 3,
+        "strandedVehicles": 0,
+        "plans": 10,
+        "computeMs": 193.3
+      },
+      "reportedComputeMs": [
+        193.3,
+        195
+      ],
+      "wallMs": [
+        3614.9588000000003,
+        3684.3617000000013
       ]
     },
     {
@@ -189,19 +189,19 @@
         "primaryMet": 1,
         "primaryMissed": 1,
         "valueDelivered": 110,
-        "energyUsed": 11.606,
-        "reassignments": 7,
+        "energyUsed": 10.867,
+        "reassignments": 6,
         "strandedVehicles": 0,
-        "plans": 16,
-        "computeMs": 197.9
+        "plans": 13,
+        "computeMs": 130.8
       },
       "reportedComputeMs": [
-        197.9,
-        278.8
+        130.8,
+        129.4
       ],
       "wallMs": [
-        7612.41840000001,
-        9963.024999999994
+        2284.6299999999974,
+        2237.276300000005
       ]
     },
     {
@@ -217,19 +217,19 @@
         "primaryMet": 1,
         "primaryMissed": 1,
         "valueDelivered": 110,
-        "energyUsed": 11.606,
-        "reassignments": 7,
+        "energyUsed": 10.867,
+        "reassignments": 6,
         "strandedVehicles": 0,
-        "plans": 16,
-        "computeMs": 260.1
+        "plans": 13,
+        "computeMs": 128.3
       },
       "reportedComputeMs": [
-        260.1,
-        213.7
+        128.3,
+        133.4
       ],
       "wallMs": [
-        8628.7163,
-        7857.940600000002
+        2441.1829999999973,
+        2419.6142000000036
       ]
     },
     {
@@ -238,26 +238,26 @@
         "set": "evaluation",
         "strategy": "optimal",
         "authority": "ask-all",
-        "deliveriesDone": 2,
+        "deliveriesDone": 3,
         "deliveriesTotal": 7,
         "deadlinesMet": 1,
         "deadlinesMissed": 2,
         "primaryMet": 1,
         "primaryMissed": 1,
-        "valueDelivered": 110,
-        "energyUsed": 11.609,
+        "valueDelivered": 120,
+        "energyUsed": 11.643,
         "reassignments": 7,
         "strandedVehicles": 0,
-        "plans": 16,
-        "computeMs": 199.9
+        "plans": 14,
+        "computeMs": 137.7
       },
       "reportedComputeMs": [
-        199.9,
-        192.9
+        137.7,
+        137.8
       ],
       "wallMs": [
-        7417.953999999998,
-        7325.2742
+        2625.791299999997,
+        2649.638500000001
       ]
     }
   ],

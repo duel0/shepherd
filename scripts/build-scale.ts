@@ -14,8 +14,11 @@ function build(total: number) {
     c.id = `${v.id}-${k}`;
     const jitter = (a: number) => Math.round((a + (((k * 7919 + v.id.length * 104729) % 1000) / 1000 - 0.5) * 0.04) * 1e5) / 1e5;
     if (c.order.kind === "drive") c.order.startKm = Math.max(0, (c.order.startKm ?? 0) + ((k * 5) % 13) - 6);
-    if (c.order.kind === "orbit") { c.order.at = [jitter(c.order.at[0] + ((k % 5) - 2) * 0.04), jitter(c.order.at[1] + ((k % 3) - 1) * 0.03)]; c.pos = c.order.at; }
-    if (c.order.kind === "hold") c.pos = [jitter(c.pos[0]), jitter(c.pos[1])];
+    // copied relay drones wait landed at the FSP: only the two original relays fly, so jamming still cuts units off
+    // (as in the 14-vehicle storyline) and SHEPHERD has a pool of relays to send where they are needed
+    if (c.order.kind === "orbit" && c.type === "uav.multirotor") { c.order = { kind: "hold" }; c.pos = [base.sites.find((s: any) => s.kind === "forward_support_point").pos[0], base.sites.find((s: any) => s.kind === "forward_support_point").pos[1]]; c.energy = 1; }
+    else if (c.order.kind === "orbit") { c.order.at = [jitter(c.order.at[0] + ((k % 5) - 2) * 0.04), jitter(c.order.at[1] + ((k % 3) - 1) * 0.03)]; c.pos = c.order.at; }
+    else if (c.order.kind === "hold") c.pos = [jitter(c.pos[0]), jitter(c.pos[1])];
     // copies start healthy (the originals carry the storyline's problems): some spread, but no mass battery trouble
     c.energy = Math.round(Math.min(1, Math.max(0.78, c.energy + 0.1 - (k % 4) * 0.04)) * 100) / 100;
     vehicles.push(c);

@@ -1,51 +1,48 @@
 // The same situation planned twice, once by the greedy baseline and once by SHEPHERD (exact, ranked objective),
-// with the real road network, vehicles and planner. Writes the routes and outcomes as JSON for the slides.
-// Run: npx tsx scripts/greedy-vs-optimal.ts [out.json]
+// with the real road network, vehicles and planner, then played out in the simulation. Writes every vehicle's
+// planned route and the real outcomes for the slide (brand-kit/shepherd/slides/greedy-vs-optimal.data.js).
+// Situation (found by searching 400 random bursts, seed 194): at 03:00 four requests arrive at once.
+// Run from apps/server: npx tsx ../../scripts/greedy-vs-optimal.ts
 import { writeFileSync } from "node:fs";
 import { World, baseScenario } from "../apps/server/test/harness";
 
-const T0 = 600; // 03:00, before the scripted 03:10 events
-const SCARCE = { vehicle: "ROVER-5", energy: Number(process.env.E ?? 0.3) };
+const T0 = 600; // 03:00, no scripted events
 const REQS = [
-  { to: process.env.P1 ?? "PLT3-2", priority: 1, cargo: { kind: "medical", kg: 120 }, label: "medical" },
-  { to: process.env.P2 ?? "COY2", priority: 2, cargo: { kind: "ammo", kg: 400 }, label: "ammo" },
+  { to: "COY2", priority: 2, cargo: { kind: "batteries", kg: 80 }, label: "batteries" },
+  { to: "PLT2-1", priority: 1, cargo: { kind: "ammo", kg: 500 }, label: "ammo" },
+  { to: "PLT2-1", priority: 1, cargo: { kind: "batteries", kg: 150 }, label: "batteries" },
+  { to: "COY2", priority: 2, cargo: { kind: "medical", kg: 80 }, label: "medical" },
 ];
 
 function run(strategy: "greedy" | "optimal") {
-  const w = new World({ ...baseScenario(), script: [] }); // no scripted 03:10 events: only these two requests
+  const w = new World({ ...baseScenario(), script: [] }); w.checks = [];
   w.until(T0 - 5);
-  w.v(SCARCE.vehicle).state.energy = SCARCE.energy; // a partly charged spare (not a fault: just less charge)
-  w.planner.strategy = strategy;
   for (const r of REQS) w.sim.inject({ kind: "request", ...r });
-  // both requests arrive together: advance without planning, then plan once over both
+  w.planner.strategy = strategy;
   w.sim.seek(T0 + 5); w.sim.triggers = [];
   const before = w.planner.proposals.length;
-  w.planner.run(["two requests"]);
+  w.planner.run(["four requests"]);
   const p = w.planner.proposals.slice(before).at(-1)!;
-  const tasks = [...w.sim.tasks.values()].filter((t) => t.createdT >= T0 - 5 && t.type === "deliver");
-  const steps = p.changes.filter((c) => c.kind === "assign").map((c) => ({
-    vehicle: c.vehicle, task: c.task, etaS: c.etaS, deadlineS: c.deadlineS, path: (c.path ?? []).map((q) => [q[0], q[1]]),
-    to: tasks.find((t) => t.id === c.task)?.to, cargo: tasks.find((t) => t.id === c.task)?.cargo,
+  const start = Object.fromEntries(w.sim.vehicles.map((v) => [v.spec.id, { pos: v.report.pos, type: v.spec.type, busy: !!v.report.taskId && w.sim.tasks.get(v.report.taskId)?.type === "deliver" }]));
+  const steps = p.changes.map((c) => ({
+    vehicle: c.vehicle, kind: c.kind, task: c.task, type: start[c.vehicle].type, wasBusy: start[c.vehicle].busy, from: start[c.vehicle].pos,
+    path: (c.path ?? []).map((q) => [q[0], q[1]]), at: c.at, to: c.task ? w.sim.tasks.get(c.task)?.to : undefined,
   }));
-  const served = new Set(steps.map((s) => s.task));
-  // let it play out: approve and see what actually happens
-  w.planner.approveAll(p.id);
   w.operator = (q, h) => h.planner.approveAll(q.id);
-  w.until(T0 + 6 * 3600);
-  const result = tasks.map((t) => {
-    const tt = w.sim.tasks.get(t.id)!;
-    return { id: t.id, to: t.to, priority: t.priority, cargo: t.cargo, plannedVehicle: steps.find((s) => s.task === t.id)?.vehicle ?? null,
-      planned: served.has(t.id), status: tt.status, doneMin: tt.doneT !== undefined ? Math.round((tt.doneT - T0) / 60) : null,
-      deadlineMin: t.deadline !== undefined ? Math.round((t.deadline - T0) / 60) : null };
-  });
-  return { strategy, issues: p.issues.map((i) => i.problem), steps, result, objective: p.search.objective, method: p.search.method,
-    solveMs: p.solveMs, alternatives: p.changes.flatMap((c) => c.alternatives.map((a) => ({ for: c.task, vehicle: a.vehicle, feasible: a.feasible, note: a.note }))) };
+  w.planner.approveAll(p.id);
+  w.until(T0 + 4 * 3600);
+  const result = [...w.sim.tasks.values()].filter((t) => t.createdT >= T0 - 5 && t.type === "deliver").map((t) => ({
+    id: t.id, to: t.to, priority: t.priority, cargo: t.cargo, plannedVehicle: steps.find((s) => s.task === t.id && s.kind === "assign")?.vehicle ?? null,
+    doneMin: t.doneT !== undefined ? Math.round((t.doneT - T0) / 60) : null, deadlineMin: Math.round((t.deadline! - T0) / 60),
+  }));
+  return { solveMs: p.solveMs, steps, result };
 }
 
-const out = { t0: T0, scarce: SCARCE, requests: REQS, greedy: run("greedy"), optimal: run("optimal") };
+const out = { requests: REQS, greedy: run("greedy"), optimal: run("optimal") };
 for (const k of ["greedy", "optimal"] as const) {
   const r = out[k];
-  console.log(k.toUpperCase(), r.steps.map((s) => `${s.vehicle}→${s.task} ETA ${Math.round((s.etaS ?? 0) / 60)}m`).join(", "), "|",
-    r.result.map((x) => `${x.id}:${x.status}${x.doneMin !== null ? ` @${x.doneMin}m` : ""} (planned ${x.plannedVehicle})`).join(", "), "| obj", JSON.stringify(r.objective));
+  console.log(k.toUpperCase(), r.steps.map((s) => `${s.vehicle}:${s.kind}${s.to ? "→" + s.to : ""}${s.wasBusy ? "(was busy)" : ""}`).join(" "));
+  console.log("  ", r.result.map((x) => `P${x.priority} ${x.cargo?.kind}→${x.to}: ${x.doneMin ?? "never"}/${x.deadlineMin}`).join(" · "));
 }
-if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(out));
+writeFileSync(new URL("../brand-kit/shepherd/slides/greedy-vs-optimal.data.js", import.meta.url),
+  `// generated by scripts/greedy-vs-optimal.ts: real planner output, played out in the simulation\nwindow.GVO = ${JSON.stringify(out)};\n`);

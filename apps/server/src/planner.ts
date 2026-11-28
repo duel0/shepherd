@@ -11,7 +11,7 @@
 //      reports its proof status explicitly. A greedy baseline is scored too.
 //   4. Explain each problem in plain language: problem → why → solution, with the steps.
 import {
-  haversineM, isAir,
+  haversineM, isAir, PROFILE_DEFAULTS,
   type Alternative, type Authority, type Change, type Constraint, type CostPart, type Phase, type Issue, type LonLat, type PlanState, type Proposal,
   type SearchStats, type Story, type StoryStep, type Task, type VehicleState,
   energyForMetres, loadSpeedFactor, type VehicleProfile,
@@ -19,7 +19,7 @@ import {
   carries, cannotCarry,
   DEFAULT_OBJECTIVE, type Objective,
 } from "@shepherd/shared";
-import { PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, SEARCH_DONE, lawnmower, segmentAt, type Simulation } from "./sim";
+import { LINK_LOST, PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, SEARCH_DONE, lawnmower, segmentAt, type Simulation } from "./sim";
 import { anytimeAssignment, type SearchBudget } from "./integration/anytime-assignment";
 
 const RESERVE = 0.03; // UGV energy kept back on arrival
@@ -32,6 +32,10 @@ const MIN_ON_STATION_MIN = 20;
 const NODE_BUDGET = 150_000;
 /** only this many nearest candidates per delivery (and relay) are fully routed and costed */
 const CANDIDATES = 12;
+/** vehicles that can't do a job, listed one by one on its card (with the reason); the rest are summarised */
+const MAX_UNABLE_LISTED = 8;
+/** link quality a route point needs to count as "in radio contact" (above the lost-link threshold, with margin) */
+const COVER_Q = 0.15;
 
 // ---------------------------------------------------------------- cost model (minutes-equivalent)
 /** weight of each minute of travel, by priority */
@@ -72,6 +76,8 @@ interface Option {
   drops?: string;
   /** priority of the task it drops, for the ranked objective */
   dropsPriority?: number;
+  /** deliveries: the same command with the pre-approved "keep driving when out of radio range" behaviour */
+  runCarryOn?: () => void;
   /** ranked cost in the scenario's objective order (set by run) */
   vec?: number[];
   /** not fully evaluated because closer candidates exist: summarised as "+N more" on the card */
@@ -89,7 +95,7 @@ type Need =
   | { kind: "relay"; key: string; at: LonLat; covers: string[]; jammed: boolean }
   | { kind: "search"; key: string; task: Task };
 
-interface Action { run: () => void; check: () => string | null; issue: string; alts: Map<string, () => void>; edges?: number[]; covers?: string[] }
+interface Action { run: () => void; check: () => string | null; issue: string; alts: Map<string, () => void>; edges?: number[]; covers?: string[]; carryOn?: boolean }
 
 /** Energy left after driving `m` metres (UGV). */
 const afterDrive = (p: VehicleProfile, energy: number, m: number, kg = 0) => energy - energyForMetres(p, m, kg);
@@ -462,15 +468,27 @@ export class Planner {
     // ---- 1b. units out of contact: they need a relay
     const lost = this.sim.vehicles.map((v) => v.report)
       .filter((r) => !r.contact && !isAir(r.type) && r.status !== "stranded" && !r.faults.includes("radio") && this.sim.t - r.lastContact < 30 * 60);
-    for (const cluster of clusters(lost, 9000)) {
+    const relayReach = (vs: VehicleState[]) => PROFILE_DEFAULTS["uav.multirotor"].relayRangeM * 0.9
+      * (vs.some((r) => this.sim.zones.some((z) => z.active && z.effects.includes("radio") && haversineM(z.center, r.pos) <= z.radiusM)) ? JAM_GROUND : 1);
+    for (const cluster of clusters(lost, 9000).flatMap((c) => splitForReach(c, relayReach))) {
       if (cluster.some((r) => this.sim.t - r.lastContact < LOST_DEBOUNCE_S)) continue;
       const ids = cluster.map((r) => r.id).sort();
       const key = `comms:${ids.join(",")}`;
       if (isHandled(key)) continue;
       const at = centroid(cluster.map((r) => r.pos));
-      const covered = this.sim.relays().some((v) => haversineM(v.state.pos, at) < 4000)
-        || this.sim.vehicles.some((v) => v.mode.kind === "goto" && v.mode.label === "relay" && haversineM(v.mode.target, at) < 4000);
-      if (covered) continue;
+      // Only a relay on its way counts, and only if its post reaches every unit in the group. A relay already circling
+      // nearby does not: if these units are still out of contact, it is out of their reach and they need another one.
+      // usable link range from a relay post: where the link quality is still above "lost", minus the orbit radius
+      const usable = (relayReach(cluster) / 0.9) * Math.sqrt(1 - LINK_LOST) - 300;
+      const coming = this.sim.vehicles.find((v) => v.mode.kind === "goto" && v.mode.label === "relay"
+        && cluster.every((r) => haversineM((v.mode as { target: LonLat }).target, r.pos) <= usable));
+      if (coming) {
+        // say so once: the operator must never see a unit out of contact with no word from SHEPHERD
+        const m = coming.mode as { target: LonLat };
+        const etaMin = Math.max(1, Math.round(haversineM(coming.state.pos, m.target) / 1000 / Math.max(10, coming.state.spd) * 60));
+        this.noSolution(`cover:${key}`, `${list(ids)} out of contact: ${coming.spec.id} is already flying a relay post that will cover ${ids.length > 1 ? "them" : "it"} (about ${etaMin} min).`);
+        continue;
+      }
       const jammed = this.sim.zones.some((z) => z.active && haversineM(z.center, at) <= z.radiusM);
       needs.push({ kind: "relay", key, at, covers: ids, jammed });
     }
@@ -514,8 +532,8 @@ export class Planner {
 
     // ---- 2. options per need
     const options = needs.map((n) => {
-      if (n.kind === "relay") return this.relayOptions(n.at, n.covers, busy);
-      if (n.kind === "search") return this.searchOptions(n.task, busy);
+      if (n.kind === "relay") return keepBest(this.relayOptions(n.at, n.covers, busy), CANDIDATES);
+      if (n.kind === "search") return keepBest(this.searchOptions(n.task, busy), CANDIDATES);
       const opts = this.deliveryOptions(n.task, busy);
       // blocked road ahead: the same rover takes another road (it already has the cargo); others only if it can't
       if (n.blockedAhead) {
@@ -606,10 +624,17 @@ export class Planner {
         whyNot: runnerUp ? whyNot(o, runnerUp, usedFor(runnerUp.vehicle, i)) : `Only ${o.vehicle} can do it right now.`,
         handoff: need.kind === "deliver" && need.freedFrom && need.task.cargo
           ? { from: need.freedFrom, to: o.vehicle, what: `${need.task.cargo.kg} kg ${need.task.cargo.kind}` } : undefined,
-        alternatives: [
-          ...options[i].filter((x) => x !== o && !x.hidden).map((x) => toAlt(x, o, whatIf.get(x))),
-          ...(options[i].some((x) => x.hidden) ? [{ vehicle: `+${options[i].filter((x) => x.hidden).length} more`, value: "—", note: `farther away than the ${CANDIDATES} nearest candidates`, feasible: false }] : []),
-        ],
+        alternatives: (() => {
+          // every vehicle that could do it, plus the first few that can't (with why); the rest in one summary line
+          const shown = options[i].filter((x) => x !== o && !x.hidden);
+          const cant = shown.filter((x) => !x.feasible);
+          const more = options[i].filter((x) => x.hidden).length + Math.max(0, cant.length - MAX_UNABLE_LISTED);
+          return [
+            ...shown.filter((x) => x.feasible).map((x) => toAlt(x, o, whatIf.get(x))),
+            ...cant.slice(0, MAX_UNABLE_LISTED).map((x) => toAlt(x, o, whatIf.get(x))),
+            ...(more > 0 ? [{ vehicle: `+${more} more`, value: "—", note: "farther away, busy or unable", feasible: false }] : []),
+          ];
+        })(),
         key: need.key, run: o.run, check: o.check ?? (() => this.stillAble(o.vehicle)), edges: o.edges,
         alts: new Map(feasibleAlts.map((x) => [x.vehicle, x.run])),
         covers: need.kind === "relay" ? need.covers : undefined,
@@ -710,7 +735,7 @@ export class Planner {
         issues.push({
           kind: "comms", key: n.key, draftIdx: idx !== null ? [idx] : [], needsYou: tradeoffs(o),
           story: {
-            headline: `Lost contact with ${list(n.covers)}`,
+            headline: `Lost contact with ${listShort(n.covers)}`,
             what: n.jammed
               ? "Enemy radio jamming near the border is blocking their radios. Without contact they stop and wait."
               : "They are too far away for their radios to reach base. Without contact they stop and wait.",
@@ -755,6 +780,14 @@ export class Planner {
         const idx = stepFor(i);
         const steps = idx !== null ? [idx] : [];
         if (o) { const r = this.reconStep(n, o, busy, drafts); if (r !== null) steps.push(r); }
+        // a route beyond radio range: the rover stops when it loses contact, so a relay goes with it (or we say so)
+        const escort = o ? this.relayEscort(n, o, busy, drafts) : null;
+        if (escort && idx !== null && o?.runCarryOn) {
+          drafts[idx].run = o.runCarryOn;
+          (drafts[idx] as { carryOn?: boolean }).carryOn = true;
+          drafts[idx].reasons = [...(drafts[idx].reasons ?? []), { label: "Out of radio range", value: `${escort.text}: keeps driving its approved route and reports back in range`, tone: "warn" }];
+        }
+        if (escort?.idx !== undefined) steps.push(escort.idx);
         // the blocked rover hands its load over: it must not keep driving into the blockage
         let handBack: number | null = null;
         if (n.blockedAhead && o && o.vehicle !== n.blockedAhead.vehicle) {
@@ -779,7 +812,7 @@ export class Planner {
         const t = n.task;
         const due = t.deadline !== undefined ? `, needed by ${this.clock(t.deadline)}` : "";
         issues.push({
-          kind: "task", key: n.key, draftIdx: steps, needsYou: tradeoffs(o, t, n.overridden),
+          kind: "task", key: n.key, draftIdx: steps, needsYou: [...tradeoffs(o, t, n.overridden), ...(o && escort && escort.idx === undefined ? [`${o.vehicle} drives ${escort.text} with no relay: you will not see it there`] : [])],
           ...this.decideByDeadline(t, o),
           story: ((): DraftStory => {
             const to = plainSite(this.sim.siteName(t.to!));
@@ -797,10 +830,12 @@ export class Planner {
               steps: [
                 ...(handBack !== null ? [{ vehicle: n.blockedAhead!.vehicle, text: "turns back to base on a road that avoids the blockage", d: handBack }] : []),
                 ...(o && idx !== null ? [{ vehicle: o.vehicle, text: o.plain ?? "delivers it", d: idx }] : []),
-                ...(steps.length > 1 ? [{ vehicle: drafts[steps[1]].vehicle, text: "flies over the route first to check it is safe", d: steps[1] }] : []),
+                ...steps.slice(1).filter((d) => drafts[d].kind === "recon").map((d) => ({ vehicle: drafts[d].vehicle, text: "flies over the route first to check it is safe", d })),
+                ...(escort?.idx !== undefined ? [{ vehicle: drafts[escort.idx].vehicle, text: `flies a relay post so you can still see ${o!.vehicle} where its route leaves radio range (${escort.text})`, d: escort.idx }] : []),
               ],
               result: o
                 ? `Arrives ${this.when(o.etaS ?? 0)}` + (late === undefined ? "." : late > 0 ? `: ${mins(late)} after the deadline.` : `: ${mins(-late)} before the deadline.`)
+                  + (escort ? ` Its route leaves radio range (${escort.text}): it keeps driving its approved route and reports back when in range${escort.idx === undefined ? "; no aircraft is free to relay, so you will not see it out there" : ""}.` : "")
                 : "No vehicle is free right now. SHEPHERD tries again as soon as one is.",
               tone: !o ? "warn" : late !== undefined && late > 0 ? "warn" : "ok",
               focus: [this.sim.site(t.to!), ...(o ? [this.posOf(o.vehicle)!].filter(Boolean) : [])],
@@ -817,7 +852,7 @@ export class Planner {
             ? "You flagged the suggested route as under enemy observation, so it must be avoided."
             : t.note ? `${t.note}.` : t.requester ? `Requested by ${t.requester}.` : "Its vehicle had to drop it.",
           solution: o
-            ? `${o.phrase}.` + (steps.length > 1 ? ` ${drafts[steps[1]].summary}` : "")
+            ? `${o.phrase}.` + steps.slice(1).map((d) => ` ${drafts[d].summary}`).join("")
             : `No vehicle can take it right now (${summarize(options[i])}). SHEPHERD re-plans when one frees up.`,
         });
         if (!o) this.noSolution(n.key, `No vehicle can take ${t.label} now: ${summarize(options[i])}`);
@@ -867,8 +902,8 @@ export class Planner {
     const pid = `P${++this.seq}`;
     const changes: Change[] = drafts.map((d, i) => {
       const id = `${pid}-${i + 1}`;
-      const { key, run, check, alts, edges, covers, ...rest } = d;
-      this.actions.set(id, { run, check, issue: key, alts, edges, covers });
+      const { key, run, check, alts, edges, covers, carryOn, ...rest } = d as typeof d & { carryOn?: boolean };
+      this.actions.set(id, { run, check, issue: key, alts, edges, covers, carryOn });
       this.markHandled(key);
       return { ...rest, id, verifies: covers, status: "pending" };
     });
@@ -919,11 +954,18 @@ export class Planner {
     // loading point); the rest can't beat them by more than a detour and are summarised on the card.
     const origin0 = this.sim.origin(task);
     const lowerBoundM = (r: VehicleState) => carries(r.payload, task.cargo) ? haversineM(r.pos, dest) : haversineM(r.pos, origin0) + haversineM(origin0, dest);
+    // Energy it needs at the very least: straight lines (shorter than any road) there and back home, unloaded, plus the
+    // reserve. Below that no route can work, so such rovers must not take one of the CANDIDATES slots.
+    const surelyShort = (r: VehicleState) => {
+      const pf = this.sim.profile(r.id);
+      const home = this.sim.home(this.sim.vehicle(r.id)!);
+      return r.energy < energyForMetres(pf, lowerBoundM(r) + haversineM(dest, home), 0) + RESERVE;
+    };
     const eligible = this.sim.vehicles.filter((v) => {
       const r = v.report;
       return v.spec.capabilities.includes("cargo") && !isAir(r.type) && !this.unusable(r.id) && !busy.has(r.id) && !this.excluded(r.id)
         && !r.faults.includes("battery") && !r.faults.includes("motor") && !["stranded", "lost-link", "rtb"].includes(r.status)
-        && !cannotCarry(this.sim.profile(r.id), task.cargo);
+        && !cannotCarry(this.sim.profile(r.id), task.cargo) && !surelyShort(r);
     }).map((v) => v.report).sort((a, b) => lowerBoundM(a) - lowerBoundM(b));
     const considered = new Set(eligible.slice(0, CANDIDATES).map((r) => r.id));
     if (task.assignee) considered.add(task.assignee);
@@ -1003,7 +1045,7 @@ export class Planner {
       out.push({
         vehicle: r.id, feasible: true, cost, phrase, path: plan.path, scoutedFraction: sc.fraction, edges: plan.edges, etaS, breakdown,
         drops: preempt ? `its own ${preempt.cargo?.kind ?? ""} delivery`.replace("  ", " ") : undefined,
-        dropsPriority: preempt?.priority,
+        dropsPriority: oneOff(preempt) ? preempt!.priority : undefined,
         plain: (hasCargo ? `already has the ${cargoWord(task.cargo?.kind)} on board and drives it to ${plainSite(destName)}`
           : atFsp ? `loads the ${task.cargo?.kg} kg of ${cargoWord(task.cargo?.kind)} at base and drives it to ${plainSite(destName)}`
           : `drives back to base, loads the ${cargoWord(task.cargo?.kind)} and takes it to ${plainSite(destName)}`)
@@ -1012,6 +1054,7 @@ export class Planner {
         value: `arrives ${this.clock(arrive)}`,
         note: `${km(plan.lengthM)} · ${pct(sc.fraction)} scouted · ${pct(after)} battery after${preempt ? ` · drops ${preempt.label}` : ""}`,
         run: () => this.sim.cmdDeliver(r.id, task.id, plan.factor),
+        runCarryOn: () => this.sim.cmdDeliver(r.id, task.id, plan.factor, true),
         draft: {
           kind: "assign", vehicle: r.id, task: task.id,
           title: `${r.id} delivers ${task.cargo?.kg} kg ${task.cargo?.kind} to ${destName}`,
@@ -1062,17 +1105,11 @@ export class Planner {
 
   private relayOptions(at: LonLat, covers: string[], busy: Set<string>): Option[] {
     const out: Option[] = [];
-    // large fleets: only the nearest eligible aircraft are fully evaluated
-    const near = this.sim.vehicles.filter((v) => v.spec.capabilities.includes("relay") && isAir(v.report.type) && !this.unusable(v.report.id) && !busy.has(v.report.id))
-      .sort((a, b) => haversineM(a.report.pos, at) - haversineM(b.report.pos, at));
-    const considered = new Set(near.slice(0, CANDIDATES).map((v) => v.report.id));
+    // Every aircraft is evaluated (straight-line flights, no routing: cheap even at 200 vehicles). Only taking the
+    // nearest few missed charged relays waiting at base when the nearest drones were all too low to stay on station.
     for (const v of this.sim.vehicles) {
       const r = v.report;
       if (!v.spec.capabilities.includes("relay") || !isAir(r.type)) continue;
-      if (near.includes(v) && !considered.has(r.id)) {
-        out.push({ vehicle: r.id, feasible: false, cost: Infinity, value: "—", note: `farther away than the ${CANDIDATES} nearest aircraft`, run: () => {}, hidden: true });
-        continue;
-      }
       const no = (note: string, value = "—"): Option => ({ vehicle: r.id, feasible: false, cost: Infinity, value, note, run: () => {} });
       const off = this.unusable(r.id);
       if (off) { out.push(no(off)); continue; }
@@ -1108,7 +1145,7 @@ export class Planner {
       out.push({
         vehicle: r.id, feasible: true, cost, breakdown, etaS: transitS, path: [r.pos, at], stayMin: Math.round(onStation),
         drops: own ? (own.type === "recon" ? "its scouting job" : "its current job") : undefined,
-        dropsPriority: own?.priority,
+        dropsPriority: oneOff(own) ? own!.priority : undefined,
         plain: `${r.status === "landed" ? "takes off from base and" : own ? "stops its scouting job and" : ""} flies above them to pass their radio messages along (a flying "relay")`.trim(),
         value: `on station in ${mins(transitS)}`,
         note: `${km(transitM)} · can stay ~${Math.round(onStation)} min · ${leaving}`,
@@ -1206,15 +1243,11 @@ export class Planner {
     const p = task.priority;
     const capable = (v: Simulation["vehicles"][number]) => isAir(v.report.type) && v.profile.sensorSwathM > 0
       && (v.spec.capabilities.includes("search") || v.spec.capabilities.includes("recon.eo_ir"));
-    const near = this.sim.vehicles.filter((v) => capable(v) && !this.unusable(v.report.id) && !busy.has(v.report.id))
-      .sort((a, b) => haversineM(a.report.pos, area.center) - haversineM(b.report.pos, area.center));
-    const considered = new Set(near.slice(0, CANDIDATES).map((v) => v.report.id));
     const wx = weatherAt(this.sim.known, area.center);
     for (const v of this.sim.vehicles) {
       if (!capable(v)) continue;
       const r = v.report;
       const no = (note: string, value = "—"): Option => ({ vehicle: r.id, feasible: false, cost: Infinity, value, note, run: () => {} });
-      if (near.includes(v) && !considered.has(r.id)) { out.push({ ...no(`farther away than the ${CANDIDATES} nearest aircraft`), hidden: true }); continue; }
       const off = this.unusable(r.id);
       if (off) { out.push(no(off)); continue; }
       if (busy.has(r.id)) { out.push(no("already used in this plan")); continue; }
@@ -1245,7 +1278,7 @@ export class Planner {
       const leaving = r.status === "landed" ? "takes off from base and" : own ? `stops "${own.label}" and` : "";
       out.push({
         vehicle: r.id, feasible: true, cost, breakdown, etaS, path: [r.pos, ...pattern],
-        drops: own ? (own.type === "recon" ? "its scouting job" : "its current job") : undefined, dropsPriority: own?.priority,
+        drops: own ? (own.type === "recon" ? "its scouting job" : "its current job") : undefined, dropsPriority: oneOff(own) ? own!.priority : undefined,
         plain: `${leaving} flies there and sweeps the area in a lawnmower pattern (about ${mins(sweepS)} over the area)`.trim(),
         value: `area searched ${this.clock(this.sim.t + etaS)}`,
         note: `${km(haversineM(r.pos, area.center))} away · ${mins(sweepS)} sweep${wx.fog ? " (fog: narrow footprint)" : ""}`,
@@ -1278,6 +1311,66 @@ export class Planner {
   }
 
   /** P1/P2 delivery on a poorly scouted route: add a recon aircraft flying it ahead. */
+  /**
+   * Radio coverage along a delivery route. Ground vehicles stop and hold when they lose contact (lost-link
+   * doctrine), so a route that runs beyond the FSP's radio range (and any relay already up) stalls. Find that
+   * stretch and send an aircraft to hold a relay post over it as part of the same decision. Returns the step, or
+   * only a description of the uncovered stretch when no aircraft is free (the card then warns about the stops).
+   */
+  private relayEscort(need: Extract<Need, { kind: "deliver" }>, opt: Option, busy: Set<string>, drafts: (Draft & { key: string; run: () => void; check: () => string | null; alts: Map<string, () => void> })[]): { idx?: number; text: string } | null {
+    if (!opt.path || opt.path.length < 2) return null;
+    const pf = this.sim.profile(opt.vehicle);
+    const q = (d: number, range: number) => 1 - (d / range) ** 2;
+    // relays up (or on their way), and until when they can stay before flying home to swap batteries
+    const stayUntil = (v: Simulation["vehicles"][number], post: LonLat) => {
+      const r = v.report, vp = this.sim.profile(r.id);
+      const rate = energyForMinutes(vp, 1) * airEffect(vp, weatherAt(this.sim.known, post), 0).energyFactor;
+      return this.sim.t + Math.max(0, (r.energy - this.sim.bingo(r, post)) / rate) * 60;
+    };
+    const relayPosts: { at: LonLat; range: number; untilT: number }[] = [
+      ...this.sim.relays().map((v) => ({ at: v.state.pos, range: v.profile.relayRangeM, untilT: stayUntil(v, v.state.pos) })),
+      ...this.sim.vehicles.filter((v) => v.mode.kind === "goto" && v.mode.label === "relay").map((v) => { const at = (v.mode as { target: LonLat }).target; return { at, range: v.profile.relayRangeM, untilT: stayUntil(v, at) }; }),
+    ];
+    // a point is in contact if the FSP reaches it, or a relay that will still be on station when the rover gets there
+    const covered = (p: LonLat, t: number) => {
+      const jam = this.sim.jamFactor(p, false);
+      return q(haversineM(p, this.sim.fsp), pf.radioRangeM * jam) >= COVER_Q
+        || relayPosts.some((r) => r.untilT >= t && q(haversineM(p, r.at), r.range * jam) >= COVER_Q);
+    };
+    // sample the route every ~500 m, with the time the rover passes each point (proportional along the route)
+    const pts: LonLat[] = [];
+    for (let i = 0; i < opt.path.length; i++) if (!pts.length || haversineM(pts.at(-1)!, opt.path[i]) > 500 || i === opt.path.length - 1) pts.push([opt.path[i][0], opt.path[i][1]]);
+    const eta = opt.etaS ?? 0;
+    const out = pts.filter((p, i) => !covered(p, this.sim.t + (eta * i) / Math.max(1, pts.length - 1)));
+    if (!out.length) return null;
+    const lengthM = out.length * 500;
+    const text = `about ${km(lengthM)} out of radio range`;
+    // post: over the middle of the uncovered stretch, pulled toward the FSP until the relay itself keeps its link
+    let at = centroid(out);
+    const relayRadio = PROFILE_DEFAULTS["uav.multirotor"].radioRangeM * 0.85;
+    for (let k = 0; k < 10 && haversineM(at, this.sim.fsp) > relayRadio * 0.9; k++) at = [at[0] + (this.sim.fsp[0] - at[0]) * 0.15, at[1] + (this.sim.fsp[1] - at[1]) * 0.15];
+    busy.add(opt.vehicle);
+    const best = keepBest(this.relayOptions(at, [opt.vehicle], busy), CANDIDATES).filter((x) => x.feasible).sort((a, b) => a.cost - b.cost)[0];
+    if (!best?.draft) return { text };
+    busy.add(best.vehicle);
+    const to = this.sim.siteName(need.task.to!);
+    drafts.push({
+      ...best.draft,
+      key: `escort:${need.task.id}:${this.seq}`, task: undefined, verifies: [opt.vehicle],
+      title: `${best.vehicle} keeps ${opt.vehicle} in radio contact on the way to ${to}`,
+      summary: `${best.vehicle} holds a relay post where ${opt.vehicle}'s route leaves radio range (${text}), so it does not stop and wait.`,
+      reasons: [
+        { label: "Route out of radio range", value: text, tone: "warn" },
+        ...(best.draft.reasons ?? []).filter((r) => r.label !== "Restores link to"),
+      ],
+      ifRejected: `${opt.vehicle} stops whenever it loses contact on the way to ${to} and waits for a relay; the delivery is late.`,
+      run: () => this.sim.cmdRelay(best.vehicle, at, 300, `Keep ${opt.vehicle} in radio contact on the way to ${to}`),
+      check: () => this.stillAble(best.vehicle),
+      alts: new Map(),
+    });
+    return { idx: drafts.length - 1, text };
+  }
+
   private reconStep(need: Extract<Need, { kind: "deliver" }>, opt: Option, busy: Set<string>, drafts: (Draft & { key: string; run: () => void; check: () => string | null; alts: Map<string, () => void> })[]): number | null {
     if (need.task.priority > 2 || !opt.path || (opt.scoutedFraction ?? 1) >= 0.6) return null;
     busy.add(opt.vehicle);
@@ -1362,7 +1455,8 @@ export class Planner {
     if (!c || !a || c.status !== "pending") return;
     if (action === "approve") {
       const fresh = c.kind === "assign" || c.kind === "relay" ? this.freshOption(c, alternative ?? c.vehicle) : undefined;
-      const run = fresh?.run ?? (alternative ? a.alts.get(alternative) : a.run);
+      // the step was planned for a route out of radio range: the fresh command keeps the pre-approved carry-on
+      const run = (fresh && a.carryOn && !alternative ? fresh.runCarryOn : undefined) ?? fresh?.run ?? (alternative ? a.alts.get(alternative) : a.run);
       if (!run) return;
       const why = this.approvalProblem(c, alternative);
       if (why) {
@@ -1785,12 +1879,45 @@ function summarize(os: Option[]): string {
   return notes.slice(0, 3).join("; ") + (notes.length > 3 ? ` (+${notes.length - 3} more)` : "");
 }
 
+/** For headlines: at most three names, then "and N more" (the full list stays in the details and the event log). */
+function listShort(ids: string[]) {
+  return ids.length <= 4 ? list(ids) : `${ids.slice(0, 3).join(", ")} and ${ids.length - 3} more`;
+}
+
 function list(ids: string[]) {
   return ids.length <= 1 ? ids.join("") : `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}`;
 }
 
 function centroid(ps: LonLat[]): LonLat {
   return [ps.reduce((s, p) => s + p[0], 0) / ps.length, ps.reduce((s, p) => s + p[1], 0) / ps.length];
+}
+
+/**
+ * Split a group of units out of contact until one relay over its centre can reach every unit (`reach(group)` metres):
+ * chained groups along a road can be far longer than one relay covers. Cuts at the median of the longer axis.
+ */
+/** Work that is actually lost when a vehicle is taken off it: a one-off job (delivery, search). A continuous job
+ *  (route scouting, patrol, relay post) is only paused and picks up again, so it costs time, not value. */
+const oneOff = (t?: Task) => !!t && (t.type === "deliver" || t.type === "search");
+
+/** Keep the `n` best feasible options for the assignment search; the other feasible ones become summarised
+ *  ("+N more") so the exact search stays small with large fleets. */
+function keepBest(opts: Option[], n: number): Option[] {
+  const feasible = opts.filter((o) => o.feasible).sort((a, b) => (lexLess(a.vec ?? [a.cost], b.vec ?? [b.cost]) ? -1 : 1));
+  const drop = new Set(feasible.slice(n));
+  return opts.map((o) => (drop.has(o) ? { ...o, feasible: false, cost: Infinity, note: `not among the ${n} best of ${feasible.length} able`, hidden: true } : o));
+}
+
+function splitForReach(vs: VehicleState[], reach: (vs: VehicleState[]) => number): VehicleState[][] {
+  if (vs.length <= 1) return [vs];
+  const c = centroid(vs.map((r) => r.pos));
+  if (vs.every((r) => haversineM(r.pos, c) <= reach(vs))) return [vs];
+  const spanLon = Math.max(...vs.map((r) => r.pos[0])) - Math.min(...vs.map((r) => r.pos[0]));
+  const spanLat = Math.max(...vs.map((r) => r.pos[1])) - Math.min(...vs.map((r) => r.pos[1]));
+  const axis = spanLon * Math.cos((c[1] * Math.PI) / 180) > spanLat ? 0 : 1;
+  const sorted = [...vs].sort((a, b) => a.pos[axis] - b.pos[axis]);
+  const half = Math.ceil(sorted.length / 2);
+  return [...splitForReach(sorted.slice(0, half), reach), ...splitForReach(sorted.slice(half), reach)];
 }
 
 function clusters(vs: VehicleState[], m: number): VehicleState[][] {

@@ -85,9 +85,14 @@ See [evaluation-results.md](evaluation-results.md) and
 [evaluation-results.json](evaluation-results.json). Two repetitions produced the
 same non-timing outcome for every scenario/strategy pair.
 
-The three scenarios show the **same delivery and primary-objective counts** for
-all strategies. Energy use differs slightly. These runs do not demonstrate a
-mission-completion advantage for the ranked joint planner.
+After integrating `origin/main` through `e16fe98`, `eval-blackout-wind` completes
+3/6 deliveries with priority-rule and 4/6 with greedy or optimal; deadline counts
+are 0 met / 2 missed versus 1 met / 1 missed. In `eval-swarm-failure`, optimal
+completes 3/7 deliveries versus 2/7 for both baselines, while consuming more
+energy (11.643 full-battery units versus 10.867). `eval-mass-casualty` completes
+5/8 deliveries with every strategy. Primary-objective counts remain equal across
+strategies in each scenario. These are harness outcomes under the information
+limits above, not evidence of operational performance or a universal advantage.
 
 The constructed scarce-vehicle assignment does distinguish greedy from the
 optimum: greedy uses the only flexible vehicle on the urgent task, leaving the

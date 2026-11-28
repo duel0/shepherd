@@ -5,7 +5,7 @@ import type { SearchBudget } from "./integration/anytime-assignment";
 export type DecisionMessage = Extract<ClientMessage, { type: "decide" | "decide-issue" | "approve-all" | "remove-constraint" | "set-authority" }>;
 export type Intent =
   | { kind: "rtb"; vehicle: string; reason: string; factors?: number[] }
-  | { kind: "assign"; vehicle: string; task: string; factors: number[] }
+  | { kind: "assign"; vehicle: string; task: string; factors: number[]; continueOnLostLink?: boolean }
   | { kind: "relay"; vehicle: string; at: LonLat; radius: number; label: string }
   | { kind: "recon"; vehicle: string; path: LonLat[]; label: string }
   | { kind: "recovery"; vehicle: string }

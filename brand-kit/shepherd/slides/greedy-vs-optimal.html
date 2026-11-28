@@ -51,14 +51,22 @@ h1 em{font-style:normal;color:#dfb844}
 .veh.medical{color:#ebf3f7}.veh.ammo{color:#dfb844}.veh.ghost{color:#ff8a7e;border-style:dashed}.veh.idle{color:#7c8589;border-style:dashed}
 .miss{position:relative;width:0;height:0}
 .miss .ring{position:absolute;left:-40px;top:-40px;width:80px;height:80px;border-radius:50%;border:4px solid #ff4d3d;box-shadow:0 0 0 12px #ff4d3d22,0 0 50px #ff4d3d77}
-.miss .tag{position:absolute;right:52px;top:-17px;font:700 18px M;letter-spacing:2px;color:#ff8a7e;background:#2a0d0df0;border:2px solid #ff4d3d;padding:5px 10px;border-radius:4px;white-space:nowrap}
+.miss .tag small{display:block;font:600 13px I;letter-spacing:0;color:#ffc2bb;margin-top:2px}
+.miss .tag{position:absolute;right:52px;top:-26px;font:700 18px M;letter-spacing:2px;color:#ff8a7e;background:#2a0d0df0;border:2px solid #ff4d3d;padding:5px 10px;border-radius:4px;white-space:nowrap}
+.veh.rover{color:#ebf3f7}.veh.busy{color:#0d1215;background:#dfb844;border-color:#dfb844}.veh.busy small{color:#0d1215;opacity:.8}
+.veh small{font:600 13px I;letter-spacing:0;margin-left:8px;opacity:.9}
+.drone{font:700 13px M;letter-spacing:1px;padding:3px 7px;border-radius:3px;white-space:nowrap;background:#0d1215e6;color:#9ec9f0;border:1px solid #9ec9f066}
+.dest.p1{color:#ebf3f7}.dest.p2{color:#ebf3f7}.dest span small{font:600 13px I;letter-spacing:0;color:#c9d1d5;margin-left:8px}
+.legend{position:absolute;right:12px;top:12px;z-index:6;display:flex;gap:14px;font:600 13px M;letter-spacing:1px;color:#929a9d;background:#0d1215d9;padding:5px 9px;border-radius:4px}
+.legend i{display:inline-block;width:22px;height:0;border-top:4px solid #ebf3f7;vertical-align:4px;margin-right:6px}
+.legend i.d{border-top:2px dashed #9ec9f0}
 </style></head><body>
 <div class="s" id="gvo">
   <div class="grid"></div>
   <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
   <div class="panels">
-    <section class="panel greedy"><div class="ph"><b>GREEDY</b><span>Most urgent job first, then the best free rover for it</span></div><div class="mapbox"><div class="map" id="m-greedy"></div></div><div class="result" id="r-greedy"></div><div class="res-detail" id="d-greedy"></div></section>
-    <section class="panel opt"><div class="ph"><b>SHEPHERD</b><span id="opt-how"></span></div><div class="mapbox"><div class="map" id="m-optimal"></div></div><div class="result" id="r-optimal"></div><div class="res-detail" id="d-optimal"></div></section>
+    <section class="panel greedy"><div class="ph"><b>GREEDY</b><span>Most urgent job first, then the best free rover for it</span></div><div class="mapbox"><div class="map" id="m-greedy"></div><div class="legend"><span><i></i>rover</span><span><i class="d"></i>drone</span></div></div><div class="result" id="r-greedy"></div><div class="res-detail" id="d-greedy"></div></section>
+    <section class="panel opt"><div class="ph"><b>SHEPHERD</b><span id="opt-how"></span></div><div class="mapbox"><div class="map" id="m-optimal"></div><div class="legend"><span><i></i>rover</span><span><i class="d"></i>drone</span></div></div><div class="result" id="r-optimal"></div><div class="res-detail" id="d-optimal"></div></section>
   </div>
   <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div>
   <div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
@@ -66,96 +74,68 @@ h1 em{font-style:normal;color:#dfb844}
 <script>
 const D = window.GVO;
 const BASE = [25.15, 54.433];
-const DEST = { COY1: [25.318, 54.428], COY2: [25.382, 54.312] };
+const SITES = { COY2: { pos: [25.382, 54.312], name: "2nd Coy" }, "PLT2-1": { pos: [25.465, 54.292], name: "1st Plt / 2nd Coy" } };
 const STYLE = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
-const COL = { medical: "#ebf3f7", ammo: "#dfb844" };
-const at = (path, f) => path[Math.floor((path.length - 1) * f)];
 const el = (cls, html) => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; return d; };
-const pct = (v) => (v === D.scarce.vehicle ? Math.round(D.scarce.energy * 100) : 100);
+/** The point `f` of the way along a path, by distance. */
+function at(path, f) {
+  const d = (a, b) => Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]);
+  let total = 0; for (let i = 1; i < path.length; i++) total += d(path[i - 1], path[i]);
+  let acc = 0; for (let i = 1; i < path.length; i++) { acc += d(path[i - 1], path[i]); if (acc >= f * total) return path[i]; }
+  return path.at(-1);
+}
 let ready = 0;
+const reqsAt = (to) => D.requests.filter((r) => r.to === to);
 
 function panel(key) {
   const r = D[key];
-  const map = new maplibregl.Map({ container: `m-${key}`, style: STYLE, bounds: [[25.135, 54.300], [25.405, 54.446]],
-    fitBoundsOptions: { padding: { top: 90, bottom: 60, left: 40, right: 230 } }, interactive: false, attributionControl: false, preserveDrawingBuffer: true, fadeDuration: 0 });
+  const map = new maplibregl.Map({ container: `m-${key}`, style: STYLE, bounds: [[25.13, 54.275], [25.50, 54.445]],
+    fitBoundsOptions: { padding: { top: 70, bottom: 50, left: 50, right: 60 } }, interactive: false, attributionControl: false, preserveDrawingBuffer: true, fadeDuration: 0 });
   map.on("load", () => {
     for (const l of map.getStyle().layers) if (l.type === "symbol") map.setPaintProperty(l.id, "text-opacity", 0.18);
-    [...r.steps].sort((a, b) => (a.cargo.kind === "medical") - (b.cargo.kind === "medical")).forEach((s, i) => {
-      const k = s.cargo.kind, color = COL[k] ?? "#dfb844", off = r.steps.length > 1 && k !== "medical" ? 11 : 0;
+    const lay = { "line-cap": "round", "line-join": "round" };
+    // drones first (thin dashed), then rovers (white) on top
+    const drones = r.steps.filter((s) => s.type.startsWith("uav"));
+    const rovers = r.steps.filter((s) => s.kind === "assign");
+    drones.forEach((s, i) => {
+      const path = s.kind === "relay" && s.at ? [s.from, s.at] : s.path;
+      if (!path || path.length < 2) return;
+      map.addSource(`d${i}`, { type: "geojson", data: { type: "Feature", geometry: { type: "LineString", coordinates: path } } });
+      map.addLayer({ id: `d${i}`, type: "line", source: `d${i}`, layout: lay, paint: { "line-color": "#9ec9f0", "line-width": 1.5, "line-dasharray": [2, 3], "line-opacity": 0.55 } });
+    });
+    rovers.forEach((s, i) => {
       map.addSource(`r${i}`, { type: "geojson", data: { type: "Feature", geometry: { type: "LineString", coordinates: s.path } } });
-      const lay = { "line-cap": "round", "line-join": "round" };
-      map.addLayer({ id: `r${i}-glow`, type: "line", source: `r${i}`, layout: lay, paint: { "line-color": color, "line-width": 18, "line-opacity": 0.18, "line-blur": 8, "line-offset": off } });
-      map.addLayer({ id: `r${i}-case`, type: "line", source: `r${i}`, layout: lay, paint: { "line-color": "#0d1215", "line-width": 9, "line-offset": off } });
-      map.addLayer({ id: `r${i}`, type: "line", source: `r${i}`, layout: lay, paint: { "line-color": color, "line-width": 5, "line-offset": off } });
-      new maplibregl.Marker({ element: el(`veh ${k}`, `${s.vehicle}<b>${pct(s.vehicle)} %</b>`), anchor: k === "medical" ? "bottom" : "left", offset: k === "medical" ? [0, -14] : [16, 0] })
-        .setLngLat(at(s.path, k === "medical" ? 0.55 : 0.8)).addTo(map);
+      map.addLayer({ id: `r${i}-glow`, type: "line", source: `r${i}`, layout: lay, paint: { "line-color": "#ebf3f7", "line-width": 16, "line-opacity": 0.12, "line-blur": 8, "line-offset": i * 4 } });
+      map.addLayer({ id: `r${i}-case`, type: "line", source: `r${i}`, layout: lay, paint: { "line-color": "#0d1215", "line-width": 8, "line-offset": i * 4 } });
+      map.addLayer({ id: `r${i}`, type: "line", source: `r${i}`, layout: lay, paint: { "line-color": "#ebf3f7", "line-width": 4, "line-offset": i * 4 } });
+      // chip where the rover starts (busy rovers start out in the field)
+      new maplibregl.Marker({ element: el(`veh ${s.wasBusy ? "busy" : "rover"}`, `${s.vehicle}${s.wasBusy ? "<small>re-tasked</small>" : ""}`), anchor: "left", offset: [14, s.wasBusy ? 0 : 6 + 46 * rovers.filter((x, k) => k < i && !x.wasBusy).length] })
+        .setLngLat(s.wasBusy ? s.from : BASE).addTo(map);
     });
     new maplibregl.Marker({ element: el("base", "<i></i>BASE"), anchor: "right", offset: [8, 0] }).setLngLat(BASE).addTo(map);
-    new maplibregl.Marker({ element: el("dest medical", "<i></i><span>MEDICAL</span>"), anchor: "left", offset: [-10, 0] }).setLngLat(DEST.COY1).addTo(map);
-    new maplibregl.Marker({ element: el("dest ammo", "<i></i><span>AMMO</span>"), anchor: "left", offset: [-10, 0] }).setLngLat(DEST.COY2).addTo(map);
-    if (!r.steps.some((s) => s.vehicle === D.scarce.vehicle)) {
-      const ammo = D.optimal.steps.find((s) => s.cargo.kind === "ammo").path;
-      map.addSource("cant", { type: "geojson", data: { type: "Feature", geometry: { type: "LineString", coordinates: ammo } } });
-      map.addLayer({ id: "cant", type: "line", source: "cant", layout: { "line-cap": "butt" }, paint: { "line-color": "#ff4d3d", "line-width": 4, "line-dasharray": [2, 2], "line-opacity": 0.9, "line-offset": 11 } });
-      new maplibregl.Marker({ element: el("veh ghost", `${D.scarce.vehicle}<b>${pct(D.scarce.vehicle)} %</b>`), anchor: "right", offset: [-26, 0] }).setLngLat(at(ammo, 0.72)).addTo(map);
-      window.crossAt = map.project(at(ammo, 0.72));
+    for (const [id, site] of Object.entries(SITES)) {
+      const q = reqsAt(id);
+      const p = Math.min(...q.map((x) => x.priority));
+      const missed = r.result.some((x) => x.to === id && x.doneMin === null);
+      const west = id === "PLT2-1";
+      const label = west ? `<span>${site.name}<small>${q.length} requests · P${p}</small></span><i></i>` : `<i></i><span>${site.name}<small>${q.length} requests · P${p}</small></span>`;
+      new maplibregl.Marker({ element: el(`dest p${p}`, label), anchor: west ? "right" : "left", offset: [west ? 10 : missed ? 36 : -10, west ? 22 : 0] }).setLngLat(site.pos).addTo(map);
     }
-    for (const u of r.result.filter((x) => !x.planned))
-      new maplibregl.Marker({ element: el("miss", `<div class="ring"></div><div class="tag">NO ROVER</div>`), anchor: "center" }).setLngLat(DEST[u.to]).addTo(map);
-    map.once("idle", () => { annotate(key, map); ready++; });
+    const unserved = [...new Set(r.result.filter((x) => x.doneMin === null).map((x) => x.to))];
+    for (const to of unserved)
+      new maplibregl.Marker({ element: el("miss", `<div class="ring"></div><div class="tag">NO ROVER<small>2 requests never served</small></div>`), anchor: "center" }).setLngLat(SITES[to].pos).addTo(map);
+    map.once("idle", () => { ready++; });
   });
-  const late = r.result.filter((x) => x.deadlineMin !== null && x.doneMin > x.deadlineMin);
+  const done = r.result.filter((x) => x.doneMin !== null), onTime = done.filter((x) => x.doneMin <= x.deadlineMin);
   const box = document.getElementById(`r-${key}`);
-  box.className = `result ${late.length ? "bad" : "ok"}`;
-  box.innerHTML = late.length
-    ? `<span class="mk">✕</span><span>${late.map((x) => `${x.cargo.kind[0].toUpperCase()}${x.cargo.kind.slice(1)} <em>${x.doneMin - x.deadlineMin} min late</em>`).join(", ")}</span>`
-    : `<span class="mk">✓</span><span>Both <em>on time</em></span>`;
-  // real arrival vs deadline for each job
-  document.getElementById(`d-${key}`).innerHTML = r.result.map((x) => {
-    const lt = x.doneMin > x.deadlineMin;
-    return `${x.cargo.kind.toUpperCase()} <b>${x.doneMin} min</b> <span class="${lt ? "late" : "ok"}">${lt ? "✕" : "✓"}</span> due ${x.deadlineMin}`;
-  }).join("&nbsp;&nbsp;·&nbsp;&nbsp;");
+  const all = done.length === r.result.length;
+  box.className = `result ${all ? "ok" : "bad"}`;
+  box.innerHTML = `<span class="mk">${all ? "✓" : "✕"}</span><span>${done.length} of ${r.result.length} <em>delivered</em></span>`;
+  const vehicles = new Set(r.steps.map((s) => s.vehicle)).size;
+  document.getElementById(`d-${key}`).innerHTML = `<b>${onTime.length}</b> on time · <b>${vehicles}</b> vehicles · ${all ? "nothing left behind" : `<span class="late">${r.result.length - done.length} requests never served</span>`}`;
 }
 document.getElementById("opt-how").innerHTML = `Every job against every rover, together · <em>${Math.round(D.optimal.solveMs)} ms</em>`;
-/** A hand-drawn loop around a box (two slightly different passes, like a marker). */
-function loop(cx, cy, rx, ry, seed) {
-  let d = "";
-  for (let pass = 0; pass < 2; pass++) {
-    const pts = [];
-    for (let a = 0; a <= 1.08; a += 0.04) {
-      const t = (a + seed * 0.07) * Math.PI * 2, j = 1 + 0.045 * Math.sin(7 * t + seed + pass * 2) + pass * 0.04;
-      pts.push([cx + rx * j * Math.cos(t), cy + ry * j * Math.sin(t)]);
-    }
-    d += "M" + pts.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join(" L");
-  }
-  return d;
-}
-function arrow(x1, y1, x2, y2) {
-  const mx = (x1 + x2) / 2 + (y2 - y1) * 0.18, my = (y1 + y2) / 2 - (x2 - x1) * 0.18;
-  const ang = Math.atan2(y2 - my, x2 - mx), h = 16;
-  return `M${x1} ${y1} Q${mx} ${my} ${x2} ${y2} M${x2 - h * Math.cos(ang - 0.45)} ${y2 - h * Math.sin(ang - 0.45)} L${x2} ${y2} L${x2 - h * Math.cos(ang + 0.45)} ${y2 - h * Math.sin(ang + 0.45)}`;
-}
-function annotate(key, map) {
-  const box = document.getElementById(`m-${key}`).parentElement, B = box.getBoundingClientRect();
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("class", "ink");
-  const rect = (sel) => { const e = box.querySelector(sel).getBoundingClientRect(); return { x: e.left - B.left, y: e.top - B.top, w: e.width, h: e.height, cx: e.left - B.left + e.width / 2, cy: e.top - B.top + e.height / 2 }; };
-  const stroke = (d, color, w = 4) => { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); p.setAttribute("fill", "none"); p.setAttribute("stroke", color); p.setAttribute("stroke-width", w); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round"); svg.appendChild(p); };
-  const note = (cls, x, y, html) => { const n = el(`note ${cls}`, html); n.style.left = `${x}px`; n.style.top = `${y}px`; box.appendChild(n); return n; };
-  if (key === "greedy") {
-    const g = rect(".veh.ghost"), c = window.crossAt, k = 26;
-    stroke(`M${c.x + 11 - k} ${c.y - k} L${c.x + 11 + k} ${c.y + k} M${c.x + 11 + k} ${c.y - k} L${c.x + 11 - k} ${c.y + k}`, "#ff4d3d", 7);
-    note("red", g.x - 60, g.y + g.h + 16, `Can't make it<small>there and back on 45 %</small>`);
-  } else {
-    const a = rect(".veh.medical"), b = rect(".veh.ammo");
-    stroke(loop(a.cx, a.cy, a.w / 2 + 18, a.h / 2 + 16, 1), "#ebf3f7", 3.5);
-    stroke(loop(b.cx, b.cy, b.w / 2 + 18, b.h / 2 + 16, 3), "#dfb844", 3.5);
-    note("wht", a.x - 200, a.y + 200, `Short trip<small>→ the 45 % rover</small>`);
-    stroke(arrow(a.x - 60, a.y + 192, a.cx - 20, a.y + a.h + 20), "#ebf3f7", 3);
-    note("yel", b.x - 330, b.y + 110, `Long trip<small>→ the full rover</small>`);
-    stroke(arrow(b.x - 150, b.y + 112, b.x - 22, b.cy + 6), "#dfb844", 3);
-  }
-  box.appendChild(svg);
-}
+
 panel("greedy"); panel("optimal");
 window.slideReady = () => ready >= 2;
 </script>

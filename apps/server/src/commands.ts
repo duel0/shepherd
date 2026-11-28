@@ -52,7 +52,7 @@ export function executeBatch(sim: Simulation, intents: Intent[]): { ok: boolean;
   for (const intent of intents) {
     switch (intent.kind) {
       case "rtb": sim.cmdRtb(intent.vehicle, intent.reason, intent.factors ? (e) => intent.factors![e] : undefined); break;
-      case "assign": sim.cmdDeliver(intent.vehicle, intent.task, (e) => intent.factors[e]); break;
+      case "assign": sim.cmdDeliver(intent.vehicle, intent.task, (e) => intent.factors[e], intent.continueOnLostLink === true); break;
       case "relay": sim.cmdRelay(intent.vehicle, intent.at, intent.radius, intent.label); break;
       case "recon": sim.cmdRecon(intent.vehicle, intent.path, intent.label); break;
       case "recovery": sim.cmdRecovery(intent.vehicle); break;

@@ -72,6 +72,13 @@ If a supported contact is subsequently lost, its history says so explicitly;
 the independent monitor tracks the new loss. A completed receipt must never be
 paired with wording that says restoration has not yet been verified.
 
+For simulated deliveries planned beyond radio coverage, the proposal explains the
+expected loss of contact. Approval carries the trip-specific `continueOnLostLink`
+flag through the planning worker and command batch. Generating a proposal alone
+cannot change the authoritative vehicle. An approved simulated ground vehicle can
+continue its route without contact; its progress remains unverified until reports
+resume. This is simulator behavior, not a change to any physical autopilot failsafe.
+
 ## Offline geographic assets
 
 Both frontends use `apps/web/public/maps/style.json` and the bundled
