@@ -30,8 +30,6 @@ const AUTHORITY: { level: Authority; label: string; help: string }[] = [
 
 function AuthoritySwitch({ level }: { level: Authority }) {
   const [asking, setAsking] = useState<Authority | null>(null);
-  const multi = useStore((s) => s.identity.mode === "multi-demo");
-  if (multi) return <div className="auth-help muted">ASK ALL · each operator approves their actions; loans require bilateral consent.</div>;
   const cur = AUTHORITY.find((a) => a.level === level) ?? AUTHORITY[0];
   const rank = (l: Authority) => AUTHORITY.findIndex((a) => a.level === l);
   const pick = (l: Authority) => {
@@ -91,7 +89,6 @@ export function PlanPanel() {
         <span className={`mono ${pendingCount ? "accent" : "muted"}`}>{pendingCount ? `${pendingCount} need${pendingCount === 1 ? "s" : ""} you` : "nothing pending"}</span>
         <button className={`help-btn mono ${help ? "on" : ""}`} onClick={() => setHelp(!help)} title="What do these words mean?">?</button>
       </div>
-      {plan.coordination && <p className="muted">Approve your actions. Other controllers decide theirs; loans need both parties. Dependent actions wait for their prerequisites.</p>}
       {help && (
         <dl className="glossary">
           <p>SHEPHERD watches every vehicle. When something goes wrong it suggests what to do. You say yes or no.</p>
@@ -282,7 +279,6 @@ function ChangeCard({ p, c }: { p: Proposal; c: Change }) {
         {decided && <span className={`ch-status mono ${c.status}`}>{STATUS_WORD[c.status]}</span>}
       </div>
       <div className="ch-summary">{c.summary}</div>
-      {c.consent && <p className="muted">Consent recorded: {c.consent.actor} · {c.consent.waitingFor.length ? `waiting for ${c.consent.waitingFor.join(", ")}` : "waiting to send"}</p>}
       {!decided && (
         <>
           <ul className="reasons">

@@ -11,7 +11,6 @@ import { useStore } from "./store";
 import { TwinGallery } from "./twin/Twin";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { Splitter, usePanelWidths } from "./Splitter";
-import { CoordinationPanel } from "./CoordinationPanel";
 
 connect();
 
@@ -33,7 +32,6 @@ function App() {
     <div className="app">
       <TopBar />
       <ConnectionStatus />
-      <CoordinationPanel />
       <div className="main" ref={main}>
         <FleetDock />
         <div className="center">

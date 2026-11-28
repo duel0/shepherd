@@ -143,8 +143,6 @@ function searchCells(center: LonLat, radiusM: number): LonLat[] {
 }
 
 export class Simulation {
-  /** Optional server grant check for deferred commands; the single-operator game has no guard. */
-  queueGuard?: (vehicle: string, task: string) => boolean;
   t = 0;
   speed = 1;
   readonly sites: Map<string, Site>;
@@ -944,10 +942,7 @@ export class Simulation {
           const q = v.queued;
           v.queued = undefined;
           const task = this.tasks.get(q);
-          if (task && task.status === "assigned" && task.assignee === v.spec.id && this.queueGuard && !this.queueGuard(v.spec.id, q)) {
-            task.status = "pending"; task.assignee = null;
-            this.emit(v.spec.id, "warn", "task", "Queued job withdrawn: control authorization changed");
-          } else if (task && task.status === "assigned" && task.assignee === v.spec.id) {
+          if (task && task.status === "assigned" && task.assignee === v.spec.id) {
             this.emit(v.spec.id, "info", "task", `Starting its next delivery: ${task.label}`);
             this.cmdDeliver(v.spec.id, q, v.queuedFactor);
           }

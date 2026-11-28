@@ -22,8 +22,6 @@ import {
 import { LINK_LOST, PACK_SWAP_S, RECOVERY_AIR_S, RECOVERY_GROUND_S, SCOUT_FRESH_S, SEARCH_DONE, lawnmower, segmentAt, type Simulation } from "./sim";
 import { anytimeAssignment, type SearchBudget } from "./integration/anytime-assignment";
 import type { ClientMessage, GroupResult } from "@shepherd/shared";
-import type { CoordinationState, LoanAssessment } from "@shepherd/shared";
-import { createHash } from "node:crypto";
 
 const RESERVE = 0.03; // UGV energy kept back on arrival
 const ROAD_FACTOR = 1.35; // straight line → road distance estimate
@@ -136,65 +134,6 @@ export class Planner {
 
   constructor(private sim: Simulation, private searchBudget?: SearchBudget) {}
   setSearchBudget(budget?: SearchBudget) { this.searchBudget = budget; }
-
-  assessLoan(vehicle: string, taskId: string, purpose: "mission" | "relay", borrower: string, coordination: CoordinationState, execute = false): LoanAssessment {
-    this.routeCache.clear(); this.scoutedFactor = undefined;
-    const task = this.sim.tasks.get(taskId), v = this.sim.vehicle(vehicle);
-    const current = v?.report.taskId ? this.sim.tasks.get(v.report.taskId) : undefined;
-    const owner = coordination.controls.find((c) => c.vehicle === vehicle)?.owner ?? "supervisor";
-    const lenderWork = [...this.sim.tasks.values()].filter((t) => t.id !== taskId && !["done", "failed"].includes(t.status)
-      && coordination.missions.some((m) => m.task === t.id && m.operator === owner));
-    const fingerprint = createHash("sha256").update(JSON.stringify({ vehicle, task: task && [task.id, task.priority, task.status, task.assignee],
-      current: current && [current.id, current.priority, current.status], epoch: v?.epoch, queued: v?.queued,
-      lenderWork: lenderWork.map((t) => [t.id, t.priority, t.status, t.assignee]), constraints: this.constraints, purpose })).digest("hex");
-    const no = (reason: string): LoanAssessment => ({ feasible: false, significant: false, reason, fingerprint, impact: "Not eligible" });
-    if (!task || !v || ![1, 2].includes(task.priority) || ["done", "failed"].includes(task.status)) return no("An open P1/P2 mission is required");
-    if (current && current.id !== task.id && (current.priority <= task.priority || current.type === "relay")) return no("Equal/higher-priority work and active relay coverage are protected");
-    if (v.queued) return no("A queued mission must be released before lending");
-    const covers = task.assignee ? [task.assignee] : [];
-    const supported = task.assignee ? this.sim.vehicle(task.assignee)?.report : undefined;
-    const get = (id: string) => purpose === "relay"
-      ? (supported ? this.relayOptions(supported.pos, covers, new Set()).find((o) => o.vehicle === id) : undefined)
-      : task.type === "deliver" ? this.deliveryOptions(task, new Set(), new Set([id])).find((o) => o.vehicle === id)
-      : task.type === "search" ? this.searchOptions(task, new Set()).find((o) => o.vehicle === id) : undefined;
-    const option = get(vehicle);
-    if (!option?.feasible || !v.report.contact) return no(option?.note ?? "No compatible mission capability or supported relay target");
-    if (option.draft?.kind === "assign" && option.draft.timeline?.some((p) => p.kind === "wait")) return no("This vehicle is available only after its current mission");
-    // Do not rescue the borrower's urgent outcome by making a lender's equal/higher priority job unserved.
-    const lenderIds = coordination.controls.filter((c) => c.controller === owner).map((c) => c.vehicle);
-    for (const work of lenderWork.filter((t) => t.status === "pending" && t.priority <= task.priority)) {
-      const capable = (id: string) => {
-        const other = this.sim.vehicle(id); if (!other || other.report.taskId || !other.report.contact) return false;
-        const o = work.type === "deliver" ? this.deliveryOptions(work, new Set(), new Set([id])).find((o) => o.vehicle === id)
-          : work.type === "search" ? this.searchOptions(work, new Set()).find((o) => o.vehicle === id) : undefined;
-        return !!o?.feasible && (work.deadline === undefined || (o.etaS !== undefined && this.sim.t + o.etaS <= work.deadline));
-      };
-      if (!lenderIds.filter((id) => id !== vehicle).some(capable) && (current?.priority ?? 4) > work.priority) {
-        const o = work.type === "deliver" ? this.deliveryOptions(work, new Set(), new Set([vehicle])).find((o) => o.vehicle === vehicle)
-          : work.type === "search" ? this.searchOptions(work, new Set()).find((o) => o.vehicle === vehicle) : undefined;
-        if (o?.feasible && (work.deadline === undefined || (o.etaS !== undefined && this.sim.t + o.etaS <= work.deadline)))
-          return no(`Lender's P${work.priority} mission ${work.id} would lose its only evaluated compatible/on-time resource`);
-      }
-    }
-    const ownIds = coordination.controls.filter((c) => c.controller === borrower && c.vehicle !== vehicle
-      && !coordination.loans.some((l) => l.status === "active" && l.vehicle === c.vehicle)).map((c) => c.vehicle);
-    const alreadySearching = task.type === "search" && task.assignee && ownIds.includes(task.assignee) ? this.sim.vehicle(task.assignee)?.report : undefined;
-    if (purpose === "mission" && alreadySearching?.contact && alreadySearching.taskId === task.id && !alreadySearching.faults.length)
-      return no("Owned aircraft is already searching; no verified urgent-outcome improvement established");
-    const own = ownIds.map(get).filter((o): o is Option => !!o?.feasible && Number.isFinite(o.etaS)).sort((a, b) => a.etaS! - b.etaS!)[0];
-    const etaS = option.etaS, ownEtaS = own?.etaS;
-    const significant = purpose === "relay" ? !!supported && !supported.contact
-      : !own || (task.deadline !== undefined && etaS !== undefined && this.sim.t + etaS <= task.deadline && this.sim.t + ownEtaS! > task.deadline);
-    const assessment: LoanAssessment = { feasible: true, significant, etaS, ownEtaS, fingerprint,
-      reason: significant ? purpose === "relay" ? "Restore contact supporting this urgent mission" : !own ? "No compatible owned solution found among evaluated options" : "Avoids an urgent deadline miss"
-        : "Owned vehicles can serve the mission; no urgent outcome improvement found",
-      interruptedTask: current?.id, interruptedPriority: current?.priority,
-      impact: current ? `Pauses P${current.priority}: ${current.label}. Its work requires replanning; resumption and deadlines are not guaranteed. ${option.note}`
-        : `Lender loses one available reserve for the loan. ${option.note}` };
-    if (lenderWork.length) assessment.impact += ` Lender has ${lenderWork.length} other open mission(s); no global feasibility guarantee.`;
-    if (execute && significant) option.run();
-    return assessment;
-  }
 
   setAuthority(level: Authority) {
     if (level === this.authority) return;

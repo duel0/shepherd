@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { IconLayer, LineLayer, PathLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
 import type { LonLat, RoutePath, Site, VehicleState } from "@shepherd/shared";
 import { history, LAYERS, useStore, type LayerKey } from "./store";
-import { mine } from "./coordination";
 import { iconPx, siteIcon, symbolFontReady, vehicleIcon } from "./symbols";
 import { HoverCard } from "./TelemetryPanel";
 import { VehicleTwin } from "./twin/Twin";
 import { mgrs } from "./format";
 import { GroupControls } from "./GroupControls";
+import { selectionGesture } from "./selectionGesture";
+import type { VehicleMenuContext } from "./vehicleMenu";
+import { proposedActionLabel } from "./proposedActionLabel";
 import { tacticalLayers } from "./tactical";
 import { PathStyleExtension, type PathStyleExtensionProps } from "@deck.gl/extensions";
 import type { Change, Constraint, LonLat as LL, Zone } from "@shepherd/shared";
@@ -126,13 +128,13 @@ function planLayers(
     const eta = c.etaS !== undefined ? clock(c.createdT + c.etaS) : "";
     const lateBy = c.deadlineS !== undefined && c.etaS !== undefined ? c.etaS - c.deadlineS : undefined;
     const tail = lateBy === undefined ? "" : lateBy > 0 ? ` · ${Math.round(lateBy / 60)} MIN LATE` : ` · ${Math.round(-lateBy / 60)} MIN EARLY`;
-    labels.push({ pos: c.path!.at(-1)!, text: `${c.vehicle} ${c.kind === "rtb" ? "BACK AT BASE" : "ARRIVES"} ${eta}${tail}`, color: [235, 243, 247], prio: (hovered.has(c.id) ? 10 : 0) + (c.kind === "assign" ? 4 : 3) });
+    if (c.kind !== "relay") labels.push({ pos: c.path!.at(-1)!, text: proposedActionLabel(c, eta, tail), color: [235, 243, 247], prio: (hovered.has(c.id) ? 10 : 0) + (c.kind === "assign" ? 4 : 3) });
   }
-  for (const c of relays) labels.push({ pos: c.at!, text: `${c.vehicle} RELAYING RADIO FROM ${c.etaS !== undefined ? clock(c.createdT + c.etaS) : ""}`, color: [120, 180, 255], prio: (hovered.has(c.id) ? 10 : 0) + 3 });
-  for (const c of abandoned) labels.push({ pos: along(c.before!.path, 0.5), text: `✕ ${c.vehicle} STOPS GOING ${c.before!.label.replace("→ ", "TO ").replace("FSP", "BASE").toUpperCase()}`, color: [255, 120, 120], prio: (hovered.has(c.id) ? 10 : 0) + 1 });
+  for (const c of relays) labels.push({ pos: c.at!, text: proposedActionLabel(c, c.etaS !== undefined ? clock(c.createdT + c.etaS) : ""), color: [235, 243, 247], prio: (hovered.has(c.id) ? 10 : 0) + 3 });
+  for (const c of abandoned) labels.push({ pos: along(c.before!.path, 0.5), text: `IF APPROVED · ${c.vehicle} LEAVES ${c.before!.label.replace("→ ", "TO ").replace("FSP", "BASE").toUpperCase()}`, color: [235, 243, 247], prio: (hovered.has(c.id) ? 10 : 0) + 1 });
   for (const c of pending) if (c.handoff) {
     const p = vehiclePos(c.handoff.from);
-    if (p) labels.push({ pos: p, text: `${c.handoff.what.toUpperCase()} GOES TO ${c.handoff.to}`, color: [235, 243, 247], prio: (hovered.has(c.id) ? 10 : 0) + 2 });
+    if (p) labels.push({ pos: p, text: `IF APPROVED · ${c.handoff.what.toUpperCase()} GOES TO ${c.handoff.to}`, color: [235, 243, 247], prio: (hovered.has(c.id) ? 10 : 0) + 2 });
   }
   const steps = pending.map((c) => ({ c, pos: vehiclePos(c.vehicle) })).filter((x) => x.pos) as { c: Pending; pos: LL }[];
   const mono = { fontFamily: "IBM Plex Mono, monospace", characterSet: "auto" as const };
@@ -251,7 +253,14 @@ export function MapView() {
   const map = useRef<maplibregl.Map | null>(null);
   const [cursor, setCursor] = useState<LonLat | null>(null);
   const [zoom, setZoom] = useState(9.7);
-  const [context, setContext] = useState<{ x: number; y: number } | null>(null);
+  const [context, setContext] = useState<VehicleMenuContext | null>(null);
+  const closeContext = useCallback(() => setContext(null), []);
+  const projectVehicle = useCallback((id: string) => {
+    const vehicle = useStore.getState().vehicles.find((v) => v.id === id), m = map.current, container = el.current;
+    if (!vehicle || !m || !container) return null;
+    const point = m.project(shownPos(id, vehicle.pos, performance.now()));
+    return { x: point.x, y: point.y, width: container.clientWidth, height: container.clientHeight };
+  }, []);
   const [box, setBox] = useState<{ x: number; y: number; endX: number; endY: number } | null>(null);
   const boxStart = useRef<{ x: number; y: number; additive: boolean } | null>(null);
   useEffect(() => {
@@ -348,8 +357,7 @@ export function MapView() {
       // A reset or a jump in time (new scenario object) is not a glide.
       if (scenario !== glideScenario) { glideScenario = scenario; lastFix.clear(); glides.clear(); }
       const nowMs = performance.now();
-      const visible = useStore.getState().onlyMine ? raw.filter((v) => mine(plan?.coordination, useStore.getState().identity.principal, v.id)) : raw;
-      const vehicles = visible.map((v) => { const p = shownPos(v.id, v.pos, nowMs); return p === v.pos ? v : { ...v, pos: p }; });
+      const vehicles = raw.map((v) => { const p = shownPos(v.id, v.pos, nowMs); return p === v.pos ? v : { ...v, pos: p }; });
       const pendingChanges: Pending[] = [];
       for (const p of plan?.proposals ?? []) for (const c of p.changes) if (c.status === "pending") pendingChanges.push({ ...c, createdT: p.createdT, step: pendingChanges.length + 1 });
       // Local time, like the big clock and the plain-language cards.
@@ -494,9 +502,10 @@ export function MapView() {
             getSize: (v) => iconPx(vehicleIcon(v, selectedIds.includes(v.id), lkp(v))),
             sizeUnits: "pixels",
             onClick: (info, event) => {
-              const e = event.srcEvent as MouseEvent;
-              if (e.button === 2) return;
-              select(info.object ? info.object.id : null, e.ctrlKey || e.metaKey || e.shiftKey);
+              const gesture = selectionGesture(event);
+              if (gesture.secondary) return true;
+              select(info.object ? info.object.id : null, gesture.additive);
+              return true;
             },
             onHover: (info) => setHover(info.object ? { id: info.object.id, x: info.x, y: info.y } : null),
             updateTriggers: { getIcon: [selectedIds, t], getSize: [selectedIds, t] },
@@ -548,9 +557,16 @@ export function MapView() {
 
   return (
     <div className="map-wrap" onContextMenu={(e) => {
-      if (!useStore.getState().selectedIds.length) return;
-      e.preventDefault(); const r = e.currentTarget.getBoundingClientRect();
-      setContext({ x: Math.max(0, Math.min(e.clientX - r.left, r.width - 220)), y: Math.max(0, Math.min(e.clientY - r.top, r.height - 190)) });
+      if ((e.target as HTMLElement).closest("button, input, .group-controls")) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      const picked = overlay.current?.pickObject({ x: e.clientX - r.left, y: e.clientY - r.top, layerIds: ["vehicles"], radius: 6 });
+      const state = useStore.getState();
+      const target = (picked?.object as VehicleState | undefined)?.id ?? state.selectedId ?? state.selectedIds[0];
+      if (!target) return;
+      e.preventDefault();
+      if (!state.selectedIds.includes(target)) state.select(target);
+      const selection = useStore.getState();
+      setContext({ vehicle: target, selectedIds: [...selection.selectedIds], session: selection.session });
     }} onMouseDownCapture={(e) => {
       if (e.button !== 0 || !e.shiftKey || (e.target as HTMLElement).closest("button, input, .group-controls")) return;
       e.preventDefault(); e.stopPropagation();
@@ -560,7 +576,8 @@ export function MapView() {
     }}>
       <div ref={el} className="map" />
       {box && <div className="selection-box" style={{ left: Math.min(box.x, box.endX), top: Math.min(box.y, box.endY), width: Math.abs(box.endX - box.x), height: Math.abs(box.endY - box.y) }} />}
-      <GroupControls context={context} close={() => setContext(null)} />
+      <GroupControls context={context} close={closeContext} projectVehicle={projectVehicle} />
+      <div className="map-selection-help">Select multiple: Ctrl+click · Shift+drag an area · Right-click for orders</div>
       <div className="hud">
         <span className="corner tl" /><span className="corner tr" /><span className="corner bl" /><span className="corner br" />
         <div className="hud-readout mono">

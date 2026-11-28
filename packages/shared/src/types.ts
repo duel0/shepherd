@@ -270,9 +270,6 @@ export type ChangeKind = "rtb" | "assign" | "relay" | "recon" | "recovery" | "se
 export type ChangeStatus = "pending" | "approved" | "rejected" | "overridden" | "superseded";
 
 export interface Change {
-  /** Explicit prerequisites, evaluated before dispatch in multi-operator mode. */
-  dependsOn?: { change: string; state: "confirmed" | "completed" }[];
-  consent?: { actor: string; waitingFor: string[] };
   id: string;
   kind: ChangeKind;
   vehicle: string;
@@ -404,8 +401,6 @@ export interface Constraint {
 export type Authority = "ask-all" | "routine" | "auto";
 
 export interface PlanState {
-  coordination?: import("./coordination").CoordinationState;
-  loanSuggestions?: import("./coordination").LoanSuggestion[];
   /** Retained per-vehicle operator group receipts, separate from proposal decisions. */
   groupOrders?: { confirmed: number; rejected: number };
   /** weather, road conditions and river currents as known to the operator (forecasts and reports) */
@@ -486,7 +481,6 @@ export type ServerPayload =
   | { type: "truth"; t: number; vehicles: TruthVehicle[]; script: ScriptItem[]; environment?: Environment }
   | {
       type: "init";
-      identity?: { mode: "single" | "multi-demo"; principal: string | null };
       scenario: { id: string; name: string; start: string };
       sites: Site[];
       /** planned route per vehicle: [lon, lat, elevation m MSL] */
@@ -513,7 +507,6 @@ export type ServerPayload =
 export type ServerMessage = ServerPayload & { session?: string; seq?: number };
 
 export type ClientMessage =
-  | import("./coordination").CoordinationMessage
   | { type: "group-command"; requestId: string; vehicles: string[]; action: "rtb" | "assign"; tasks?: string[] }
   | { type: "acknowledge-anomaly"; id: string }
   | { type: "retry-planner" }

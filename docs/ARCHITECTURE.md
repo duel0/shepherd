@@ -57,13 +57,6 @@ already present in its initialization while other clients still await the delta.
 
 ## Authorization and execution
 
-The opt-in [multi-operator simulator](MULTI_OPERATOR.md) adds connection-scoped
-demo principals, an authoritative ownership/loan registry and per-action consent.
-The central planning worker evaluates candidate loans; only the main server can
-transfer control after bilateral consent and fresh checks. Control revisions and
-queued-job grants prevent old controllers from issuing deferred commands. This
-mode forces ASK ALL and is loopback-only; the default single-operator path remains.
-
 Approval uses current observed data to recheck feasibility, constraints and
 resource availability, including alternate vehicle choices. An issue or complete
 proposal is checked before its steps execute in the mirror. The worker returns

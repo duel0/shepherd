@@ -246,7 +246,7 @@ export function Injector() {
             <button className={tab === "task" ? "on" : ""} onClick={() => setTab("task")}>NEW TASK</button>
             <button className={tab === "env" ? "on" : ""} onClick={() => setTab("env")}>ENVIRONMENT</button>
             <button className={tab === "presets" ? "on" : ""} onClick={() => setTab("presets")}>PRESETS</button>
-            <button className={tab === "builder" ? "on" : ""} onClick={() => setTab("builder")}>BUILDER</button>
+            <button className={tab === "builder" ? "on" : ""} onClick={() => setTab("builder")}>AI BUILDER</button>
           </nav>
 
           <div hidden={tab !== "builder"}><ScenarioBuilder /></div>

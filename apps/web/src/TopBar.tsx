@@ -58,7 +58,6 @@ function Brand() {
 }
 
 export function TopBar() {
-  const canControlClock = useStore((s) => s.identity.mode !== "multi-demo" || s.identity.principal === "instructor");
   const scenario = useStore((s) => s.scenario);
   const t = useStore((s) => s.t);
   const speed = useStore((s) => s.speed);
@@ -96,13 +95,13 @@ export function TopBar() {
       <div className="controls">
         <SoundToggle />
         {SPEEDS.map((s) => (
-          <button key={s} disabled={!canControlClock} className={`chip ${s === speed ? "on" : ""}`} onClick={() => send({ type: "setSpeed", speed: s })}>
+          <button key={s} className={`chip ${s === speed ? "on" : ""}`} onClick={() => send({ type: "setSpeed", speed: s })}>
             {s === 0 ? "❚❚" : `${s}×`}
           </button>
         ))}
-        <button className="chip" disabled={!canControlClock} onClick={() => send({ type: "reset" })} title="Restart from the beginning">↺</button>
+        <button className="chip" onClick={() => send({ type: "reset" })} title="Restart from the beginning">↺</button>
         {nextT !== null && nextT !== undefined && (
-          <button className="chip next" disabled={!canControlClock} onClick={() => send({ type: "seek", t: Math.max(t, nextT - 20) })} title="Skip to just before the next event">
+          <button className="chip next" onClick={() => send({ type: "seek", t: Math.max(t, nextT - 20) })} title="Skip to just before the next event">
             ⏭ {scenario ? zuluHms(simDate(scenario.start, nextT)).slice(0, 5) : ""}
           </button>
         )}

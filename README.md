@@ -50,12 +50,6 @@ through Codex SDK or Claude Agent SDK. AI is disabled by default; manual editing
 validation, saving and export work without accounts. See
 [Scenario Builder setup and smoke tests](docs/SCENARIO_BUILDER.md).
 
-For two simultaneous operators, start with `SHEPHERD_MODE=multi-demo` and open
-`?demo=supervisor`, `?demo=operator-a` and `?demo=operator-b` on port 5173.
-The supervisor assigns fleets/missions; P1/P2 loans require bilateral consent,
-exclusive control and final server checks. Demo identities are selectable, not
-authentication. See [multi-operator setup, behavior and tests](docs/MULTI_OPERATOR.md).
-
 **Two-screen setup:** put **SHEPHERD** (`:5173`) on the operator/main screen and the **Injector Engine** (`:5174`) on a second screen (or side window). SHEPHERD only sees what vehicle radios report (last known state when a link drops) and proposes plans for human approval. The Injector Engine sees ground truth, owns the exercise clock, and lets exercise control fire scripted beats, faults, jamming zones, or ad-hoc task requests live.
 
 Frontend connection reliability: a global banner appears while disconnected, waiting
@@ -67,9 +61,8 @@ old telemetry history. Incoming proposals update the PLAN badge without switchin
 the open panel. Run `npm run test:web` for frontend state and freshness checks.
 
 Operator controls: **Ctrl/Cmd+click** adds or removes a vehicle; **Shift+drag**
-selects a group on the map (**Ctrl+Shift+drag** adds to it). **Select UGVs** selects
-all tracked ground vehicles. Right-click the map with a selection, or use its
-toolbar, to **Return to base** or **Assign tasks**. Assignment uses free selected
+selects a group on the map (**Ctrl+Shift+drag** adds to it). Right-click the map
+with a selection to **Return to base** or **Assign tasks**. Assignment uses free selected
 vehicles and pending deliveries, with per-vehicle receipts. Return orders
 interrupt current work; acceptance is distinct from completion. Escape clears
 the selection. Controls require a fresh connection and never queue offline.

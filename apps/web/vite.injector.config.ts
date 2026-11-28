@@ -13,6 +13,7 @@ const injectorAtRoot: Plugin = {
 };
 
 export default defineConfig({
+  cacheDir: "node_modules/.vite-injector",
   plugins: [react(), injectorAtRoot],
   server: { port: 5174, strictPort: true },
   build: { rollupOptions: { input: { injector: "injector.html" } }, outDir: "dist-injector" },

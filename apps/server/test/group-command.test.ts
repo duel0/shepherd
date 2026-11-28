@@ -66,6 +66,27 @@ test("group task assignment distributes pending deliveries across selected free 
   } finally { host.close(); }
 });
 
+test("returning one rover proposes replacement/relay support without dispatching any HAWK", { timeout: 20000 }, async () => {
+  const { sim } = createWorld(); sim.seek(374);
+  const hawks = sim.vehicles.filter((v) => v.spec.id.startsWith("HAWK-"));
+  const before = hawks.map((v) => ({ id: v.spec.id, order: v.state.order, task: v.state.taskId }));
+  const host = new PlannerHost(10000);
+  try {
+    const returned = await host.request({ frame: sim.observedFrame(), triggers: [], decision: {
+      type: "group-command", requestId: "rover-only", action: "rtb", vehicles: ["ROVER-4"],
+    } });
+    assert.deepEqual(returned.intents.map((i) => ({ vehicle: i.vehicle, kind: i.kind })), [{ vehicle: "ROVER-4", kind: "rtb" }]);
+    assert.equal(executeBatch(sim, returned.intents).ok, true);
+    const replanned = await host.request({ frame: sim.observedFrame(), triggers: ["operator group orders reviewed"], receipt: { ok: true, groupResult: returned.groupResult } });
+    assert.equal(replanned.plan.authority, "ask-all");
+    assert.deepEqual(replanned.intents, [], "replanning must not execute the suggested support aircraft");
+    const changes = replanned.plan.proposals.flatMap((p) => p.changes);
+    assert.ok(changes.some((c) => c.kind === "assign" && c.status === "pending"));
+    assert.ok(changes.some((c) => c.kind === "relay" && c.vehicle.startsWith("HAWK-") && c.status === "pending"));
+    assert.deepEqual(hawks.map((v) => ({ id: v.spec.id, order: v.state.order, task: v.state.taskId })), before);
+  } finally { host.close(); }
+});
+
 test("a 200-vehicle group returns one result per vehicle within the normal worker budget", async () => {
   const { roads, dem, waterways } = createWorld();
   const scenario = ScenarioSchema.parse(JSON.parse(readFileSync(new URL("../../../data/scenarios/lt-brigade45-0310-x200.json", import.meta.url), "utf8")));

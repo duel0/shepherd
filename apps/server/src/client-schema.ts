@@ -21,10 +21,6 @@ const injection = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("search-request"), center: pos, radiusM: z.number().min(200).max(10_000), priority: z.number().int().min(1).max(4), label: z.string().max(100).optional() }),
 ]);
 const payload = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("assign-control"), requestId: id, vehicle: id, operator: z.enum(["operator-a", "operator-b", "supervisor"]).nullable(), revision: z.number().int().nonnegative(), reason: z.string().min(1).max(240) }),
-  z.object({ type: z.literal("assign-mission"), requestId: id, task: id, operator: z.enum(["operator-a", "operator-b", "supervisor"]), revision: z.number().int().nonnegative(), reason: z.string().min(1).max(240) }),
-  z.object({ type: z.literal("request-loan"), requestId: id, vehicle: id, task: id, purpose: z.enum(["mission", "relay"]), durationS: z.number().int().min(60).max(21600), revision: z.number().int().nonnegative(), reason: z.string().min(1).max(240) }),
-  z.object({ type: z.literal("decide-loan"), requestId: id, loan: id, revision: z.number().int().nonnegative(), action: z.enum(["accept", "reject", "cancel", "return"]), reason: z.string().min(1).max(240) }),
   z.object({ type: z.literal("group-command"), requestId: id,
     vehicles: z.array(id).min(1).max(200).refine((ids) => new Set(ids).size === ids.length),
     action: z.enum(["rtb", "assign"]), tasks: z.array(id).min(1).max(200).refine((ids) => new Set(ids).size === ids.length).optional() }),
