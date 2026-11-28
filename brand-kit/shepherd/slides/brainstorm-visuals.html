@@ -76,6 +76,13 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 .legend7{position:absolute;left:650px;top:410px;width:400px;display:flex;justify-content:center;gap:26px;font:700 13px M;letter-spacing:2px;color:var(--muted)}
 .legend7 i{display:inline-block;width:34px;height:0;vertical-align:4px;margin-right:8px;border-top:3px solid #ebf3f7}
 .legend7 i.d{border-top:3px dashed #ebf3f777}
+/* v8: solution loop */
+.lloop{position:relative;height:500px}
+.lnode{position:absolute;width:330px;box-sizing:border-box;padding:26px 28px;min-height:230px;background:var(--panel);border-radius:10px;border:1px solid var(--line)}
+.lnode .ln{font:700 16px M;letter-spacing:3px;color:var(--y)}
+.lnode b{display:block;font:400 44px/1 J;margin:10px 0 10px}
+.lnode span{font:400 21px/1.35 I;color:#c9d1d5}
+.lnode.you{border-color:var(--y);background:#1b1a12}
 </style></head><body>
 
 <!-- v1: what makes us stand out, comparison -->
@@ -144,6 +151,15 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   <div class="box" style="right:0;top:400px"><span class="tag now">TODAY</span><div class="k">OUT · VEHICLES</div><b>Approved orders</b><span>Sent to the fleet only after the operator's OK, each one confirmed</span></div>
 </div></div>
 
+<!-- v8: solution loop (watch, plan, explain, you decide) -->
+<div class="v" id="v8"><div class="lloop">
+  <svg style="position:absolute;inset:0" viewBox="0 0 1700 500" id="loopsvg"></svg>
+  <div class="lnode" style="left:0;top:20px"><div class="ln">01</div><b>WATCH</b><span>Every drone's telemetry: battery, link, faults, jamming, weather.</span></div>
+  <div class="lnode" style="left:455px;top:20px"><div class="ln">02</div><b>PLAN</b><span>Every job against every drone, together. The best plan, in milliseconds.</span></div>
+  <div class="lnode" style="left:910px;top:20px"><div class="ln">03</div><b>EXPLAIN</b><span>One card per problem: what happened, what to do, until when.</span></div>
+  <div class="lnode you" style="left:1365px;top:20px"><div class="ln">04</div><b>YOU DECIDE</b><span>Approve, change, or let it act on routine work by itself.</span></div>
+</div></div>
+
 <script>
 // v3: same schematic and algorithms as the pitch deck value slide (fleet.js), seed 2734
 {
@@ -181,6 +197,15 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
     p.setAttribute("stroke", now ? "#ebf3f7" : "#ebf3f777"); p.setAttribute("stroke-width", "3"); if (!now) p.setAttribute("stroke-dasharray", "10 8"); svg.appendChild(p); };
   wire(388, 85, 650, 240, true); wire(388, 275, 650, 280, false); wire(388, 465, 650, 320, false);
   wire(1050, 240, 1312, 85, true); wire(1050, 280, 1312, 275, true); wire(1050, 320, 1312, 465, true);
+}
+
+// v8 arrows between the steps and the loop back
+{
+  const NS = "http://www.w3.org/2000/svg", svg = document.getElementById("loopsvg");
+  const add = (tag, a, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (text) e.textContent = text; svg.appendChild(e); };
+  for (const x of [330, 785, 1240]) { add("path", { d: `M${x + 14} 130 L${x + 110} 130`, stroke: "#dfb844", "stroke-width": 3 }); add("path", { d: `M${x + 98} 120 L${x + 112} 130 L${x + 98} 140`, fill: "none", stroke: "#dfb844", "stroke-width": 3 }); }
+  add("path", { d: "M1530 260 C 1530 430, 165 430, 165 260", fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.5, "stroke-width": 2, "stroke-dasharray": "8 8" });
+  add("text", { x: 850, y: 452, "text-anchor": "middle", fill: "#929a9d", style: "font:700 16px M;letter-spacing:3px" }, "CONTINUOUSLY · EVERY DRONE · EVERY MINUTE");
 }
 window.slideReady = () => true;
 </script>

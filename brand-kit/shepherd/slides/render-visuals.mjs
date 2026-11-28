@@ -6,7 +6,7 @@ const dir = new URL("./pitch/", import.meta.url).pathname; mkdirSync(dir, { recu
 const VISUALS = [["problem-visual.html", "visual-problem.png"], ["product-visual.html", "visual-product.png"], ["planning-visual.html", "visual-planning.png"],
   ["brainstorm-visuals.html", "visual-standout-compare.png", "v1"], ["brainstorm-visuals.html", "visual-standout-numbers.png", "v2"],
   ["brainstorm-visuals.html", "visual-value.png", "v3"], ["brainstorm-visuals.html", "visual-ask.png", "v4"],
-  ["brainstorm-visuals.html", "visual-roadmap.png", "v5"], ["brainstorm-visuals.html", "visual-integration.png", "v7"]];
+  ["brainstorm-visuals.html", "visual-roadmap.png", "v5"], ["brainstorm-visuals.html", "visual-integration.png", "v7"], ["brainstorm-visuals.html", "visual-solution.png", "v8"]];
 const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--remote-debugging-port=9346", "--hide-scrollbars", "--allow-file-access-from-files", `--user-data-dir=${mkdtempSync("/tmp/cdp-")}`, "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let t; for (let i = 0; i < 40; i++) { try { t = await (await fetch("http://127.0.0.1:9346/json")).json(); break; } catch { await sleep(250); } }
