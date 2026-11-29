@@ -118,6 +118,30 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 .b13{position:relative;z-index:1;font:400 46px/1 J;letter-spacing:.5px;padding:30px 0;width:250px;text-align:center;border-radius:14px;background:#11171a;border:2px solid #ebf3f74d}
 .b13.hub{width:340px;padding:40px 0;font-size:62px;color:#dfb844;background:#1b1a12;border:2.5px solid #dfb844;box-shadow:0 0 0 14px #dfb8440d}
 /* v14: next steps */
+.tl15{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:40px;padding-top:10px}
+.tl15 .line{position:absolute;left:16.6%;right:16.6%;top:70px;height:3px;background:linear-gradient(90deg,#dfb844,#dfb844 70%,#dfb84455)}
+.tl15 .q{text-align:center;position:relative}
+.tl15 .dot{width:120px;height:120px;margin:0 auto 44px;border-radius:50%;background:#1b1a12;border:3px solid #dfb844;display:grid;place-items:center;box-shadow:0 0 0 14px #0d1215}
+.tl15 .dot span{font:400 56px/1 J;color:#dfb844}
+.tl15 b{display:block;font:400 64px/1.02 J;color:#ebf3f7}
+.tl15 p{margin:20px 0 0;font:500 30px/1.35 I;color:#929a9d}
+.sc16{display:flex;align-items:flex-end;gap:20px}
+.sc16 .q{flex:1;box-sizing:border-box;background:#11171a;border:2px solid #ebf3f726;border-top:5px solid #dfb844;border-radius:14px 14px 0 0;padding:36px 40px;display:flex;flex-direction:column;justify-content:flex-start}
+.sc16 span{font:400 56px/1 J;color:#dfb844;margin-bottom:20px}
+.sc16 b{font:400 60px/1.02 J;color:#ebf3f7}
+.sc16 p{margin:16px 0 0;font:500 28px/1.35 I;color:#929a9d}
+.ch17{display:flex;filter:drop-shadow(0 0 0 transparent)}
+.ch17 .q{flex:1;height:380px;margin-left:-40px;box-sizing:border-box;padding:60px 70px 0 110px;background:rgba(223,184,68,var(--o));clip-path:polygon(0 0,calc(100% - 70px) 0,100% 50%,calc(100% - 70px) 100%,0 100%,70px 50%)}
+.ch17 .q.first{margin-left:0;padding-left:56px;clip-path:polygon(0 0,calc(100% - 70px) 0,100% 50%,calc(100% - 70px) 100%,0 100%)}
+.ch17 span{display:block;font:400 52px/1 J;color:#dfb844;margin-bottom:22px}
+.ch17 b{display:block;font:400 58px/1.02 J;color:#ebf3f7}
+.ch17 p{margin:16px 0 0;font:500 27px/1.35 I;color:#c9d1d5}
+.ls18{display:flex;flex-direction:column;gap:0}
+.ls18 .q{display:flex;align-items:center;gap:56px;padding:34px 0;border-bottom:2px solid #ebf3f71f}
+.ls18 .q:last-child{border-bottom:none}
+.ls18 span{font:400 130px/1 J;color:#dfb844;width:190px;flex:none}
+.ls18 b{display:block;font:400 72px/1.02 J;color:#ebf3f7}
+.ls18 p{margin:12px 0 0;font:500 32px/1.35 I;color:#929a9d}
 .nx{display:flex;align-items:stretch;gap:0}
 .nx .k{flex:1;position:relative;background:#11171a;border:2px solid #ebf3f726;border-radius:18px;padding:56px 48px 52px;display:flex;flex-direction:column}
 .nx .k svg{width:96px;height:96px;margin-bottom:40px}
@@ -249,6 +273,12 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   <div class="ar"></div>
   <div class="k"><span class="nxn">03</span><svg viewBox="0 0 84 84" fill="none" stroke="#dfb844" stroke-width="4"><circle cx="28" cy="30" r="10"/><circle cx="58" cy="30" r="10"/><path d="M10 66 C10 52 18 46 28 46 C38 46 46 52 46 66 M40 50 C44 47 50 46 58 46 C68 46 76 52 76 66"/></svg><b>Multi-operator support</b><p>several operators, one shared plan</p></div>
 </div></div>
+
+<!-- v15-v18: next steps, alternative styles -->
+<div class="v" id="v15"><div class="tl15"><div class="line"></div><div class="q"><div class="dot"><span>01</span></div><b>Integration with<br>real hardware</b><p>MAVLink · ROS 2 · SAPIENT</p></div><div class="q"><div class="dot"><span>02</span></div><b>In-field<br>testing</b><p>with a unit, on a training area</p></div><div class="q"><div class="dot"><span>03</span></div><b>Multi-operator<br>support</b><p>several operators, one shared plan</p></div></div></div>
+<div class="v" id="v16"><div class="sc16"><div class="q" style="height:300px"><span>01</span><b>Integration with real hardware</b><p>MAVLink · ROS 2 · SAPIENT</p></div><div class="q" style="height:450px"><span>02</span><b>In-field testing</b><p>with a unit, on a training area</p></div><div class="q" style="height:600px"><span>03</span><b>Multi-operator support</b><p>several operators, one shared plan</p></div></div></div>
+<div class="v" id="v17"><div class="ch17"><div class="q first" style="--o:0.18"><span>01</span><b>Integration with real hardware</b><p>MAVLink · ROS 2 · SAPIENT</p></div><div class="q" style="--o:0.28"><span>02</span><b>In-field testing</b><p>with a unit, on a training area</p></div><div class="q" style="--o:0.38"><span>03</span><b>Multi-operator support</b><p>several operators, one shared plan</p></div></div></div>
+<div class="v" id="v18"><div class="ls18"><div class="q"><span>01</span><div><b>Integration with real hardware</b><p>MAVLink · ROS 2 · SAPIENT</p></div></div><div class="q"><span>02</span><div><b>In-field testing</b><p>with a unit, on a training area</p></div></div><div class="q"><span>03</span><div><b>Multi-operator support</b><p>several operators, one shared plan</p></div></div></div></div>
 
 <script>
 // v3: same schematic and algorithms as the pitch deck value slide (fleet.js), seed 2734
