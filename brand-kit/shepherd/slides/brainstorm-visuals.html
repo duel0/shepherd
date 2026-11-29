@@ -117,6 +117,12 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 .row13::before{content:"";position:absolute;left:40px;right:40px;top:50%;height:3px;background:linear-gradient(90deg,transparent,#dfb844aa 12%,#dfb844aa 88%,transparent)}
 .b13{position:relative;z-index:1;font:400 46px/1 J;letter-spacing:.5px;padding:30px 0;width:250px;text-align:center;border-radius:14px;background:#11171a;border:2px solid #ebf3f74d}
 .b13.hub{width:340px;padding:40px 0;font-size:62px;color:#dfb844;background:#1b1a12;border:2.5px solid #dfb844;box-shadow:0 0 0 14px #dfb8440d}
+/* v14: next steps */
+.ns{position:relative;height:620px}
+.ns svg.w{position:absolute;inset:0;width:100%;height:100%}
+.ns .src{position:absolute;left:0;top:220px;width:420px;height:180px;border-radius:16px;background:#1b1a12;border:2.5px solid #dfb844;display:grid;place-items:center;font:400 58px/1 J;color:#dfb844;letter-spacing:.5px;box-shadow:0 0 0 14px #dfb8440d}
+.ns .dst{position:absolute;left:880px;width:800px;box-sizing:border-box;height:150px;border-radius:14px;background:#11171a;border:2px solid #ebf3f74d;display:flex;align-items:center;justify-content:center;gap:34px;font:400 48px/1 J;letter-spacing:.5px}
+.ns .dst i{width:8px;height:8px;border-radius:50%;background:#dfb844;display:inline-block}
 </style></head><body>
 
 <!-- v1: what makes us stand out, comparison -->
@@ -226,6 +232,14 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   <div class="b13">SAPIENT</div><div class="b13">MAVLink</div><div class="b13 hub">SHEPHERD</div><div class="b13">ATAK</div><div class="b13">ROS 2</div>
 </div></div>
 
+<!-- v14: next steps -->
+<div class="v" id="v14"><div class="ns"><svg class="w" viewBox="0 0 1700 620"></svg>
+  <div class="src">NEXT STEPS</div>
+  <div class="dst" style="top:20px">SAPIENT<i></i>ROS 2<i></i>MAVLink</div>
+  <div class="dst" style="top:235px">ATAK</div>
+  <div class="dst" style="top:450px">Multi-operator</div>
+</div></div>
+
 <script>
 // v3: same schematic and algorithms as the pitch deck value slide (fleet.js), seed 2734
 {
@@ -282,6 +296,14 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   const el = (t, a) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); svg.appendChild(e); };
   el("ellipse", { cx: 850, cy: 320, rx: 425, ry: 225, fill: "none", stroke: "#ebf3f7", "stroke-opacity": 0.12, "stroke-width": 2, "stroke-dasharray": "4 10" });
   for (const [x, y] of [[470, 150], [1230, 150], [470, 490], [1230, 490]]) { const dx = 850 - x, dy = 320 - y, d = Math.hypot(dx, dy); el("line", { x1: x + (dx / d) * 98, y1: y + (dy / d) * 98, x2: 850 - (dx / d) * 152, y2: 320 - (dy / d) * 152, stroke: "#dfb844", "stroke-width": 3, "stroke-opacity": 0.7, "stroke-linecap": "round" }); }
+}
+
+{ const svg = document.querySelector("#v14 svg.w"), NS = "http://www.w3.org/2000/svg";
+  const el = (t, a) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); svg.appendChild(e); };
+  for (const y of [95, 310, 525]) {
+    el("path", { d: `M440 310 C 660 310, 640 ${y}, 856 ${y}`, fill: "none", stroke: "#dfb844", "stroke-width": 4, "stroke-linecap": "round" });
+    el("path", { d: `M838 ${y - 14} L858 ${y} L838 ${y + 14}`, fill: "none", stroke: "#dfb844", "stroke-width": 4, "stroke-linecap": "round", "stroke-linejoin": "round" });
+  }
 }
 window.slideReady = () => true;
 </script>
