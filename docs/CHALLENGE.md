@@ -1,0 +1,35 @@
+# The EDTH challenge brief
+
+*The original challenge statement SHEPHERD was built for at the EDTH Hackathon Berlin 2026. Moved here from the README.*
+
+## Multi-Vehicle Task Allocation for a Single Human Operator
+
+A group of UAVs, UGVs, or USVs may perform search, patrol, transport, or communication-relay missions. During a mission, a vehicle may lose power, fail, lose communication, or receive a higher-priority task. One operator cannot continuously control every vehicle and needs support for allocation and replanning.
+
+Build a multi-vehicle task-allocation simulator that assigns missions based on vehicle capability, location, remaining energy, and communication status. When conditions change, the system should propose a revised plan while preserving human approval and override. Teams should show how the product would integrate with an operator workflow and remain understandable as the number of vehicles and missions grows.
+
+## Context
+
+No physical vehicle is required. Use a common JSON scenario with vehicle and mission data, if available, or create a documented test scenario.
+
+## Operational Scenario
+
+A German logistics company supporting Panzerbrigade 45 in Lithuania runs resupply along a 40 km stretch behind the NATO forward line. One operator at the forward support point controls 6 UGVs (ammunition, water, batteries), 4 UAVs (route reconnaissance) and 2 drones acting as radio relays.
+
+At 03:10 three things happen within ten minutes: one UGV reports 18% battery halfway to a company position; a relay drone loses its link to two UGVs because of GNSS and radio jamming near the border; and a platoon requests urgent delivery of blood products and drone batteries for a casualty and a counter-drone team.
+
+The system proposes a new plan: the low-battery UGV returns, a spare UGV takes over its load, a reconnaissance UAV is reassigned as a relay to restore the link, and the medical delivery gets top priority on the fastest route already scouted. It shows why for each change. The operator approves two changes, overrides one (a route she knows is under observation), and the system re-plans around her decision.
+
+## Expected Weekend Deliverables
+
+- Create simulated vehicles with different capabilities, locations, and energy levels.
+- Define several task types and completion conditions.
+- Simulate vehicle failure, communication loss, and a new high-priority task.
+- Generate a revised task allocation that the operator can approve or modify.
+- Display progress and decision reasons on a map, timeline, or animation.
+- Describe integration with an operator system and demonstrate how the workflow changes as fleet or mission size increases.
+
+## Evaluation Focus
+
+Mission completion, replanning speed, resource efficiency, human-control design, explainability, integration feasibility, scalability to larger fleets, operational demand, and clarity of the demonstration.
+
