@@ -118,6 +118,15 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 .b13{position:relative;z-index:1;font:400 46px/1 J;letter-spacing:.5px;padding:30px 0;width:250px;text-align:center;border-radius:14px;background:#11171a;border:2px solid #ebf3f74d}
 .b13.hub{width:340px;padding:40px 0;font-size:62px;color:#dfb844;background:#1b1a12;border:2.5px solid #dfb844;box-shadow:0 0 0 14px #dfb8440d}
 /* v14: next steps */
+.nx{display:flex;align-items:stretch;gap:0}
+.nx .k{flex:1;position:relative;background:#11171a;border:2px solid #ebf3f726;border-radius:18px;padding:56px 48px 52px;display:flex;flex-direction:column}
+.nx .k svg{width:96px;height:96px;margin-bottom:40px}
+.nx .k b{font:400 64px/1.02 J;color:#ebf3f7;letter-spacing:.3px;min-height:131px;display:flex;align-items:flex-end}
+.nx .k p{margin:22px 0 0;font:500 30px/1.35 I;color:#929a9d}
+.nx .nxn{position:absolute;top:52px;right:48px;font:400 56px/1 J;color:#dfb84466}
+.nx .ar{width:90px;flex:none;align-self:center;height:40px;position:relative}
+.nx .ar::before{content:"";position:absolute;left:18px;right:26px;top:19px;height:3px;background:#dfb844}
+.nx .ar::after{content:"";position:absolute;right:20px;top:9px;width:18px;height:18px;border-top:3px solid #dfb844;border-right:3px solid #dfb844;transform:rotate(45deg)}
 .ns{position:relative;height:620px}
 .ns svg.w{position:absolute;inset:0;width:100%;height:100%}
 .ns .src{position:absolute;left:0;top:220px;width:420px;height:180px;border-radius:16px;background:#1b1a12;border:2.5px solid #dfb844;display:grid;place-items:center;font:400 74px/1 J;color:#dfb844;letter-spacing:.5px;box-shadow:0 0 0 14px #dfb8440d}
@@ -233,11 +242,12 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 </div></div>
 
 <!-- v14: next steps -->
-<div class="v" id="v14"><div class="ns"><svg class="w" viewBox="0 0 1700 620"></svg>
-  <div class="src">NEXT STEPS</div>
-  <div class="dst" style="top:20px">SAPIENT<i></i>ROS 2<i></i>MAVLink</div>
-  <div class="dst" style="top:235px">ATAK</div>
-  <div class="dst" style="top:450px">Multi-operator</div>
+<div class="v" id="v14"><div class="nx">
+  <div class="k"><span class="nxn">01</span><svg viewBox="0 0 84 84" fill="none" stroke="#dfb844" stroke-width="4"><rect x="10" y="26" width="26" height="32" rx="4"/><rect x="48" y="26" width="26" height="32" rx="4"/><path d="M36 42 H48 M42 36 V48"/></svg><b>Integration with real hardware</b><p>MAVLink · ROS 2 · SAPIENT</p></div>
+  <div class="ar"></div>
+  <div class="k"><span class="nxn">02</span><svg viewBox="0 0 84 84" fill="none" stroke="#dfb844" stroke-width="4"><path d="M14 70 V18 M14 20 C30 10 44 30 64 18 V46 C44 58 30 38 14 48"/></svg><b>In-field testing</b><p>with a unit, on a training area</p></div>
+  <div class="ar"></div>
+  <div class="k"><span class="nxn">03</span><svg viewBox="0 0 84 84" fill="none" stroke="#dfb844" stroke-width="4"><circle cx="28" cy="30" r="10"/><circle cx="58" cy="30" r="10"/><path d="M10 66 C10 52 18 46 28 46 C38 46 46 52 46 66 M40 50 C44 47 50 46 58 46 C68 46 76 52 76 66"/></svg><b>Multi-operator support</b><p>several operators, one shared plan</p></div>
 </div></div>
 
 <script>
