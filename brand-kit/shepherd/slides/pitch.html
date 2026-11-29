@@ -479,28 +479,27 @@ function glyph(svg, type, x, y, s, fill, stroke = "none") {
   const fade = (id, c) => { const g = add(defs, "linearGradient", { id, x1: 0, x2: 1 }); add(g, "stop", { offset: 0, "stop-color": c, "stop-opacity": 0.55 }); add(g, "stop", { offset: 1, "stop-color": c, "stop-opacity": 0 }); };
   fade("fH", "#ebf3f7"); fade("fS", "#dfb844");
   const bar = (y, typical, low, high, color, fadeId) => {
-    // solid bar to the typical time; the likely range as a soft band with caps right under it
-    add(svg, "rect", { x: X0, y, width: x(typical) - X0, height: H, rx: 12, fill: color, "fill-opacity": 0.95 });
-    const ry = y + H + 22;
-    add(svg, "rect", { x: x(low), y: ry - 7, width: x(high) - x(low), height: 14, rx: 7, fill: color, "fill-opacity": 0.22 });
-    add(svg, "line", { x1: x(low), x2: x(high), y1: ry, y2: ry, stroke: color, "stroke-width": 3, "stroke-opacity": 0.85 });
-    for (const t of [low, high]) add(svg, "line", { x1: x(t), x2: x(t), y1: ry - 14, y2: ry + 14, stroke: color, "stroke-width": 4, "stroke-linecap": "round" });
-    add(svg, "circle", { cx: x(typical), cy: ry, r: 9, fill: "#0d1215", stroke: color, "stroke-width": 4 });
+    // the bar IS the realistic interval: from the fastest to the slowest likely case, soft ends, a mark at the typical time
+    const g = add(defs, "linearGradient", { id: fadeId + "r", x1: 0, x2: 1 });
+    for (const [o, op] of [[0, 0.35], [0.18, 0.95], [0.82, 0.95], [1, 0.35]]) add(g, "stop", { offset: o, "stop-color": color, "stop-opacity": op });
+    add(svg, "rect", { x: x(low), y, width: x(high) - x(low), height: H, rx: 14, fill: `url(#${fadeId}r)` });
+    add(svg, "line", { x1: x(typical), x2: x(typical), y1: y - 14, y2: y + H + 14, stroke: "#0d1215", "stroke-width": 8 });
+    add(svg, "line", { x1: x(typical), x2: x(typical), y1: y - 14, y2: y + H + 14, stroke: color, "stroke-width": 4 });
   };
   // scale hints under the bars
-  for (const [sec, lab] of [[10, "10 s"], [60, "1 min"], [600, "10 min"], [3600, "1 h"]]) {
-    add(svg, "line", { x1: x(sec), x2: x(sec), y1: 40, y2: 470, stroke: "#ebf3f7", "stroke-opacity": 0.06, "stroke-width": 2 });
-    add(svg, "text", { x: x(sec), y: 510, "text-anchor": "middle", fill: "#6b7378", style: "font:600 22px M" }, lab);
+  for (const [sec, lab] of [[1, "1 s"], [10, "10 s"], [60, "1 min"], [600, "10 min"], [3600, "1 h"], [21600, "6 h"]]) {
+    add(svg, "line", { x1: x(sec), x2: x(sec), y1: 40, y2: 470, stroke: "#ebf3f7", "stroke-opacity": 0.12, "stroke-width": 2 });
+    add(svg, "text", { x: x(sec), y: 520, "text-anchor": "middle", fill: "#c9d1d5", style: "font:700 28px M" }, lab);
   }
   // person
   add(svg, "circle", { cx: 100, cy: 72, r: 30, fill: "none", stroke: "#ebf3f7", "stroke-width": 6 });
   add(svg, "path", { d: "M44 170 C 44 120, 156 120, 156 170", fill: "none", stroke: "#ebf3f7", "stroke-width": 6, "stroke-linecap": "round" });
-  bar(60, 5400, 1800, 14400, "#ebf3f7", "fH");
+  bar(60, 3600, 900, 3 * 3600, "#ebf3f7", "fH");
   add(svg, "text", { x: 1360, y: 115, fill: "#ebf3f7", style: "font:400 70px/1 J" }, "minutes");
   add(svg, "text", { x: 1360, y: 185, fill: "#ebf3f7", style: "font:400 70px/1 J" }, "to hours");
   // SHEPHERD
   add(svg, "image", { href: "../logo/shepherd-mark-yellow.svg", x: 50, y: 320, width: 100, height: 100 });
-  bar(310, 20, 8, 60, "#dfb844", "fS");
+  bar(310, 15, 5, 45, "#dfb844", "fS");
   add(svg, "text", { x: 1360, y: 365, fill: "#dfb844", style: "font:400 70px/1 J" }, "under");
   add(svg, "text", { x: 1360, y: 435, fill: "#dfb844", style: "font:400 70px/1 J" }, "a minute");
 }
