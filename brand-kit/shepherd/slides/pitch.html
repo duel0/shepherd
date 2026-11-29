@@ -320,7 +320,7 @@ h1 em{font-style:normal;color:var(--y)}
 
 <!-- 14 TIME: human vs SHEPHERD (minimal) -->
 <div class="s" id="p14-time"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
-  <svg id="tchart" style="position:absolute;left:110px;top:250px;width:1700px;height:560px" viewBox="0 0 1700 560"></svg>
+  <svg id="tchart" style="position:absolute;left:110px;top:230px;width:1700px;height:600px" viewBox="0 0 1700 600"></svg>
   <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
 </div>
 
@@ -338,11 +338,11 @@ h1 em{font-style:normal;color:var(--y)}
 <!-- 14d TIME: workload stack -->
 <div class="s" id="p14d-time-workload"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
   <style>
-  #p14d-time-workload .wcol{position:absolute;top:80px;bottom:370px;display:flex;flex-direction:column}
+  #p14d-time-workload .wcol{position:absolute;top:96px;bottom:150px;display:flex;flex-direction:column}
   #p14d-time-workload .hd{display:flex;align-items:center;gap:16px;margin-bottom:18px;font:700 18px M;letter-spacing:4px;color:#929a9d}
   #p14d-time-workload .hd svg,#p14d-time-workload .hd img{width:46px;height:46px}
   #p14d-time-workload .list{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin:auto 0}
-  #p14d-time-workload .wk{display:flex;align-items:center;gap:14px;background:#141a1d;border:1px solid #ebf3f71f;border-radius:8px;padding:12px 16px;font:500 21px I;color:#c9d1d5}
+  #p14d-time-workload .wk{display:flex;align-items:center;gap:14px;background:#141a1d;border:1px solid #ebf3f71f;border-radius:8px;padding:16px 16px;font:500 22px I;color:#c9d1d5}
   #p14d-time-workload .wk i{width:24px;height:24px;border-radius:50%;flex:none;border:2px solid #ebf3f74d;background:radial-gradient(circle,#ebf3f71a 0 40%,transparent 41%)}
   #p14d-time-workload .tm{display:flex;align-items:center;justify-content:center;gap:22px;font:400 92px/1 J}
   #p14d-time-workload .sw{width:78px;height:78px;margin-top:-6px}
@@ -351,17 +351,18 @@ h1 em{font-style:normal;color:var(--y)}
   #p14d-time-workload .one h3{margin:0 0 20px;font:600 34px I}
   #p14d-time-workload .one .a{display:flex;align-items:baseline;gap:14px;font:500 26px I} #p14d-time-workload .one .a b{font:700 24px M} #p14d-time-workload .one .a em{font-style:normal;margin-left:auto;font:400 22px M;color:#929a9d}
   #p14d-time-workload .one .btn{margin-top:28px;background:#ebf3f7;color:#000;font:700 26px M;letter-spacing:3px;padding:18px;border-radius:8px;text-align:center}
-  #p14d-time-workload .vs{position:absolute;left:1000px;top:80px;bottom:370px;width:2px;background:linear-gradient(transparent,#ebf3f733 20%,#ebf3f733 80%,transparent)}
+  #p14d-time-workload .vs{position:absolute;left:1000px;top:96px;bottom:150px;width:2px;background:linear-gradient(transparent,#ebf3f733 20%,#ebf3f733 80%,transparent)}
   </style>
   <div class="wcol" style="left:110px;width:840px">
     <div class="hd"><svg viewBox="0 0 100 100"><circle cx="50" cy="34" r="17" fill="none" stroke="#ebf3f7" stroke-width="6"/><path d="M18 92 C18 66 82 66 82 92" fill="none" stroke="#ebf3f7" stroke-width="6" stroke-linecap="round"/></svg>BY HAND</div>
     <div class="list"><div class="wk" style="opacity:1.00"><i></i><span>Check ROVER-1 battery</span></div><div class="wk" style="opacity:0.95"><i></i><span>Check ROVER-2 battery</span></div><div class="wk" style="opacity:0.90"><i></i><span>Check ROVER-5 battery</span></div><div class="wk" style="opacity:0.85"><i></i><span>Check ROVER-6 battery</span></div><div class="wk" style="opacity:0.80"><i></i><span>Can HAWK-2 carry 120 kg?</span></div><div class="wk" style="opacity:0.75"><i></i><span>Route ROVER-5 → 3rd Coy</span></div><div class="wk" style="opacity:0.70"><i></i><span>Route ROVER-6 → 3rd Coy</span></div><div class="wk" style="opacity:0.65"><i></i><span>Road blocked? Jamming?</span></div><div class="wk" style="opacity:0.60"><i></i><span>Enough charge to get back?</span></div><div class="wk" style="opacity:0.55"><i></i><span>Compare arrival times</span></div><div class="wk" style="opacity:0.50"><i></i><span>Who drops their job?</span></div><div class="wk" style="opacity:0.45"><i></i><span>Decide, radio the order</span></div></div>
+    <div class="tm" style="color:#ebf3f7"><svg viewBox="0 0 40 40" class="sw"><circle cx="20" cy="23" r="14" fill="none" stroke="#ebf3f7" stroke-width="3"/><path d="M16 4 H24 M20 4 V9 M20 23 L27 17" fill="none" stroke="#ebf3f7" stroke-width="3" stroke-linecap="round"/></svg>HOURS</div>
   </div>
   <div class="vs"></div>
-  <svg id="tci" style="position:absolute;left:110px;top:730px;width:1700px;height:220px" viewBox="0 0 1700 200"></svg>
   <div class="wcol" style="left:1060px;width:750px">
     <div class="hd" style="color:#dfb844"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div>
     <div class="one"><div class="k">URGENT · P1</div><h3>Medical for 3rd Coy</h3><div class="a"><b>ROVER-5</b><span>takes it</span><em>05:22</em></div><div class="btn">✓ YES, DO IT</div></div>
+    <div class="tm" style="color:#dfb844"><svg viewBox="0 0 40 40" class="sw"><circle cx="20" cy="23" r="14" fill="none" stroke="#dfb844" stroke-width="3"/><path d="M16 4 H24 M20 4 V9 M20 23 L27 17" fill="none" stroke="#dfb844" stroke-width="3" stroke-linecap="round"/></svg>SECONDS</div>
   </div>
   <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
 </div>
@@ -466,23 +467,32 @@ function glyph(svg, type, x, y, s, fill, stroke = "none") {
   }
 }
 
-// ---- 14 time: two bars on one linear scale (300 s vs 0.062 s)
+// ---- 14 time: ranges with uncertainty on one log axis (person vs SHEPHERD)
 {
   const svg = document.getElementById("tchart");
-  const X0 = 220, W = 1100, H = 120;
+  const X0 = 240, X1 = 1660, lo = Math.log10(0.05), hi = Math.log10(4 * 3600);
+  const x = (sec) => X0 + ((Math.log10(sec) - lo) / (hi - lo)) * (X1 - X0);
+  const AX = 500;
+  add(svg, "line", { x1: X0, x2: X1, y1: AX, y2: AX, stroke: "#ebf3f7", "stroke-opacity": 0.25, "stroke-width": 2 });
+  for (const [sec, lab] of [[0.1, "0.1 s"], [1, "1 s"], [10, "10 s"], [60, "1 min"], [600, "10 min"], [3600, "1 h"]]) {
+    add(svg, "line", { x1: x(sec), x2: x(sec), y1: 40, y2: AX, stroke: "#ebf3f7", "stroke-opacity": 0.06, "stroke-width": 2 });
+    add(svg, "line", { x1: x(sec), x2: x(sec), y1: AX - 10, y2: AX + 10, stroke: "#ebf3f7", "stroke-opacity": 0.4, "stroke-width": 2 });
+    add(svg, "text", { x: x(sec), y: AX + 46, "text-anchor": "middle", fill: "#929a9d", style: "font:600 24px M" }, lab);
+  }
+  const defs = add(svg, "defs", {});
+  const grad = (id, c) => { const g = add(defs, "linearGradient", { id, x1: 0, x2: 1 }); for (const [o, a] of [[0, 0], [0.22, 0.8], [0.78, 0.8], [1, 0]]) add(g, "stop", { offset: o, "stop-color": c, "stop-opacity": a }); };
+  grad("gH14", "#ebf3f7"); grad("gS14", "#dfb844");
+  const band = (cy, s0, s1, m0, m1, id, color) => {
+    add(svg, "rect", { x: x(s0), y: cy - 46, width: x(s1) - x(s0), height: 92, rx: 46, fill: `url(#${id})`, "fill-opacity": 0.55 });
+    add(svg, "rect", { x: x(m0), y: cy - 20, width: x(m1) - x(m0), height: 40, rx: 20, fill: color });
+  };
   // person
-  add(svg, "circle", { cx: 100, cy: 92, r: 30, fill: "none", stroke: "#ebf3f7", "stroke-width": 6 });
-  add(svg, "path", { d: "M44 190 C 44 140, 156 140, 156 190", fill: "none", stroke: "#ebf3f7", "stroke-width": 6, "stroke-linecap": "round" });
-  add(svg, "rect", { x: X0, y: 80, width: W, height: H, rx: 10, fill: "#ebf3f7", "fill-opacity": 0.9 });
-  add(svg, "text", { x: X0 + W + 40, y: 135, fill: "#ebf3f7", style: "font:400 70px/1 J" }, "minutes");
-  add(svg, "text", { x: X0 + W + 40, y: 205, fill: "#ebf3f7", style: "font:400 70px/1 J" }, "to hours");
+  add(svg, "circle", { cx: 100, cy: 140, r: 30, fill: "none", stroke: "#ebf3f7", "stroke-width": 6 });
+  add(svg, "path", { d: "M44 238 C 44 188, 156 188, 156 238", fill: "none", stroke: "#ebf3f7", "stroke-width": 6, "stroke-linecap": "round" });
+  band(175, 120, 3 * 3600, 600, 3600, "gH14", "#ebf3f7");
   // SHEPHERD
-  add(svg, "image", { href: "../logo/shepherd-mark-yellow.svg", x: 50, y: 340, width: 100, height: 100 });
-  const w = Math.max(6, (W * 0.062) / 300);
-  add(svg, "rect", { x: X0, y: 330, width: w, height: H, rx: 3, fill: "#dfb844" });
-  add(svg, "rect", { x: X0, y: 330, width: W, height: H, rx: 10, fill: "none", stroke: "#dfb844", "stroke-opacity": 0.25, "stroke-width": 2, "stroke-dasharray": "8 10" });
-  add(svg, "text", { x: X0 + W + 40, y: 385, fill: "#dfb844", style: "font:400 70px/1 J" }, "fractions");
-  add(svg, "text", { x: X0 + W + 40, y: 455, fill: "#dfb844", style: "font:400 70px/1 J" }, "of a second");
+  add(svg, "image", { href: "../logo/shepherd-mark-yellow.svg", x: 50, y: 310, width: 100, height: 100 });
+  band(360, 0.06, 20, 0.15, 5, "gS14", "#dfb844");
 }
 
 // ---- 14b: two grids of 200; a person has planned 3, SHEPHERD all 200
@@ -522,28 +532,6 @@ function glyph(svg, type, x, y, s, fill, stroke = "none") {
   watch(1230, "#dfb844", 0.012, "", (x, y) => add(svg, "image", { href: "../logo/shepherd-mark-yellow.svg", x: x - 45, y: y - 50, width: 90, height: 90 }));
 }
 
-// ---- 14d: time ranges on one log axis (uncertainty bands, no point values)
-{
-  const svg = document.getElementById("tci");
-  const X0 = 120, X1 = 1680, lo = Math.log10(0.05), hi = Math.log10(4 * 3600);
-  const x = (sec) => X0 + ((Math.log10(sec) - lo) / (hi - lo)) * (X1 - X0);
-  const AX = 170;
-  add(svg, "line", { x1: X0, x2: X1, y1: AX, y2: AX, stroke: "#ebf3f7", "stroke-opacity": 0.25, "stroke-width": 2 });
-  for (const [sec, lab] of [[0.1, "0.1 s"], [1, "1 s"], [10, "10 s"], [60, "1 min"], [600, "10 min"], [3600, "1 h"]]) {
-    add(svg, "line", { x1: x(sec), x2: x(sec), y1: AX - 8, y2: AX + 8, stroke: "#ebf3f7", "stroke-opacity": 0.35, "stroke-width": 2 });
-    add(svg, "text", { x: x(sec), y: AX + 34, "text-anchor": "middle", fill: "#929a9d", style: "font:600 18px M" }, lab);
-  }
-  const defs = add(svg, "defs", {});
-  const grad = (id, c) => { const g = add(defs, "linearGradient", { id, x1: 0, x2: 1 }); for (const [o, a] of [[0, 0], [0.25, 0.85], [0.75, 0.85], [1, 0]]) add(g, "stop", { offset: o, "stop-color": c, "stop-opacity": a }); };
-  grad("gH", "#ebf3f7"); grad("gS", "#dfb844");
-  const band = (y, s0, s1, m0, m1, id, color, icon) => {
-    add(svg, "rect", { x: x(s0), y, width: x(s1) - x(s0), height: 34, rx: 17, fill: `url(#${id})` });
-    add(svg, "rect", { x: x(m0), y: y + 9, width: x(m1) - x(m0), height: 16, rx: 8, fill: color });
-    icon(X0 - 70, y + 17);
-  };
-  band(28, 120, 3 * 3600, 600, 3600, "gH", "#ebf3f7", (cx, cy) => { add(svg, "circle", { cx, cy: cy - 8, r: 9, fill: "none", stroke: "#ebf3f7", "stroke-width": 3 }); add(svg, "path", { d: `M${cx - 16} ${cy + 16} C ${cx - 16} ${cy + 2}, ${cx + 16} ${cy + 2}, ${cx + 16} ${cy + 16}`, fill: "none", stroke: "#ebf3f7", "stroke-width": 3, "stroke-linecap": "round" }); });
-  band(90, 0.06, 20, 0.15, 5, "gS", "#dfb844", (cx, cy) => add(svg, "image", { href: "../logo/shepherd-mark-yellow.svg", x: cx - 20, y: cy - 20, width: 40, height: 40 }));
-}
 // every slide gets the brand footer unless it has its own
 for (const s of document.querySelectorAll(".s")) if (!s.querySelector(".foot")) s.insertAdjacentHTML("beforeend", `<div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>`);
 window.slideReady = () => true;
