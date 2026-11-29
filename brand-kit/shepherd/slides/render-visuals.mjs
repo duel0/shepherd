@@ -28,4 +28,9 @@ for (const [page, out, sel = "v"] of VISUALS) {
   const s = await call("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: b[0], y: b[1], width: b[2], height: b[3], scale: 1 } });
   writeFileSync(`${dir}/${out}`, Buffer.from(s.data, "base64")); console.log(out);
 }
+// the time chart from pitch.html (slide 14) on its own: hide the slide frame, keep the chart
+await call("Page.navigate", { url: new URL("./pitch.html", import.meta.url).href }); await sleep(2500);
+const tb = (await call("Runtime.evaluate", { expression: `(() => { const s = document.getElementById("p14-time"); s.style.background = "transparent"; for (const e of s.querySelectorAll(".grid,.c,.foot,.credit")) e.style.display = "none"; document.body.style.background = "transparent"; document.documentElement.style.background = "transparent"; s.scrollIntoView(); const r = document.getElementById("tchart").getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height]; })()`, returnByValue: true })).result.value;
+{ const s = await call("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: tb[0], y: tb[1], width: tb[2], height: tb[3], scale: 1 } });
+  writeFileSync(`${dir}/visual-time.png`, Buffer.from(s.data, "base64")); console.log("visual-time.png"); }
 chrome.kill(); process.exit(0);
