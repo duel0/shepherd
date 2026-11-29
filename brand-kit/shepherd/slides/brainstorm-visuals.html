@@ -72,8 +72,7 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 .box span{font:400 18px/1.35 I;color:#c9d1d5}
 .box .soon{font-style:normal;font:700 12px M;letter-spacing:1.5px;color:#f09d24;border:1px dashed #f09d24;padding:1px 6px;border-radius:3px;vertical-align:2px;margin-left:4px}
 .box .tag{position:absolute;right:14px;top:14px;font:700 12px M;letter-spacing:2px;padding:3px 8px;border-radius:3px}
-.box .tag.now{background:#ebf3f7;color:#0d1215}.box .tag.nx{border:1px dashed #f09d24;color:#f09d24}
-.core{position:absolute;left:650px;top:170px;width:400px;height:220px;border-radius:16px;background:#1b1a12;border:2px solid var(--y);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.box .tag.now{background:#ebf3f7;color:#0d1215}.box .tag.core{position:absolute;left:650px;top:170px;width:400px;height:220px;border-radius:16px;background:#1b1a12;border:2px solid var(--y);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .core b{font:400 54px/1 J;color:var(--y)}.core span{font:400 19px/1.4 I;color:#c9d1d5;margin-top:10px;max-width:330px}
 .legend7{position:absolute;left:650px;top:410px;width:400px;display:flex;justify-content:center;gap:26px;font:700 13px M;letter-spacing:2px;color:var(--muted)}
 .legend7 i{display:inline-block;width:34px;height:0;vertical-align:4px;margin-right:8px;border-top:3px solid #ebf3f7}
@@ -86,18 +85,12 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 .lnode span{font:400 21px/1.35 I;color:#c9d1d5}
 .lnode.you{border-color:var(--y);background:#1b1a12}
 /* v9: one line */
-.line9{display:flex;align-items:center;justify-content:space-between;height:300px}
 .grp{display:flex;flex-direction:column;gap:18px}
 .chip9{font:400 46px/1 J;letter-spacing:.5px;padding:18px 30px;border-radius:12px;background:var(--panel);border:1.5px solid #ebf3f755;text-align:center;min-width:250px}
 .hub9{font:400 76px/1 J;color:var(--y);padding:40px 56px;border-radius:18px;border:2.5px solid var(--y);background:#1b1a12}
 .ar9 svg{width:160px;height:40px}
 /* v10: hub */
-.hub10{position:relative;height:620px}
-.hub10 .c{position:absolute;left:650px;top:210px;width:400px;height:200px;border-radius:18px;border:2.5px solid var(--y);background:#1b1a12;display:grid;place-items:center;font:400 76px J;color:var(--y)}
-.hub10 .sp{position:absolute;font:400 52px/1 J;padding:20px 34px;border-radius:12px;background:var(--panel);border:1.5px solid #ebf3f755}
 /* v11: integration, icons */
-.int11{position:relative;height:560px}
-.int11 svg.w{position:absolute;inset:0;width:100%;height:100%}
 .ic{position:absolute;width:300px;text-align:center}
 .ic .disc{width:150px;height:150px;margin:0 auto;border-radius:50%;background:#11171a;border:2px solid #ebf3f733;display:grid;place-items:center}
 .ic .disc svg{width:76px;height:76px}
@@ -118,44 +111,12 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 .b13{position:relative;z-index:1;font:400 46px/1 J;letter-spacing:.5px;padding:30px 0;width:250px;text-align:center;border-radius:14px;background:#11171a;border:2px solid #ebf3f74d}
 .b13.hub{width:340px;padding:40px 0;font-size:62px;color:#dfb844;background:#1b1a12;border:2.5px solid #dfb844;box-shadow:0 0 0 14px #dfb8440d}
 /* v14: next steps */
-.tl15{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:40px;padding-top:10px}
-.tl15 .line{position:absolute;left:16.6%;right:16.6%;top:70px;height:3px;background:linear-gradient(90deg,#dfb844,#dfb844 70%,#dfb84455)}
-.tl15 .q{text-align:center;position:relative}
-.tl15 .dot{width:120px;height:120px;margin:0 auto 44px;border-radius:50%;background:#1b1a12;border:3px solid #dfb844;display:grid;place-items:center;box-shadow:0 0 0 14px #0d1215}
-.tl15 .dot span{font:400 56px/1 J;color:#dfb844}
-.tl15 b{display:block;font:400 64px/1.02 J;color:#ebf3f7}
-.tl15 p{margin:20px 0 0;font:500 30px/1.35 I;color:#929a9d}
-.sc16{display:flex;align-items:flex-end;gap:20px}
-.sc16 .q{flex:1;box-sizing:border-box;background:#11171a;border:2px solid #ebf3f726;border-top:5px solid #dfb844;border-radius:14px 14px 0 0;padding:36px 40px;display:flex;flex-direction:column;justify-content:flex-start}
-.sc16 span{font:400 56px/1 J;color:#dfb844;margin-bottom:20px}
-.sc16 b{font:400 60px/1.02 J;color:#ebf3f7}
-.sc16 p{margin:16px 0 0;font:500 28px/1.35 I;color:#929a9d}
-.ch17{display:flex;filter:drop-shadow(0 0 0 transparent)}
-.ch17 .q{flex:1;height:380px;margin-left:-40px;box-sizing:border-box;padding:60px 70px 0 110px;background:rgba(223,184,68,var(--o));clip-path:polygon(0 0,calc(100% - 70px) 0,100% 50%,calc(100% - 70px) 100%,0 100%,70px 50%)}
-.ch17 .q.first{margin-left:0;padding-left:56px;clip-path:polygon(0 0,calc(100% - 70px) 0,100% 50%,calc(100% - 70px) 100%,0 100%)}
-.ch17 span{display:block;font:400 52px/1 J;color:#dfb844;margin-bottom:22px}
-.ch17 b{display:block;font:400 58px/1.02 J;color:#ebf3f7}
-.ch17 p{margin:16px 0 0;font:500 27px/1.35 I;color:#c9d1d5}
 .ls18{display:flex;flex-direction:column;gap:0}
 .ls18 .q{display:flex;align-items:center;gap:56px;padding:34px 0;border-bottom:2px solid #ebf3f71f}
 .ls18 .q:last-child{border-bottom:none}
 .ls18 span{font:400 130px/1 J;color:#dfb844;width:190px;flex:none}
 .ls18 b{display:block;font:400 72px/1.02 J;color:#ebf3f7}
 .ls18 p{margin:12px 0 0;font:500 32px/1.35 I;color:#929a9d}
-.nx{display:flex;align-items:stretch;gap:0}
-.nx .k{flex:1;position:relative;background:#11171a;border:2px solid #ebf3f726;border-radius:18px;padding:56px 48px 52px;display:flex;flex-direction:column}
-.nx .k svg{width:96px;height:96px;margin-bottom:40px}
-.nx .k b{font:400 64px/1.02 J;color:#ebf3f7;letter-spacing:.3px;min-height:131px;display:flex;align-items:flex-end}
-.nx .k p{margin:22px 0 0;font:500 30px/1.35 I;color:#929a9d}
-.nx .nxn{position:absolute;top:52px;right:48px;font:400 56px/1 J;color:#dfb84466}
-.nx .ar{width:90px;flex:none;align-self:center;height:40px;position:relative}
-.nx .ar::before{content:"";position:absolute;left:18px;right:26px;top:19px;height:3px;background:#dfb844}
-.nx .ar::after{content:"";position:absolute;right:20px;top:9px;width:18px;height:18px;border-top:3px solid #dfb844;border-right:3px solid #dfb844;transform:rotate(45deg)}
-.ns{position:relative;height:620px}
-.ns svg.w{position:absolute;inset:0;width:100%;height:100%}
-.ns .src{position:absolute;left:0;top:220px;width:420px;height:180px;border-radius:16px;background:#1b1a12;border:2.5px solid #dfb844;display:grid;place-items:center;font:400 74px/1 J;color:#dfb844;letter-spacing:.5px;box-shadow:0 0 0 14px #dfb8440d}
-.ns .dst{position:absolute;left:860px;width:840px;box-sizing:border-box;height:150px;border-radius:14px;background:#11171a;border:2px solid #ebf3f74d;display:flex;align-items:center;justify-content:center;gap:30px;font:400 80px/1 J;letter-spacing:.5px}
-.ns .dst i{width:8px;height:8px;border-radius:50%;background:#dfb844;display:inline-block}
 </style></head><body>
 
 <!-- v1: what makes us stand out, comparison -->
@@ -229,28 +190,6 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   <div class="lnode you" style="left:1365px;top:20px"><div class="ln">04</div><b>YOU DECIDE</b><span>Approve, change, or let it act on routine work by itself.</span></div>
 </div></div>
 
-<!-- v9: one line -->
-<div class="v" id="v9"><div class="line9">
-  <div class="grp"><div class="chip9">SAPIENT</div><div class="chip9">MAVLink · ROS 2</div></div>
-  <div class="ar9"><svg viewBox="0 0 160 40"><path d="M6 20 H148 M134 8 L150 20 L134 32" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="hub9">SHEPHERD</div><div class="ar9"><svg viewBox="0 0 160 40"><path d="M6 20 H148 M134 8 L150 20 L134 32" fill="none" stroke="#dfb844" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-  <div class="grp"><div class="chip9">ATAK</div><div class="chip9">Drones</div></div>
-</div></div>
-<!-- v10: hub -->
-<div class="v" id="v10"><div class="hub10"><svg class="wires10" style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 1700 620"></svg>
-  <div class="c">SHEPHERD</div>
-  <div class="sp" style="left:120px;top:40px">SAPIENT</div><div class="sp" style="left:60px;top:470px">MAVLink</div>
-  <div class="sp" style="right:150px;top:40px">ATAK</div><div class="sp" style="right:100px;top:470px">ROS 2</div>
-</div></div>
-
-<!-- v11: integration, icons -->
-<div class="v" id="v11"><div class="int11"><svg class="w" viewBox="0 0 1700 560"></svg>
-    <div class="ic" style="left:80px;top:30px"><div class="disc"><svg viewBox="0 0 64 64" fill="none" stroke="#ebf3f7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="24"/><circle cx="32" cy="32" r="14"/><circle cx="32" cy="32" r="3.5" fill="#ebf3f7"/><path d="M32 32 L49 15"/><circle cx="44" cy="40" r="2.5" fill="#ebf3f7"/></svg></div><b>Sensors</b><span>SAPIENT</span></div>
-  <div class="ic" style="left:80px;top:300px"><div class="disc"><svg viewBox="0 0 64 64" fill="none" stroke="#ebf3f7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="26" width="16" height="12" rx="3"/><path d="M24 28 L12 18 M40 28 L52 18 M24 36 L12 46 M40 36 L52 46"/><circle cx="12" cy="18" r="6"/><circle cx="52" cy="18" r="6"/><circle cx="12" cy="46" r="6"/><circle cx="52" cy="46" r="6"/></svg></div><b>Drones</b><span>MAVLINK · ROS 2</span></div>
-  <div class="hub11"><img src="../logo/shepherd-mark-yellow.svg"><b>SHEPHERD</b></div>
-  <div class="ic" style="right:80px;top:30px"><div class="disc"><svg viewBox="0 0 64 64" fill="none" stroke="#ebf3f7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16 L24 10 L40 16 L56 10 V48 L40 54 L24 48 L8 54 Z"/><path d="M24 10 V48 M40 16 V54"/></svg></div><b>Maps</b><span>ATAK</span></div>
-  <div class="ic" style="right:80px;top:300px"><div class="disc"><svg viewBox="0 0 64 64" fill="none" stroke="#ebf3f7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 32 L54 12 L40 54 L30 36 Z"/><path d="M30 36 L54 12"/></svg></div><b>Orders</b><span>APPROVED · CONFIRMED</span></div>
-</div></div>
-
 <!-- v12: integration, orbit -->
 <div class="v" id="v12"><div class="orb"><svg class="w" viewBox="0 0 1700 640"></svg>
   <div class="hub"><img src="../logo/shepherd-mark-yellow.svg"><b>SHEPHERD</b></div>
@@ -265,19 +204,7 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   <div class="b13">SAPIENT</div><div class="b13">MAVLink</div><div class="b13 hub">SHEPHERD</div><div class="b13">ATAK</div><div class="b13">ROS 2</div>
 </div></div>
 
-<!-- v14: next steps -->
-<div class="v" id="v14"><div class="nx">
-  <div class="k"><span class="nxn">01</span><svg viewBox="0 0 84 84" fill="none" stroke="#dfb844" stroke-width="4"><rect x="10" y="26" width="26" height="32" rx="4"/><rect x="48" y="26" width="26" height="32" rx="4"/><path d="M36 42 H48 M42 36 V48"/></svg><b>Integration with real hardware</b><p>MAVLink · ROS 2 · SAPIENT</p></div>
-  <div class="ar"></div>
-  <div class="k"><span class="nxn">02</span><svg viewBox="0 0 84 84" fill="none" stroke="#dfb844" stroke-width="4"><path d="M14 70 V18 M14 20 C30 10 44 30 64 18 V46 C44 58 30 38 14 48"/></svg><b>In-field testing</b><p>with a unit, on a training area</p></div>
-  <div class="ar"></div>
-  <div class="k"><span class="nxn">03</span><svg viewBox="0 0 84 84" fill="none" stroke="#dfb844" stroke-width="4"><circle cx="28" cy="30" r="10"/><circle cx="58" cy="30" r="10"/><path d="M10 66 C10 52 18 46 28 46 C38 46 46 52 46 66 M40 50 C44 47 50 46 58 46 C68 46 76 52 76 66"/></svg><b>Multi-operator support</b><p>several operators, one shared plan</p></div>
-</div></div>
-
-<!-- v15-v18: next steps, alternative styles -->
-<div class="v" id="v15"><div class="tl15"><div class="line"></div><div class="q"><div class="dot"><span>01</span></div><b>Integration with<br>real hardware</b><p>MAVLink · ROS 2 · SAPIENT</p></div><div class="q"><div class="dot"><span>02</span></div><b>In-field<br>testing</b><p>with a unit, on a training area</p></div><div class="q"><div class="dot"><span>03</span></div><b>Multi-operator<br>support</b><p>several operators, one shared plan</p></div></div></div>
-<div class="v" id="v16"><div class="sc16"><div class="q" style="height:300px"><span>01</span><b>Integration with real hardware</b><p>MAVLink · ROS 2 · SAPIENT</p></div><div class="q" style="height:450px"><span>02</span><b>In-field testing</b><p>with a unit, on a training area</p></div><div class="q" style="height:600px"><span>03</span><b>Multi-operator support</b><p>several operators, one shared plan</p></div></div></div>
-<div class="v" id="v17"><div class="ch17"><div class="q first" style="--o:0.18"><span>01</span><b>Integration with real hardware</b><p>MAVLink · ROS 2 · SAPIENT</p></div><div class="q" style="--o:0.28"><span>02</span><b>In-field testing</b><p>with a unit, on a training area</p></div><div class="q" style="--o:0.38"><span>03</span><b>Multi-operator support</b><p>several operators, one shared plan</p></div></div></div>
+<!-- v18: next steps (final: list) -->
 <div class="v" id="v18"><div class="ls18"><div class="q"><span>01</span><div><b>Integration with real hardware</b></div></div><div class="q"><span>02</span><div><b>In-field testing</b></div></div><div class="q"><span>03</span><div><b>Multi-operator support</b></div></div></div></div>
 
 <script>
@@ -328,9 +255,7 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   add("text", { x: 850, y: 452, "text-anchor": "middle", fill: "#929a9d", style: "font:700 16px M;letter-spacing:3px" }, "CONTINUOUSLY · EVERY DRONE · EVERY MINUTE");
 }
 
-{ const svg = document.querySelector("#v10 .wires10"); for (const [x1, y1, x2, y2] of [[346, 88, 650, 260], [290, 518, 650, 360], [1390, 88, 1050, 260], [1430, 518, 1050, 360]]) { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", `M${x1} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}`); p.setAttribute("fill", "none"); p.setAttribute("stroke", "#dfb844"); p.setAttribute("stroke-width", "3"); p.setAttribute("stroke-opacity", "0.7"); svg.appendChild(p); } }
 
-{ const svg = document.querySelector("#v11 svg.w"); for (const [x1, y1, x2, y2] of [[305, 105, 700, 250], [305, 375, 700, 310], [1395, 105, 1000, 250], [1395, 375, 1000, 310]]) { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", `M${x1} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}`); p.setAttribute("fill", "none"); p.setAttribute("stroke", "#dfb844"); p.setAttribute("stroke-width", "3"); p.setAttribute("stroke-opacity", "0.6"); p.setAttribute("stroke-dasharray", "2 10"); p.setAttribute("stroke-linecap", "round"); svg.appendChild(p); } }
 
 { const svg = document.querySelector("#v12 svg.w"), NS = "http://www.w3.org/2000/svg";
   const el = (t, a) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); svg.appendChild(e); };
@@ -338,13 +263,6 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   for (const [x, y] of [[470, 150], [1230, 150], [470, 490], [1230, 490]]) { const dx = 850 - x, dy = 320 - y, d = Math.hypot(dx, dy); el("line", { x1: x + (dx / d) * 98, y1: y + (dy / d) * 98, x2: 850 - (dx / d) * 152, y2: 320 - (dy / d) * 152, stroke: "#dfb844", "stroke-width": 3, "stroke-opacity": 0.7, "stroke-linecap": "round" }); }
 }
 
-{ const svg = document.querySelector("#v14 svg.w"), NS = "http://www.w3.org/2000/svg";
-  const el = (t, a) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); svg.appendChild(e); };
-  for (const y of [95, 310, 525]) {
-    el("path", { d: `M440 310 C 660 310, 640 ${y}, 856 ${y}`, fill: "none", stroke: "#dfb844", "stroke-width": 4, "stroke-linecap": "round" });
-    el("path", { d: `M838 ${y - 14} L858 ${y} L838 ${y + 14}`, fill: "none", stroke: "#dfb844", "stroke-width": 4, "stroke-linecap": "round", "stroke-linejoin": "round" });
-  }
-}
 window.slideReady = () => true;
 </script>
 </body></html>

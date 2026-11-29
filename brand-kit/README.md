@@ -109,14 +109,7 @@ Safe area for text: keep 110 px from the left edge, inside the yellow corner bra
 
 The title slide spells out the acronym (initials in yellow) with the challenge name underneath.
 
-## App screenshots (`shepherd/screenshots/`, 3840×2160)
+## App screenshots
 
-Taken from the live demo, in storyline order:
+Current screenshots of the app live in [`docs/assets/`](../docs/assets/) (1920×1080), used by the main README.
 
-| File | Moment |
-|---|---|
-| `app-0310-battery-plan.png` | 03:10 · ROVER-3's battery fails; SHEPHERD proposes "drive home, ROVER-5 takes the ammo" (map shows new routes, the abandoned one, ETAs) |
-| `app-0317-relay-and-medical.png` | 03:17 · jamming cut two robots off and an urgent medical request arrives: two plain-language cards |
-| `app-0317-details-timeline.png` | Same, with DETAILS open: why this vehicle, per-vehicle timeline |
-| `app-0335-in-progress.png` | 03:35 · after approval: IN PROGRESS with live status per step, HISTORY |
-| `app-0335-monitor.png` | MONITOR tab: anomalies, decision engine status, command receipts |

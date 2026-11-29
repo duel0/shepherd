@@ -324,18 +324,7 @@ h1 em{font-style:normal;color:var(--y)}
   <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
 </div>
 
-<!-- 14b TIME: same time, different result -->
-<div class="s" id="p14b-time-grid"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
-  <svg id="tgrid" style="position:absolute;left:110px;top:120px;width:1700px;height:820px" viewBox="0 0 1700 820"></svg>
-  <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
-</div>
-<!-- 14c TIME: two stopwatches -->
-<div class="s" id="p14c-time-clocks"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
-  <svg id="tclock" style="position:absolute;left:110px;top:120px;width:1700px;height:820px" viewBox="0 0 1700 820"></svg>
-  <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
-</div>
-
-<!-- 14d TIME: workload stack -->
+<!-- 14d TIME: workload, checklist vs one card -->
 <div class="s" id="p14d-time-workload"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
   <style>
   #p14d-time-workload .wcol{position:absolute;top:96px;bottom:150px;display:flex;flex-direction:column}
@@ -505,42 +494,6 @@ function glyph(svg, type, x, y, s, fill, stroke = "none") {
   add(svg, "text", { x: 1360, y: 435, fill: "#dfb844", style: "font:400 70px/1 J" }, "a minute");
 }
 
-// ---- 14b: two grids of 200; a person has planned 3, SHEPHERD all 200
-{
-  const svg = document.getElementById("tgrid"), all = (c) => ms.ColorMode(c, c, c, c, c), BG = "#0D1215";
-  const SID = ["SFAPMFQ----", "SFGPEVU----", "SFSPCU----", "SFAPMFQR---"], cache = {};
-  const icon = (sd, f) => (cache[sd + f] ??= new ms.Symbol(sd, { size: 15, colorMode: all(f), frameColor: all(BG), iconColor: all(BG), outlineWidth: 1, outlineColor: BG, strokeWidth: 3 }));
-  const grid = (x0, done, color, dim) => { for (let i = 0; i < 200; i++) { const x = x0 + (i % 14) * 50, y = 150 + Math.floor(i / 14) * 41; const s = icon(SID[i % 4], i < done ? color : dim), a = s.getAnchor(), z = s.getSize(); add(svg, "image", { href: s.toDataURL(), x: x - a.x, y: y - a.y, width: z.width, height: z.height }); } };
-  // person
-  add(svg, "circle", { cx: 360, cy: 46, r: 22, fill: "none", stroke: "#ebf3f7", "stroke-width": 5 }); add(svg, "path", { d: "M318 112 C 318 78, 402 78, 402 112", fill: "none", stroke: "#ebf3f7", "stroke-width": 5, "stroke-linecap": "round" });
-  add(svg, "image", { href: "../logo/shepherd-mark-yellow.svg", x: 1305, y: 20, width: 90, height: 90 });
-  grid(40, 3, "#EBF3F7", "#2A3236");
-  grid(1010, 200, "#DFB844", "#2A3236");
-  add(svg, "text", { x: 360, y: 790, "text-anchor": "middle", fill: "#ebf3f7", style: "font:400 84px J" }, "3");
-  add(svg, "text", { x: 1335, y: 790, "text-anchor": "middle", fill: "#dfb844", style: "font:400 84px J" }, "200");
-  add(svg, "line", { x1: 850, x2: 850, y1: 150, y2: 700, stroke: "#ebf3f7", "stroke-opacity": 0.12, "stroke-width": 2 });
-  add(svg, "text", { x: 850, y: 790, "text-anchor": "middle", fill: "#929a9d", style: "font:700 26px M;letter-spacing:6px" }, "SAME TIME");
-}
-// ---- 14c: two stopwatches
-{
-  const svg = document.getElementById("tclock");
-  const watch = (cx, color, sweepTurns, label, icon) => {
-    const R = 230, cy = 400;
-    add(svg, "circle", { cx, cy, r: R, fill: "#11171a", stroke: color, "stroke-opacity": 0.5, "stroke-width": 4 });
-    for (let k = 0; k < 60; k++) { const a = (k / 60) * Math.PI * 2, r1 = k % 5 ? R - 14 : R - 30; add(svg, "line", { x1: cx + Math.sin(a) * r1, y1: cy - Math.cos(a) * r1, x2: cx + Math.sin(a) * (R - 6), y2: cy - Math.cos(a) * (R - 6), stroke: "#ebf3f7", "stroke-opacity": k % 5 ? 0.25 : 0.6, "stroke-width": k % 5 ? 2 : 4 }); }
-    add(svg, "rect", { x: cx - 22, y: cy - R - 50, width: 44, height: 34, rx: 6, fill: color, "fill-opacity": 0.8 });
-    // laps: concentric arcs for each full turn
-    const full = Math.floor(sweepTurns), part = sweepTurns - full;
-    for (let t = 0; t < full; t++) add(svg, "circle", { cx, cy, r: R - 50 - t * 22, fill: "none", stroke: color, "stroke-opacity": 0.55, "stroke-width": 12 });
-    const ang = part * Math.PI * 2, rr = R - 50 - full * 22;
-    if (part > 0.001) add(svg, "path", { d: `M${cx} ${cy - rr} A ${rr} ${rr} 0 ${part > 0.5 ? 1 : 0} 1 ${cx + Math.sin(ang) * rr} ${cy - Math.cos(ang) * rr}`, fill: "none", stroke: color, "stroke-width": 12, "stroke-linecap": "round" });
-    add(svg, "line", { x1: cx, y1: cy, x2: cx + Math.sin(ang) * (R - 40), y2: cy - Math.cos(ang) * (R - 40), stroke: color, "stroke-width": 6, "stroke-linecap": "round" });
-    add(svg, "circle", { cx, cy, r: 12, fill: color });
-    icon(cx, cy + R + 90);
-  };
-  watch(470, "#ebf3f7", 5.6, "", (x, y) => { add(svg, "circle", { cx: x, cy: y - 30, r: 22, fill: "none", stroke: "#ebf3f7", "stroke-width": 5 }); add(svg, "path", { d: `M${x - 42} ${y + 36} C ${x - 42} ${y + 2}, ${x + 42} ${y + 2}, ${x + 42} ${y + 36}`, fill: "none", stroke: "#ebf3f7", "stroke-width": 5, "stroke-linecap": "round" }); });
-  watch(1230, "#dfb844", 0.012, "", (x, y) => add(svg, "image", { href: "../logo/shepherd-mark-yellow.svg", x: x - 45, y: y - 50, width: 90, height: 90 }));
-}
 
 // every slide gets the brand footer unless it has its own
 for (const s of document.querySelectorAll(".s")) if (!s.querySelector(".foot")) s.insertAdjacentHTML("beforeend", `<div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>`);
