@@ -112,6 +112,11 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
 .orb .hub{position:absolute;left:700px;top:170px;width:300px;height:300px;border-radius:50%;background:#1b1a12;border:2.5px solid #dfb844;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 0 0 18px #dfb8440d}
 .orb .hub img{width:100px}.orb .hub b{font:400 42px J;color:#dfb844;margin-top:12px;letter-spacing:.5px}
 .orb .nd{position:absolute;width:190px;height:190px;border-radius:50%;background:#11171a;border:2px solid #ebf3f74d;display:grid;place-items:center;font:400 40px/1 J;letter-spacing:.5px;transform:translate(-50%,-50%)}
+/* v13: integration, one line of boxes */
+.row13{position:relative;height:220px;display:flex;align-items:center;justify-content:space-between}
+.row13::before{content:"";position:absolute;left:40px;right:40px;top:50%;height:3px;background:linear-gradient(90deg,transparent,#dfb844aa 12%,#dfb844aa 88%,transparent)}
+.b13{position:relative;z-index:1;font:400 46px/1 J;letter-spacing:.5px;padding:30px 0;width:250px;text-align:center;border-radius:14px;background:#11171a;border:2px solid #ebf3f74d}
+.b13.hub{width:340px;padding:40px 0;font-size:62px;color:#dfb844;background:#1b1a12;border:2.5px solid #dfb844;box-shadow:0 0 0 14px #dfb8440d}
 </style></head><body>
 
 <!-- v1: what makes us stand out, comparison -->
@@ -214,6 +219,11 @@ html,body{margin:0;background:transparent;color:var(--text);font-family:I}
   <div class="nd" style="left:1230px;top:150px">ATAK</div>
   <div class="nd" style="left:470px;top:490px">MAVLink</div>
   <div class="nd" style="left:1230px;top:490px">ROS 2</div>
+</div></div>
+
+<!-- v13: integration, one line of boxes -->
+<div class="v" id="v13"><div class="row13">
+  <div class="b13">SAPIENT</div><div class="b13">MAVLink</div><div class="b13 hub">SHEPHERD</div><div class="b13">ATAK</div><div class="b13">ROS 2</div>
 </div></div>
 
 <script>
