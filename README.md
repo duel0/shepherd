@@ -90,8 +90,8 @@ flowchart LR
         PLAN["Planning worker<br/>A* routes + optimal assignment"]
         CMD["Commands and receipts"]
     end
-    OP(["👤 Operator<br/>console :5173"])
-    INJ(["🎛️ Exercise control<br/>Injector :5174"])
+    OP(["Operator<br/>console :5173"])
+    INJ(["Exercise control<br/>Injector :5174"])
 
     SIM -- telemetry over radio links --> OBS
     OBS --> MON --> PLAN
