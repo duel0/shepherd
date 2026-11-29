@@ -471,7 +471,9 @@ function glyph(svg, type, x, y, s, fill, stroke = "none") {
 {
   const svg = document.getElementById("tchart");
   const X0 = 220, X1 = 1300, lo = Math.log10(1), hi = Math.log10(6 * 3600);
-  const x = (sec) => X0 + ((Math.log10(sec) - lo) / (hi - lo)) * (X1 - X0);
+  // evenly spaced ticks (1 s, 10 s, 1 min, 10 min, 1 h, 6 h), log-interpolated between them
+  const T = [1, 10, 60, 600, 3600, 6 * 3600];
+  const x = (sec) => { let i = 0; while (i < T.length - 2 && sec > T[i + 1]) i++; const f = (Math.log10(sec) - Math.log10(T[i])) / (Math.log10(T[i + 1]) - Math.log10(T[i])); return X0 + ((i + f) / (T.length - 1)) * (X1 - X0); };
   const H = 120;
   const defs = add(svg, "defs", {});
   const fade = (id, c) => { const g = add(defs, "linearGradient", { id, x1: 0, x2: 1 }); add(g, "stop", { offset: 0, "stop-color": c, "stop-opacity": 0.55 }); add(g, "stop", { offset: 1, "stop-color": c, "stop-opacity": 0 }); };
