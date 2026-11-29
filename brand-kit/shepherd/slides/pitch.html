@@ -470,7 +470,7 @@ function glyph(svg, type, x, y, s, fill, stroke = "none") {
 // ---- 14 time: the bars, on a log time scale, each with its uncertainty range (whisker + soft end)
 {
   const svg = document.getElementById("tchart");
-  const X0 = 220, X1 = 1300, lo = Math.log10(0.02), hi = Math.log10(4 * 3600);
+  const X0 = 220, X1 = 1300, lo = Math.log10(1), hi = Math.log10(6 * 3600);
   const x = (sec) => X0 + ((Math.log10(sec) - lo) / (hi - lo)) * (X1 - X0);
   const H = 120;
   const defs = add(svg, "defs", {});
@@ -486,14 +486,14 @@ function glyph(svg, type, x, y, s, fill, stroke = "none") {
     add(svg, "circle", { cx: x(typical), cy: ry, r: 9, fill: "#0d1215", stroke: color, "stroke-width": 4 });
   };
   // scale hints under the bars
-  for (const [sec, lab] of [[0.1, "0.1 s"], [1, "1 s"], [60, "1 min"], [3600, "1 h"]]) {
+  for (const [sec, lab] of [[10, "10 s"], [60, "1 min"], [600, "10 min"], [3600, "1 h"]]) {
     add(svg, "line", { x1: x(sec), x2: x(sec), y1: 40, y2: 470, stroke: "#ebf3f7", "stroke-opacity": 0.06, "stroke-width": 2 });
     add(svg, "text", { x: x(sec), y: 510, "text-anchor": "middle", fill: "#6b7378", style: "font:600 22px M" }, lab);
   }
   // person
   add(svg, "circle", { cx: 100, cy: 72, r: 30, fill: "none", stroke: "#ebf3f7", "stroke-width": 6 });
   add(svg, "path", { d: "M44 170 C 44 120, 156 120, 156 170", fill: "none", stroke: "#ebf3f7", "stroke-width": 6, "stroke-linecap": "round" });
-  bar(60, 1500, 600, 3600, "#ebf3f7", "fH");
+  bar(60, 5400, 1800, 14400, "#ebf3f7", "fH");
   add(svg, "text", { x: 1360, y: 115, fill: "#ebf3f7", style: "font:400 70px/1 J" }, "minutes");
   add(svg, "text", { x: 1360, y: 185, fill: "#ebf3f7", style: "font:400 70px/1 J" }, "to hours");
   // SHEPHERD
