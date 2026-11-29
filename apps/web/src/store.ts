@@ -24,8 +24,6 @@ export const LAYERS = {
 export type LayerKey = keyof typeof LAYERS;
 
 interface State {
-  identity: { mode: "single" | "multi-demo"; principal: string | null };
-  onlyMine: boolean;
   /** exercise control only: ground truth and the scenario's scripted injects */
   truth: TruthVehicle[];
   script: ScriptItem[];
@@ -85,7 +83,6 @@ interface State {
 }
 
 export const useStore = create<State>((set, get) => ({
-  identity: { mode: "single", principal: null }, onlyMine: false,
   connected: false,
   lastTickAt: null,
   session: null,
@@ -146,7 +143,7 @@ export const useStore = create<State>((set, get) => ({
     if (m.type === "init") {
       history.clear();
       tickCount = 0;
-      set({ identity: m.identity ?? { mode: "single", principal: null }, scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events, graphics: m.graphics, plan: m.plan,
+      set({ scenario: m.scenario, sites: m.sites, routes: m.routes, waterways: m.waterways, events: m.events, graphics: m.graphics, plan: m.plan,
         ...(m.session !== undefined && m.seq !== undefined ? { session: m.session, sequence: m.seq } : {}),
         vehicles: m.vehicles ?? [], t: m.t ?? 0, speed: m.speed ?? 1, lastTickAt: null,
         monitor: m.monitor ?? null, serverError: null, hover: null, hoverChange: null, hoverAlt: null, focusMap: null,

@@ -144,7 +144,6 @@ export class AfterActionArchive {
       retention: { entryLimit: this.entryLimit, proposalLimit: this.proposalLimit, droppedEntries: this.droppedEntries, droppedProposals: this.droppedProposals },
       entries: [...this.entries].sort((a, b) => a.t - b.t || a.id - b.id),
       proposals, tasks: [...this.tasks.values()], monitor: input.monitor,
-      ...(input.plan.coordination ? { coordination: input.plan.coordination } : {}),
       // A renderer can use the same raw tasks, proposals and anomalies as Cemre's
       // scoreboard. Explicit denominators avoid treating no-deadline tasks as late.
       summary: {

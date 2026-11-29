@@ -12,11 +12,7 @@ export function connect(as?: "operator" | "instructor"): void {
   if (as) role = as;
   if (socket && socket.readyState !== WebSocket.CLOSED) return;
   if (retry !== null) { clearTimeout(retry); retry = null; }
-  const params = new URLSearchParams();
-  if (role === "instructor") params.set("role", role);
-  const demo = new URLSearchParams(location.search).get("demo");
-  if (demo) params.set("demo", demo);
-  const current = new WebSocket(`${BASE}${params.size ? `?${params}` : ""}`);
+  const current = new WebSocket(role === "instructor" ? `${BASE}?role=instructor` : BASE);
   socket = current;
   let lastUpdate = performance.now();
   const watchdog = setInterval(() => {

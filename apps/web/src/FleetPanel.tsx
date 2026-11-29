@@ -5,8 +5,7 @@ import { attention, byException, OPEN_MAX } from "./fleetGroups";
 import { recovered } from "./recovery";
 import { ago } from "./time";
 import { readiness } from "./military";
-import { ControlBadge } from "./CoordinationPanel";
-import { mine } from "./coordination";
+import { selectionGesture } from "./selectionGesture";
 
 function level(x: number, warn: number, crit: number) {
   return x < crit ? "crit" : x < warn ? "warn" : "ok";
@@ -20,7 +19,6 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
   if (!v.contact) {
     return (
       <button className={`row offline ${selected ? "selected" : ""}`} onClick={onClick}>
-        <ControlBadge vehicle={v.id} />
         <div className="row-top">
           <span className="callsign">{v.id} <span className="rdy UNKNOWN">UNKNOWN</span></span>
           <span className="mono tag crit">NO CONTACT</span>
@@ -31,7 +29,6 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
   }
   return (
     <button className={`row ${selected ? "selected" : ""} ${back ? "recovered" : ""}`} onClick={onClick}>
-      <ControlBadge vehicle={v.id} />
       <div className="row-top">
         <span className="callsign">{v.id} <span className={`rdy ${readiness(v)}`}>{readiness(v)}</span></span>
         <span className="mono muted">{v.spd.toFixed(0)} km/h</span>
@@ -51,9 +48,7 @@ function Row({ v, selected, onClick }: { v: VehicleState; selected: boolean; onC
 }
 
 export function FleetPanel() {
-  const rawVehicles = useStore((s) => s.vehicles);
-  const coordination = useStore((s) => s.plan?.coordination), actor = useStore((s) => s.identity.principal), onlyMine = useStore((s) => s.onlyMine);
-  const vehicles = onlyMine ? rawVehicles.filter((v) => mine(coordination, actor, v.id)) : rawVehicles;
+  const vehicles = useStore((s) => s.vehicles);
   const selectedId = useStore((s) => s.selectedId);
   const selectedIds = useStore((s) => s.selectedIds);
   const select = useStore((s) => s.select);
@@ -61,7 +56,7 @@ export function FleetPanel() {
   // undefined = default (open when small); the operator's choice sticks
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const { flagged, groups } = byException(vehicles, attention);
-  const row = (v: VehicleState) => <Row key={v.id} v={v} selected={selectedIds.includes(v.id)} onClick={(e) => select(v.id, e.ctrlKey || e.metaKey || e.shiftKey)} />;
+  const row = (v: VehicleState) => <Row key={v.id} v={v} selected={selectedIds.includes(v.id)} onClick={(e) => select(v.id, selectionGesture(e).additive)} />;
   return (
     <aside className="panel fleet">
       <div className="scenario-name mono">{scenario?.name ?? "connecting…"}</div>
@@ -110,7 +105,10 @@ export function FleetDock() {
       {!pinned && flagged.length > 0 && (
         <div className="fleet-alerts">
           {flagged.slice(0, 8).map(({ v, a }) => (
-            <button key={v.id} className={`fa-card ${a.rank <= 3 ? "crit" : "warn"} ${v.id === selectedId ? "on" : ""}`} onClick={() => select(v.id === selectedId ? null : v.id)}>
+            <button key={v.id} className={`fa-card ${a.rank <= 3 ? "crit" : "warn"} ${v.id === selectedId ? "on" : ""}`} onClick={(e) => {
+              const gesture = selectionGesture(e);
+              select(gesture.additive ? v.id : v.id === selectedId ? null : v.id, gesture.additive);
+            }}>
               <b className="mono">{v.id}</b><span>{a.why}{v.contact ? ` · ${Math.round(v.energy * 100)} %` : ""}</span>
             </button>
           ))}

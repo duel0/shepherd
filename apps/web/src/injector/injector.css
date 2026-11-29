@@ -65,12 +65,10 @@
 .btn.ok { background: #50d47722; border-color: #50d47766; color: var(--ok); }
 .btn.dead { background: #2a0d0d; border-color: #c12d30; color: #ff8c8c; }
 .ij-faults .btn { font-size: 10px; padding: 6px 4px; }
-.ij-tabs { display: flex; border-bottom: 1px solid var(--surface-2); flex: none; }
-.ij-tabs button { flex: 1; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: 10px 0; font: 600 11px var(--font-mono); letter-spacing: 1.4px; cursor: pointer; }
-.ij-tabs button.on { color: var(--text); border-bottom-color: var(--red); }
+.ij-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--surface-2); flex: none; }
+.ij-tabs button { min-width: 0; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: 12px 3px; font: 600 9px var(--font-mono); letter-spacing: .2px; white-space: nowrap; cursor: pointer; }
+.ij-tabs button.on { color: var(--text); border-bottom-color: var(--text); background: var(--surface); }
 .ij-pane { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-.ij-tabs { flex-wrap: wrap; }
-.ij-tabs button { min-width: max-content; padding-inline: 8px; }
 .sb { font-size: 12px; }
 .sb label { display: flex; flex-direction: column; gap: 5px; margin: 5px 0; min-width: 0; }
 .sb input:not([type=checkbox]), .sb select, .sb textarea { width: 100%; min-width: 0; box-sizing: border-box; background: var(--surface); color: var(--text); border: 1px solid var(--line); padding: 7px; border-radius: 3px; font: inherit; }

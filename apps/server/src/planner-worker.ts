@@ -55,36 +55,12 @@ parentPort!.on("message", (request: PlannerRequest) => {
   // commandGroup builds intents on the mirror. Restore received observations
   // before reporting progress, until authoritative per-vehicle receipts arrive.
   if (groupResult) sim.loadObservedFrame(request.frame);
-  let loanAssessment;
-  if (request.coordination) {
-    planner.authority = "ask-all";
-    if (m?.type === "loan-review" || m?.type === "loan-execute") loanAssessment = planner.assessLoan(m.vehicle, m.task, m.purpose, m.borrower, request.coordination, m.type === "loan-execute");
-  }
-  // Multi-operator execution always needs explicit server-authorized consent.
-  if (!groupResult && !request.coordination) planner.autoApprove();
+  // Delegated authority: SHEPHERD approves what the operator allowed it to.
+  if (!groupResult) planner.autoApprove();
   if (intents.length) {
     awaiting = planner.proposals.flatMap((p) => p.changes.filter((c) => c.execution?.state === "approved").map((c) => c.id));
     for (const p of planner.proposals) for (const c of p.changes) if (awaiting.includes(c.id)) c.execution = { state: "sent", updatedT: sim.t };
   }
-  const state = planner.state();
-  if (request.coordination) {
-    state.authority = "ask-all";
-    for (const proposal of state.proposals) for (const issue of proposal.issues) {
-      const changes = proposal.changes.filter((c) => issue.changeIds.includes(c.id));
-      for (const assignment of changes.filter((c) => c.kind === "assign")) {
-        // A planned relay supporting this delivery must have an observed effect before dispatch.
-        assignment.dependsOn = changes.filter((c) => c.kind === "relay").map((c) => ({ change: c.id, state: "completed" as const }));
-      }
-    }
-    state.loanSuggestions = [];
-    for (const change of state.proposals.flatMap((p) => p.changes).filter((c) => c.status === "pending" && c.task).slice(-12)) {
-      const mission = request.coordination.missions.find((m) => m.task === change.task);
-      const control = request.coordination.controls.find((c) => c.vehicle === change.vehicle);
-      if (!mission || !control || mission.operator === control.controller) continue;
-      const assessment = planner.assessLoan(change.vehicle, change.task!, "mission", mission.operator, request.coordination);
-      if (assessment.feasible && assessment.significant) state.loanSuggestions.push({ vehicle: change.vehicle, task: change.task!, borrower: mission.operator, purpose: "mission", assessment });
-    }
-  }
-  const reply: PlannerReply = { id: request.id, plan: state, events: sim.events, intents, checkpoint: planner.checkpoint(), groupResult, loanAssessment };
+  const reply: PlannerReply = { id: request.id, plan: planner.state(), events: sim.events, intents, checkpoint: planner.checkpoint(), groupResult };
   parentPort!.postMessage(reply);
 });
