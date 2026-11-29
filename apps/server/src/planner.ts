@@ -379,12 +379,6 @@ export class Planner {
     return this.constraints.some((c) => c.kind === "exclude-vehicle" && c.vehicle === id);
   }
 
-  private pendingVehicles(): Set<string> {
-    const s = new Set<string>();
-    for (const p of this.proposals) for (const c of p.changes) if (c.status === "pending") s.add(c.vehicle);
-    return s;
-  }
-
   /** Local time as on the big clock, "03:47". */
   private local(t: number) {
     const m = /([+-])(\d\d):(\d\d)$/.exec(this.sim.scenario.start);
@@ -647,7 +641,7 @@ export class Planner {
     const whatIf = new Map<Option, string>();
     const short = (n: Need) => n.kind === "relay" ? "the relay" : n.kind === "search" ? "the search" : `the ${n.task.cargo?.kind ?? "delivery"}`;
     if (this.strategy === "optimal" && needs.length <= 6 && options.flat().filter((o) => o.feasible).length <= 80) {
-      needs.forEach((n, i) => {
+      needs.forEach((_n, i) => {
         const pickedI = result.choice[i] >= 0 ? options[i][result.choice[i]] : null;
         const alts = options[i].filter((o) => o.feasible && o !== pickedI).sort((a, b) => (lexLess(a.vec ?? [a.cost], b.vec ?? [b.cost]) ? -1 : 1)).slice(0, 3);
         for (const alt of alts) {

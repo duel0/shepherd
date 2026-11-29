@@ -75,7 +75,7 @@ export function TelemetryPanel() {
       <section className="feed">
         <div className="label">RAW TELEMETRY</div>
         <pre className="mono">
-          {h.slice(-7).reverse().map((s) => feedLine(v, s, start)).join("\n")}
+          {h.slice(-7).reverse().map((s) => feedLine(s, start)).join("\n")}
         </pre>
       </section>
     </aside>
@@ -210,7 +210,7 @@ function SeaDash({ v, e }: { v: VehicleState; e: Lvl }) {
 
 const sign = (x: number, d = 1) => `${x >= 0 ? "+" : ""}${x.toFixed(d)}`;
 
-function feedLine(v: VehicleState, s: { t: number; energy: number; spd: number; link: number; pos: [number, number] }, start?: string) {
+function feedLine(s: { t: number; energy: number; spd: number; link: number; pos: [number, number] }, start?: string) {
   const time = start ? zuluHms(simDate(start, s.t)) : s.t.toFixed(0);
   return `${time} ${mgrs(s.pos).replace(/ /g, "")} SPD${String(Math.round(s.spd)).padStart(3, "0")} E${(s.energy * 100).toFixed(1).padStart(5, "0")} L${Math.round(s.link * 100).toString().padStart(3, "0")}`;
 }

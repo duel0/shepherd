@@ -3,7 +3,6 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { ContactShadows, Environment, Grid, Html, Lightformer, Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { isAir } from "@shepherd/shared";
-import { useStore } from "../store";
 import type { VehicleState } from "@shepherd/shared";
 import { Ctx, type Health, type Mode, type Subsystem } from "./parts";
 import { RelayQuad, TrackedUGV, USV, VTOL } from "./models";

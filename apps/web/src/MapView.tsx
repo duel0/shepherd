@@ -381,7 +381,6 @@ export function MapView() {
       const z = (m: number) => (terrain3d ? m * EXAGGERATION : 0);
       const pos = (v: VehicleState): P3 => [v.pos[0], v.pos[1], z(v.altMsl)];
       const byId = new Map(vehicles.map((v) => [v.id, v]));
-      const selected = selectedId ? byId.get(selectedId) : undefined;
       const trails = vehicles.map((v) => ({
         id: v.id,
         path: (history.get(v.id) ?? []).slice(-TRAIL).map((s): P3 => [s.pos[0], s.pos[1], z(s.altMsl)]).concat([pos(v)]),

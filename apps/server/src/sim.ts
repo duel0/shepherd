@@ -8,7 +8,7 @@ import {
   type TruthVehicle, type ScriptItem,
   PROFILE_DEFAULTS, profileOf, loadSpeedFactor, energyForMetres, energyForMinutes, type VehicleProfile,
   defaultEnvironment, weatherAt, roadEffect, airEffect, riverKmh, sensorFactor, coldFactor, describeWeather,
-  CALM_WEATHER, type Environment, type WeatherCell, type Roughness,
+  CALM_WEATHER, type Environment, type WeatherCell,
   carries,
 } from "@shepherd/shared";
 import type { Roads, Route } from "./roads";
