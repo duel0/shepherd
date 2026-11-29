@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://www.youtube.com/watch?v=giSSJndOqnc"><img alt="Watch the demo on YouTube" src="https://img.shields.io/badge/Demo-YouTube-ff0000?style=flat-square&logo=youtube&logoColor=white&labelColor=0d1215"></a>
   <img alt="EDTH Hackathon Berlin 2026" src="https://img.shields.io/badge/EDTH-Hackathon%20Berlin%202026-dfb844?style=flat-square&labelColor=0d1215">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white&labelColor=0d1215">
   <img alt="React" src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=white&labelColor=0d1215">
@@ -18,8 +19,9 @@
 </p>
 
 <p align="center">
+  <a href="https://www.youtube.com/watch?v=giSSJndOqnc"><b>Video demo</b></a> ·
   <a href="#-quick-start">Quick start</a> ·
-  <a href="#-the-0310-crisis">Demo</a> ·
+  <a href="#-the-0310-crisis">Scenario</a> ·
   <a href="#-how-it-works">How it works</a> ·
   <a href="#-status-and-roadmap">Roadmap</a> ·
   <a href="#-team">Team</a>
@@ -28,7 +30,10 @@
 ---
 
 <p align="center">
-  <img src="docs/assets/console-decision.jpg" alt="SHEPHERD operator console: a rover's battery fails and SHEPHERD proposes a two-step recovery plan for approval" width="100%">
+  <a href="https://www.youtube.com/watch?v=giSSJndOqnc">
+    <img src="docs/assets/demo-video.jpg" alt="Watch the SHEPHERD demo on YouTube: the 03:10 crisis" width="100%">
+  </a>
+  <br><sub><a href="https://www.youtube.com/watch?v=giSSJndOqnc">▶ Watch the demo on YouTube</a></sub>
 </p>
 
 ## 🎯 The problem
@@ -55,7 +60,7 @@ The demo scenario is a night resupply along a 40 km corridor behind the NATO for
 | ![ROVER-3 battery failure and recovery plan](docs/assets/console-decision.jpg) | ![Jamming zone and the relay proposal](docs/assets/console-jamming.jpg) |
 | ROVER-3 drops to 18 %. SHEPHERD sends it home before it strands and gives its 600 kg of ammo to a spare rover. | GNSS and radio jamming cut off two rovers. SHEPHERD proposes pulling scout drone HAWK-2 off patrol to relay their radio link. |
 
-At **03:17** a life-critical medical request arrives. SHEPHERD assigns the fastest route, and the operator overrides it ("that road is under observation"). SHEPHERD replans around her decision in milliseconds. The full run-of-show is in [docs/DEMO.md](docs/DEMO.md).
+At **03:17** a life-critical medical request arrives. SHEPHERD assigns the fastest route, and the operator overrides it ("that road is under observation"). SHEPHERD replans around her decision in milliseconds. See it all in the [video demo](https://www.youtube.com/watch?v=giSSJndOqnc); the full run-of-show is in [docs/DEMO.md](docs/DEMO.md).
 
 ### Why not just "most urgent job first"?
 
