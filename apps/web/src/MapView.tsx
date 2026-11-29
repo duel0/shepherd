@@ -337,17 +337,27 @@ export function MapView() {
   // 2D ↔ 3D: terrain, hillshade and a pitched camera.
   useEffect(() => {
     const m = map.current;
-    if (!m || !m.isStyleLoaded()) return;
-    if (terrain3d) {
-      m.setTerrain({ source: "dem", exaggeration: EXAGGERATION });
-      m.setLayoutProperty("hillshade", "visibility", "visible");
-      m.easeTo({ pitch: 62, bearing: -25, duration: 1400 });
-    } else {
-      m.setTerrain(null);
-      m.setLayoutProperty("hillshade", "visibility", "none");
-      m.easeTo({ pitch: 0, bearing: 0, duration: 1000 });
-    }
-    useStore.setState({}); // re-render layers with/without elevation
+    if (!m) return;
+    // isStyleLoaded() is false while any tile is still loading (always, in 3D, while terrain
+    // streams in), so it must not gate the toggle: wait only until the layers exist.
+    const apply = () => {
+      if (!m.getLayer("hillshade") || !m.getSource("dem")) return false;
+      if (terrain3d) {
+        m.setTerrain({ source: "dem", exaggeration: EXAGGERATION });
+        m.setLayoutProperty("hillshade", "visibility", "visible");
+        m.easeTo({ pitch: 62, bearing: -25, duration: 1400 });
+      } else {
+        m.setTerrain(null);
+        m.setLayoutProperty("hillshade", "visibility", "none");
+        m.easeTo({ pitch: 0, bearing: 0, duration: 1000 });
+      }
+      useStore.setState({}); // re-render layers with/without elevation
+      return true;
+    };
+    if (apply()) return;
+    const retry = () => { if (apply()) m.off("styledata", retry); };
+    m.on("styledata", retry);
+    return () => { m.off("styledata", retry); };
   }, [terrain3d]);
 
   // Rebuild deck layers on every store change (10 Hz ticks).

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import { destination, haversineM, type VehicleState, type VehicleType } from "@shepherd/shared";
 import { useStore } from "./store";
-import { BASEMAP_STYLE, DEM_SOURCE, SATELLITE_SOURCE } from "./tiles";
+import { BASEMAP_STYLE, DEM_SOURCE, ONLINE, SATELLITE_SOURCE } from "./tiles";
 import { hdg3, mgrs } from "./format";
 import { simDate, zuluHms } from "./time";
 
@@ -38,14 +38,11 @@ export function SensorFeed({ inline = false }: { inline?: boolean }) {
   const v = useStore((s) => s.vehicles.find((x) => x.id === s.selectedId));
   const twinOn = useStore((s) => s.twinOn);
   const setTwinOn = useStore((s) => s.setTwinOn);
-  const [mode, setMode] = useState<SensorMode>("ir");
+  const [mode, setMode] = useState<SensorMode>("eo");
   const [big, setBig] = useState(false);
   const selectedId = useStore((s) => s.selectedId);
-  // Default sensor per platform: thermal from the air, daylight EO on the ground and water.
-  useEffect(() => {
-    const t = useStore.getState().vehicles.find((x) => x.id === selectedId)?.type;
-    setMode(t?.startsWith("uav") ? "ir" : "eo");
-  }, [selectedId]);
+  // Every camera opens in daylight EO; IR and NV are one click away.
+  useEffect(() => { setMode("eo"); }, [selectedId]);
   if (!v) return null;
   return (
     <div className={`sfeed ${inline ? "inline" : ""} ${big ? "big" : ""}`}>
@@ -84,7 +81,7 @@ function FeedView({ id, mode }: { id: string; mode: SensorMode }) {
     if (!first) return;
     const cam = CAMERA[first.type];
     // Schematic local terrain by default; real imagery is an explicit online option.
-    const onlineImagery = import.meta.env.VITE_ONLINE_IMAGERY === "true";
+    const onlineImagery = ONLINE;
     const m = new maplibregl.Map({
       container: el.current!,
       style: onlineImagery ? {

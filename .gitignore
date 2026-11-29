@@ -7,3 +7,4 @@ dist-injector/
 data/raw/
 data/reviews/
 data/scenarios/generated/
+.env.local

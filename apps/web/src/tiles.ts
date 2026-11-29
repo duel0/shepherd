@@ -11,16 +11,21 @@ maplibregl.addProtocol("pmtiles", (params, controller) => protocol.tile({
   // A portable style cannot embed the laptop hostname or either frontend port.
   url: params.url.replace("pmtiles://corridor.pmtiles", `pmtiles://${localMap("corridor.pmtiles")}`),
 }, controller));
-export const BASEMAP_STYLE = `${import.meta.env.BASE_URL}maps/style.json`;
+/** VITE_ONLINE_IMAGERY=true: worldwide online basemap, terrain and camera imagery. Otherwise the
+ *  bundled offline files, which only cover the mission corridor (the map ends beyond it). */
+export const ONLINE = import.meta.env.VITE_ONLINE_IMAGERY === "true";
+export const BASEMAP_STYLE = ONLINE
+  ? "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
+  : `${import.meta.env.BASE_URL}maps/style.json`;
 
 /** Terrain: AWS Terrain Tiles (Mapzen terrarium encoding, open data). */
 export const DEM_SOURCE: RasterDEMSourceSpecification = {
   type: "raster-dem",
-  tiles: [`pmtiles://${localMap("terrain.pmtiles")}/{z}/{x}/{y}`],
+  tiles: [ONLINE ? "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png" : `pmtiles://${localMap("terrain.pmtiles")}/{z}/{x}/{y}`],
   encoding: "terrarium",
   tileSize: 256,
-  minzoom: 6,
-  maxzoom: 12,
+  ...(ONLINE ? {} : { minzoom: 6 }),
+  maxzoom: ONLINE ? 14 : 12,
   attribution: "Terrain: Mapzen / AWS Terrain Tiles",
 };
 
