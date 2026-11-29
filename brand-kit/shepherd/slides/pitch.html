@@ -338,21 +338,34 @@ h1 em{font-style:normal;color:var(--y)}
 <!-- 14d TIME: workload stack -->
 <div class="s" id="p14d-time-workload"><div class="grid"></div><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
   <style>
-  #p14d-time-workload .wk{display:flex;align-items:center;gap:16px;background:#151b1e;border:1px solid #ebf3f72a;border-radius:8px;padding:11px 18px;margin-bottom:8px;font:500 23px I;color:#c9d1d5}
-  #p14d-time-workload .wk i{width:22px;height:22px;border:2px solid #929a9d;border-radius:5px;flex:none}
-  #p14d-time-workload .one{position:absolute;left:1120px;top:330px;width:690px;box-sizing:border-box;background:#1a2024;border-radius:12px;border:1px solid #ebf3f726;border-left:6px solid #dfb844;padding:30px 32px;box-shadow:0 20px 50px #000a}
-  #p14d-time-workload .one h3{margin:0 0 18px;font:600 32px I}
-  #p14d-time-workload .one .a{display:flex;gap:14px;font:500 26px I;padding:6px 0} #p14d-time-workload .one .a b{font:700 24px M;min-width:130px}
-  #p14d-time-workload .one .btn{margin-top:26px;background:#ebf3f7;color:#000;font:700 28px M;letter-spacing:3px;padding:18px;border-radius:8px;text-align:center}
+  #p14d-time-workload .wcol{position:absolute;top:96px;bottom:150px;display:flex;flex-direction:column}
+  #p14d-time-workload .hd{display:flex;align-items:center;gap:16px;margin-bottom:18px;font:700 18px M;letter-spacing:4px;color:#929a9d}
+  #p14d-time-workload .hd svg,#p14d-time-workload .hd img{width:46px;height:46px}
+  #p14d-time-workload .list{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin:auto 0}
+  #p14d-time-workload .wk{display:flex;align-items:center;gap:14px;background:#141a1d;border:1px solid #ebf3f71f;border-radius:8px;padding:16px 16px;font:500 22px I;color:#c9d1d5}
+  #p14d-time-workload .wk i{width:18px;height:18px;border:2px solid #6b7378;border-radius:4px;flex:none}
+  #p14d-time-workload .tm{display:flex;align-items:center;gap:18px;font:400 92px/1 J}
+  #p14d-time-workload .sw{width:64px;height:64px}
+  #p14d-time-workload .one{margin:auto 0;background:#1a2024;border-radius:14px;border:1px solid #ebf3f726;border-left:6px solid #dfb844;padding:32px 34px;box-shadow:0 24px 60px #000b}
+  #p14d-time-workload .one .k{font:700 15px M;letter-spacing:3px;color:#dfb844;margin-bottom:12px}
+  #p14d-time-workload .one h3{margin:0 0 20px;font:600 34px I}
+  #p14d-time-workload .one .a{display:flex;align-items:baseline;gap:14px;font:500 26px I} #p14d-time-workload .one .a b{font:700 24px M} #p14d-time-workload .one .a em{font-style:normal;margin-left:auto;font:400 22px M;color:#929a9d}
+  #p14d-time-workload .one .btn{margin-top:28px;background:#ebf3f7;color:#000;font:700 26px M;letter-spacing:3px;padding:18px;border-radius:8px;text-align:center}
+  #p14d-time-workload .vs{position:absolute;left:1000px;top:96px;bottom:150px;width:2px;background:linear-gradient(transparent,#ebf3f733 20%,#ebf3f733 80%,transparent)}
   </style>
-  <div style="position:absolute;left:110px;top:90px;width:820px">
-    <svg viewBox="0 0 100 100" style="width:84px;height:84px;margin:0 0 14px 4px"><circle cx="50" cy="34" r="17" fill="none" stroke="#ebf3f7" stroke-width="5"/><path d="M18 92 C18 66 82 66 82 92" fill="none" stroke="#ebf3f7" stroke-width="5" stroke-linecap="round"/></svg>
-    <div class="wk" style="opacity:1.00"><i></i><span>Check ROVER-1 battery</span></div><div class="wk" style="opacity:0.95"><i></i><span>Check ROVER-2 battery</span></div><div class="wk" style="opacity:0.91"><i></i><span>Check ROVER-5 battery</span></div><div class="wk" style="opacity:0.86"><i></i><span>Check ROVER-6 battery</span></div><div class="wk" style="opacity:0.82"><i></i><span>Can HAWK-2 carry 120 kg?</span></div><div class="wk" style="opacity:0.78"><i></i><span>Route to 3rd Coy · ROVER-5</span></div><div class="wk" style="opacity:0.73"><i></i><span>Route to 3rd Coy · ROVER-6</span></div><div class="wk" style="opacity:0.69"><i></i><span>Road blocked? Jamming?</span></div><div class="wk" style="opacity:0.64"><i></i><span>Back to base on charge?</span></div><div class="wk" style="opacity:0.59"><i></i><span>Compare arrival times</span></div><div class="wk" style="opacity:0.55"><i></i><span>Who loses their job?</span></div><div class="wk" style="opacity:0.51"><i></i><span>Decide · radio the order</span></div>
+  <div class="wcol" style="left:110px;width:840px">
+    <div class="hd"><svg viewBox="0 0 100 100"><circle cx="50" cy="34" r="17" fill="none" stroke="#ebf3f7" stroke-width="6"/><path d="M18 92 C18 66 82 66 82 92" fill="none" stroke="#ebf3f7" stroke-width="6" stroke-linecap="round"/></svg>BY HAND</div>
+    <div class="list"><div class="wk" style="opacity:1.00"><i></i><span>Check ROVER-1 battery</span></div><div class="wk" style="opacity:0.95"><i></i><span>Check ROVER-2 battery</span></div><div class="wk" style="opacity:0.90"><i></i><span>Check ROVER-5 battery</span></div><div class="wk" style="opacity:0.85"><i></i><span>Check ROVER-6 battery</span></div><div class="wk" style="opacity:0.80"><i></i><span>Can HAWK-2 carry 120 kg?</span></div><div class="wk" style="opacity:0.75"><i></i><span>Route ROVER-5 → 3rd Coy</span></div><div class="wk" style="opacity:0.70"><i></i><span>Route ROVER-6 → 3rd Coy</span></div><div class="wk" style="opacity:0.65"><i></i><span>Road blocked? Jamming?</span></div><div class="wk" style="opacity:0.60"><i></i><span>Enough charge to get back?</span></div><div class="wk" style="opacity:0.55"><i></i><span>Compare arrival times</span></div><div class="wk" style="opacity:0.50"><i></i><span>Who drops their job?</span></div><div class="wk" style="opacity:0.45"><i></i><span>Decide, radio the order</span></div></div>
+    <div class="tm" style="color:#ebf3f7"><svg viewBox="0 0 40 40" class="sw"><circle cx="20" cy="23" r="14" fill="none" stroke="#ebf3f7" stroke-width="3"/><path d="M16 4 H24 M20 4 V9 M20 23 L27 17" fill="none" stroke="#ebf3f7" stroke-width="3" stroke-linecap="round"/></svg>MINUTES</div>
   </div>
-  <svg style="position:absolute;left:960px;top:500px;width:130px;height:60px" viewBox="0 0 130 60"><path d="M8 30 H112 M96 14 L114 30 L96 46" fill="none" stroke="#dfb844" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  <img src="../logo/shepherd-mark-yellow.svg" style="position:absolute;left:1120px;top:190px;width:100px">
-  <div class="one"><h3>Medical for 3rd Coy</h3><div class="a"><b>ROVER-5</b><span>takes it · arrives 05:22</span></div><div class="btn">✓ YES, DO IT</div></div>
+  <div class="vs"></div>
+  <div class="wcol" style="left:1060px;width:750px">
+    <div class="hd" style="color:#dfb844"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div>
+    <div class="one"><div class="k">URGENT · P1</div><h3>Medical for 3rd Coy</h3><div class="a"><b>ROVER-5</b><span>takes it</span><em>05:22</em></div><div class="btn">✓ YES, DO IT</div></div>
+    <div class="tm" style="color:#dfb844"><svg viewBox="0 0 40 40" class="sw"><circle cx="20" cy="23" r="14" fill="none" stroke="#dfb844" stroke-width="3"/><path d="M16 4 H24 M20 4 V9 M20 23 L27 17" fill="none" stroke="#dfb844" stroke-width="3" stroke-linecap="round"/></svg>SECONDS</div>
+  </div>
   <div class="foot"><img src="../logo/shepherd-mark-yellow.svg">SHEPHERD</div><div class="credit"><b>CEMRE</b> DEKELI <span>·</span> <b>VINCENZO JUNIOR</b> DI ROSA <span>·</span> <b>FRANCESCO</b> BALASSONE <span>·</span> <i class="edth"></i> BERLIN 2026</div>
+</div>
 </div>
 
 <script>
