@@ -51,5 +51,5 @@ During the hackathon we built the simulation, the disruptions, the explained rep
 **10 · Closing**
 
 More information. Faster decisions. Human control.
-We are Cemre, electronics engineer; Vincenzo, aerospace engineer; and Francesco, cybersecurity and AI specialist. Together we are the AeroCyber Defense Team, and this is SHEPHERD.
+We are Cemre, electronics engineer; Vincenzo, aerospace engineer; and Francesco, cybersecurity and AI engineer. Together we are the AeroCyber Defense Team, and this is SHEPHERD.
 Thank you.

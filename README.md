@@ -177,7 +177,7 @@ What's proven and what isn't is spelled out in [docs/ALGORITHMS.md](docs/ALGORIT
 |:--|:--|
 | **Cemre Dekeli** | Electronics engineer |
 | **Vincenzo Junior Di Rosa** | Aerospace engineer |
-| **Francesco Balassone** | Cybersecurity & AI specialist |
+| **Francesco Balassone** | Cybersecurity & AI engineer |
 
 ## 📚 Documentation
 
